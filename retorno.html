@@ -52,6 +52,7 @@
     .d-big.bom, .d-tab b.bom { color: var(--verde); } .d-big.medio, .d-tab b.medio { color: #b7791f; } .d-big.ruim, .d-tab b.ruim { color: var(--vermelho); }
     .d-feliz { grid-column: 1; background: #e6f6ec; border: 1px dashed #9fd8b4; color: #145c33; border-radius: 10px; padding: 6px 10px; font-size: 12.5px; line-height: 1.4; }
     .d-triste { grid-column: 1; background: #fdecec; border: 1px dashed #f3b2ad; color: #7a1f1a; border-radius: 10px; padding: 6px 10px; font-size: 12.5px; line-height: 1.4; }
+    .d-quase { grid-column: 1; background: #fff6e0; border: 1px dashed #f0c36d; color: #6b4a00; border-radius: 10px; padding: 6px 10px; font-size: 12.5px; line-height: 1.4; }
     .d-tab { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
     .d-tab th, .d-tab td { padding: 4px 6px; border-bottom: 1px solid var(--linha); text-align: right; }
     .d-tab th:first-child, .d-tab td:first-child { text-align: left; }
@@ -453,7 +454,7 @@
       const M = d.meses || [], atual = M.find((x) => x.mes === d.hoje.slice(0, 7)), pa = atual ? perf(atual) : null, n = (v) => Number(v || 0).toLocaleString("pt-BR");
       $("d-perf").innerHTML = `<h3>Performance do mês (${nomeM(d.hoje.slice(0, 7))})</h3>
         <div class="d-big ${cls(pa)}">${pct(pa)}</div>
-        ${pa != null && pa < 0.95 ? `<div class="d-triste">🥺 Poxa… a performance de vocês está abaixo de 95% este mês, e a gente sentiu daqui. Os pedidos estão com saudade de chegar no cliente! 📦💔<br><b>Bora virar esse jogo?</b> Coloca as datas em dia aqui embaixo e faz essas entregas acontecerem. A gente torce por vocês! 💪</div>` : pa != null && pa >= 0.97 ? `<div class="d-feliz">🎉 Uhuul! A performance de vocês está acima de 97% este mês! Os clientes agradecem e a gente aqui também. 🥳📦<br><b>Que time!</b> Segue nesse ritmo que tá lindo de ver! 🚀💚</div>` : ""}
+        ${pa != null && pa < 0.90 ? `<div class="d-triste">🥺 Poxa… a performance de vocês está abaixo de 95% este mês, e a gente sentiu daqui. Os pedidos estão com saudade de chegar no cliente! 📦💔<br><b>Bora virar esse jogo?</b> Coloca as datas em dia aqui embaixo e faz essas entregas acontecerem. A gente torce por vocês! 💪</div>` : pa != null && pa < 0.95 ? `<div class="d-quase">🔥 Tá quase! A performance de vocês está entre 90% e 95% este mês, faltam só uns passinhos pra meta! 🏁📦<br><b>Bora buscar esses 95%?</b> Cada data atualizada aqui embaixo é um cliente feliz a mais. A gente sabe que vocês conseguem, reta final! 💪🚚</div>` : pa != null && pa >= 0.95 ? `<div class="d-feliz">🎉 Uhuul! A performance de vocês está acima de 95% este mês! Os clientes agradecem e a gente aqui também. 🥳📦<br><b>Que time!</b> Segue nesse ritmo que tá lindo de ver! 🚀💚</div>` : ""}
         <div class="s">(entregues no prazo + em aberto sem atraso) ÷ (entregues + em aberto), pedidos criados no mês, sem cancelados. Meta: 97%.</div>`;
       // gráfico: 14 dias para trás (entregues) e 14 para frente (vencem), hoje com atrasados + vence hoje
       const soma = (iso, k) => { const t = new Date(iso + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); };
