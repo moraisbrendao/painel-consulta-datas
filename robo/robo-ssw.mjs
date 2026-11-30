@@ -530,6 +530,30 @@ if (MODO === "diag-motivos") {   // 30/11: motivos informados pelos links (só c
   log("POR_LINK|" + [...T.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ":" + v).join(", "));
   process.exit(0);
 }
+if (MODO === "diag-transito-lista") {   // 30/11: notas de uma planilha da Brenda (TRANSP = "h:" + sha256("num-série")[:16] separados por vírgula) estão no rastreio da Trânsito Brasil? Log só hash + situação.
+  const { createHash } = await import("node:crypto"); await entrarSupabase();
+  const hs = new Set(String(process.env.TRANSP || "").replace(/^h:/, "").split(",").filter(Boolean));
+  const ch = (nf) => String(nf || "").trim().split("-").map((t) => t.trim().replace(/\.0+$/, "").replace(/^0+(?=\d)/, "")).join("-");
+  const h = (nf) => createHash("sha256").update(ch(nf)).digest("hex").slice(0, 16);
+  const B = new Map(); for (let de = 0; ; de += 1000) { const x = await chamar(`base_pedidos?select=pedido,nf&order=pedido&limit=1000&offset=${de}`); x.forEach((b) => { const k = h(b.nf); if (hs.has(k) && !B.has(k)) B.set(k, { pedido: b.pedido, nf: ch(b.nf) }); }); if (x.length < 1000) break; }
+  log(`hashes ${hs.size} · achados na base ${B.size}`);
+  const URL_T = "https://platform.senior.com.br/t/senior.com.br/bridge/1.0/anonymous/rest/tms/tck/actions/externalTenantConsultaTracking";
+  const cont = {};
+  for (const [k, b] of B) {
+    const [num, ser] = b.nf.split("-"); let res = "nao esta";
+    for (const cnpj of ["00349443000192", "00349443001083"]) {
+      let j = null; try { const r = await fetch(URL_T, { method: "POST", headers: { "Content-Type": "application/json", "x-tenantdomain": "transitobrasil.com.br", "x-tenant": "transitobrasil" }, body: JSON.stringify({ documento: num, inscricaoFiscal: cnpj, somenteFasesExecutadas: false, pageRequest: { offset: 0, size: 10 } }) }); j = r.ok ? await r.json() : null; if (!r.ok) res = "erro " + r.status; } catch (e) { res = "erro"; }
+      const t = ((j && j.listaTracking) || []).filter((x) => x.tracking && String(parseInt(x.tracking.serie, 10)) === String(parseInt(ser, 10))).pop();
+      if (t) { const fs = (t.listaTrackingFase || []).filter((f) => f.executada && f.dataExecucao).sort((a, b) => String(a.dataExecucao).localeCompare(String(b.dataExecucao))), u = fs[fs.length - 1];
+        res = `ESTA|cnpj ${cnpj.slice(-4)}|${t.tracking.dataEntrega ? "ENTREGUE " + String(t.tracking.dataEntrega).slice(0, 10) : "nao entregue"}|ultima ${u ? String(u.dataExecucao).slice(0, 10) + " " + String((u.fase && u.fase.descricao) || "").slice(0, 40) : "-"}|emissao ${String(t.tracking.dataEmissao || "").slice(0, 10)}|prev ${String(t.tracking.dataPrevisaoEntrega || "").slice(0, 10)}`; break; }
+      await new Promise((ok) => setTimeout(ok, 700));
+    }
+    cont[res.split("|")[0]] = (cont[res.split("|")[0]] || 0) + 1;
+    if (res.startsWith("ESTA") || res.startsWith("erro")) log(`TR|${k}|${res}`);
+  }
+  log("RESUMO|" + Object.entries(cont).map(([a, n]) => a + " " + n).join(" · "));
+  process.exit(0);
+}
 if (MODO === "diag-lnk") {   // Links das transportadoras: por que uma NF (TRANSP=h:sha256(número da NF)[:16]) não aparece no link. Só sim/não, sem dados.
   const { createHash } = await import("node:crypto"); await entrarSupabase();
   const h = String(process.env.TRANSP || "").replace(/^h:/, ""), hs = (v) => createHash("sha256").update(String(v)).digest("hex").slice(0, 16);
