@@ -209,11 +209,12 @@
     checarCodigoIntelipost().catch(() => {}); checarRobos().catch(() => {});
     let n = 0;
     checarPowerBI().catch(() => {});
-    codigoTimer = setInterval(() => { if (document.hidden) return; checarCodigoIntelipost().catch(() => {}); if (++n % 2 === 0) checarRobos().catch(() => {}); if (n % 15 === 0) checarPowerBI().catch(() => {}); }, 8000);
+    codigoTimer = setInterval(() => { if (document.hidden) return; checarCodigoIntelipost().catch(() => {}); if (++n % 2 === 0) checarRobos().catch(() => {}); if (n % 2 === 0) checarPowerBI().catch(() => {}); }, 8000);
   }
 
   // parte 116 (Brenda 30/11): robô do Power BI (PC local) avisa na tela quando precisa de login, para quem estiver cuidando do E-loggia.
   // Também avisa se a base do dia não chegou (PC desligado, robô não rodou).
+  let pbiCodEnviado = "";
   let pbiFechado = (() => { try { return localStorage.getItem("painel.pbiFechado") || ""; } catch (_) { return ""; } })();
   async function checarPowerBI() {
     if (perfil === "sac") return;
@@ -221,7 +222,19 @@
     const v = (r.data && r.data[0] && r.data[0].valor) || null, baseEm = i.data && i.data[0] ? i.data[0].enviado_em : null;
     const bT = baseEm ? new Date(baseEm).getTime() : 0, agora = new Date(), hm = agora.getHours() * 60 + agora.getMinutes();
     let txt = "", chave = "";
-    if (v && v.tipo && v.tipo !== "ok" && v.em && new Date(v.em).getTime() > bT && Date.now() - new Date(v.em).getTime() < 20 * 3600e3) {
+    const box0 = $("pbi-aviso");
+    // pedido do código do autenticador / aprovação no celular (vale 10 min): igual à caixa da Intelipost
+    if (v && (v.tipo === "codigo" || v.tipo === "aprovar") && v.em && Date.now() - new Date(v.em).getTime() < 10 * 60e3) {
+      const k = "c|" + v.em;
+      if ((box0.dataset.k === k && !box0.hidden) || pbiCodEnviado === k || pbiFechado === k) return;   // não apaga o que a pessoa está digitando
+      box0.innerHTML = v.tipo === "codigo"
+        ? `<div>🔑 <b>O robô do Power BI pediu o código do autenticador da Microsoft</b>${v.pc ? " (computador " + esc(v.pc) + ")" : ""}. Abra o app autenticador e digite o código de 6 números:
+            <form class="pbi-cod" autocomplete="off"><input id="pbi-cod-num" inputmode="numeric" maxlength="8" placeholder="000000" aria-label="Código do autenticador"><button class="btn mini amarelo" type="submit">Enviar código</button></form></div>`
+        : `<div>📱 <b>O robô do Power BI pediu aprovação no celular.</b> Abra o Microsoft Authenticator e aprove o acesso${v.msg && v.msg !== "-" ? ` digitando o número <b class="pbi-numero">${esc(v.msg)}</b>` : ""}. O robô continua sozinho depois.</div>`;
+      box0.insertAdjacentHTML("beforeend", `<button type="button" class="pbi-x" title="Fechar este aviso">✕</button>`);
+      box0.dataset.k = k; box0.hidden = false; const c = $("pbi-cod-num"); if (c) c.focus(); return;
+    }
+    if (v && v.tipo && v.tipo !== "ok" && v.tipo !== "codigo" && v.tipo !== "aprovar" && v.em && new Date(v.em).getTime() > bT && Date.now() - new Date(v.em).getTime() < 20 * 3600e3) {
       const pc = v.pc ? ` no computador <b>${esc(v.pc)}</b>` : "", h = new Date(v.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
       txt = v.tipo === "login_bi" ? `🔑 <b>O robô do Power BI precisa de login.</b> A sessão do Power BI expirou (${h}). Abriu uma janela do robô${pc}: faça o login da Microsoft nela e o robô continua sozinho. Se a janela não estiver lá, rode <b>entrar.cmd</b> na pasta do robô.`
         : v.tipo === "login_painel" ? `🔑 <b>O robô do Power BI precisa de login no E-loggia.</b> O login do painel expirou (${h}). Abriu uma janela do E-loggia${pc}: entre com o seu login nela e o robô continua sozinho.`
@@ -236,6 +249,16 @@
     if (!txt || pbiFechado === chave) { box.hidden = true; return; }
     box.innerHTML = `<div>${txt}</div><button type="button" class="pbi-x" title="Fechar este aviso">✕</button>`; box.dataset.k = chave; box.hidden = false;
   }
+  $("pbi-aviso").addEventListener("submit", async (e) => {
+    if (!e.target.closest(".pbi-cod")) return; e.preventDefault();
+    const c = ($("pbi-cod-num").value || "").replace(/\D/g, "");
+    if (c.length < 6) return toast("Digite os 6 números do autenticador.", true);
+    const agora = new Date().toISOString();
+    const { error } = await sb.from("robo_estado").upsert({ nome: "powerbi_codigo", valor: { codigo: c, em: agora }, atualizado_em: agora }, { onConflict: "nome" });
+    if (error) return toast("Não consegui enviar o código: " + error.message, true);
+    pbiCodEnviado = $("pbi-aviso").dataset.k || "";
+    $("pbi-aviso").innerHTML = `<div>✓ Código enviado. O robô do Power BI continua o login em alguns segundos.</div>`; setTimeout(() => { $("pbi-aviso").hidden = true; }, 6000);
+  });
   $("pbi-aviso").addEventListener("click", (e) => { if (!e.target.closest(".pbi-x")) return; pbiFechado = $("pbi-aviso").dataset.k || ""; try { localStorage.setItem("painel.pbiFechado", pbiFechado); } catch (_) {} $("pbi-aviso").hidden = true; });
 
   // ---------- aviso pequeno no canto: robô rodando (azul) / terminou (verde) ----------
