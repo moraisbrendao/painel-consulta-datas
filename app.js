@@ -1340,7 +1340,7 @@ ${extra}
   const FAIXAS = [["≥ 30 dias", (d) => d >= 30], ["≥ 20 dias", (d) => d >= 20 && d < 30], ["≥ 10 dias", (d) => d >= 10 && d < 20], ["≥ 5 dias", (d) => d >= 5 && d < 10],
     ["≥ 4 dias", (d) => d === 4], ["≥ 3 dias", (d) => d === 3], ["≥ 2 dias", (d) => d === 2], ["≥ 1 dia", (d) => d === 1]];
   // faixa: pelo "Range de Atrasos" da planilha (Vencido >= N dias), senão pelos dias de atraso
-  const faixaDe = (r) => { const m = norm(r.range).match(/^VENCIDO\s*>=\s*(\d+)/); if (m) { const n = +m[1]; return FAIXAS.findIndex(([, f]) => f(n)); } return FAIXAS.findIndex(([, f]) => f(r._atraso)); };
+  const faixaDe = (r) => { const m = norm(r.range).match(/^VENCIDO\s*>=\s*(\d+)/); let i = m ? FAIXAS.findIndex(([, f]) => f(+m[1])) : -1; if (i < 0) i = FAIXAS.findIndex(([, f]) => f(r._atraso)); return i < 0 && r._atraso ? FAIXAS.length - 1 : i; };   // 30/11: atrasado sempre cai numa faixa
   const G_DIM = { transp: ["transportadora", (r) => r.transp || "(sem transportadora)"], uf: ["UF", (r) => r.uf || "(sem UF)"], canal: ["canal", (r) => r.canal || "(sem canal)"], micro: ["micro status", (r) => r.micro || "(sem micro status)"] };
   try { const m = parseFloat(localStorage.getItem("painel.meta")); if (m) $("g-meta").value = m; } catch (_) {}
   const ddmm = (iso) => (iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) : "");
@@ -1658,8 +1658,9 @@ ${extra}
   let gProd = {};
 
   // a vencer (em aberto, ainda no prazo), pela data prometida: Brenda 23/11 pediu junto do quadro de atrasos
-  const G_VENCER = [["Hoje", 0, 0], ["Amanhã", 1, 1], ["2 dias", 2, 2], ["3 a 5 dias", 3, 5], ["6 a 10 dias", 6, 10], ["Acima de 10 dias", 11, 99999]];   // "acima de 10" (Brenda 26/11): todos os em aberto no prazo entram
-  const vencerDe = (r) => (r._fechado || r._atraso || r._d === null || r._d === undefined ? -1 : G_VENCER.findIndex(([, a, b]) => r._d >= a && r._d <= b));
+  const G_VENCER = [["Hoje", 0, 0], ["Amanhã", 1, 1], ["2 dias", 2, 2], ["3 a 5 dias", 3, 5], ["6 a 10 dias", 6, 10], ["Acima de 10 dias", 11, 99999], ["Sem data", -1e9, -1e9]];   // "acima de 10" (Brenda 26/11): todos os em aberto no prazo entram
+  // 30/11 (Brenda: o quadro não fechava com os em aberto): em aberto sem atraso na planilha mas sem data prometida (ou com a prometida já passada) → "Sem data"
+  const vencerDe = (r) => (r._fechado || r._atraso ? -1 : r._d === null || r._d === undefined || r._d < 0 ? G_VENCER.length - 1 : G_VENCER.findIndex(([, a, b]) => r._d >= a && r._d <= b));
   function desenharFaixas(atr, base = gFiltradosCache) {
     const dim = $("g-faixa-dim").value, [nomeDim, fd] = G_DIM[dim];
     $("g-faixa-dim-nome").textContent = nomeDim;
