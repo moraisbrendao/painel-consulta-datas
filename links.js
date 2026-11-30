@@ -168,9 +168,19 @@
     const mots = [...new Set(kLin.flatMap((x) => [...x.motivos.keys()]))].sort((a, b) => T((x) => x.motivos.get(b) || 0) - T((x) => x.motivos.get(a) || 0));
     const comResp = kLin.filter((x) => x.motivos.size);
     $("lkk-mot-cab").innerHTML = `<tr><th>Motivo</th>${comResp.map((x) => `<th class="num">${esc(x.nome)}</th>`).join("")}<th class="num">Total</th></tr>`;
-    $("lkk-mot").innerHTML = mots.map((m) => `<tr><td>${esc(m)}</td>${comResp.map((x) => `<td class="num">${lnk(x.motivos.get(m) || 0, x.nome, "mot:" + m)}</td>`).join("")}<td class="num"><b>${fmt(T((x) => x.motivos.get(m) || 0))}</b></td></tr>`).join("")
+    // "Outro" (Brenda 30/11): abre as observações que a transportadora escreveu, agrupadas, para medir o que é o "outro"
+    const outros = new Map();
+    kd.respostas.filter((r) => /^outro/i.test(r.motivo || "") && passaT(r.nome)).forEach((r) => {
+      const k = obsChave(r.obs); if (!outros.has(k)) outros.set(k, { txt: obsTxt(r.obs), por: new Map(), tot: 0 });
+      const o = outros.get(k); o.tot++; o.por.set(r.nome, (o.por.get(r.nome) || 0) + 1); });
+    const subOutro = [...outros.values()].sort((a, b) => b.tot - a.tot).map((o) => `<tr class="lkk-mot-sub"${outroAberto ? "" : " hidden"}><td title="${esc(o.txt)}">${esc(o.txt.length > 70 ? o.txt.slice(0, 69) + "…" : o.txt)}</td>${comResp.map((x) => `<td class="num">${o.por.get(x.nome) ? fmt(o.por.get(x.nome)) : "·"}</td>`).join("")}<td class="num">${fmt(o.tot)}</td></tr>`).join("");
+    $("lkk-mot").innerHTML = mots.map((m) => { const eOutro = /^outro/i.test(m) && outros.size;
+      return `<tr${eOutro ? ` class="lkk-outro${outroAberto ? " aberto" : ""}" title="Clique para ver o que as transportadoras escreveram"` : ""}><td>${esc(m)}${eOutro ? ` <span class="s">(${outros.size} tipo${outros.size === 1 ? "" : "s"} · clique)</span>` : ""}</td>${comResp.map((x) => `<td class="num">${lnk(x.motivos.get(m) || 0, x.nome, "mot:" + m)}</td>`).join("")}<td class="num"><b>${fmt(T((x) => x.motivos.get(m) || 0))}</b></td></tr>${eOutro ? subOutro : ""}`; }).join("")
       || `<tr><td class="vazio">Nenhuma resposta no período.</td></tr>`;
   }
+  let outroAberto = false;
+  const obsTxt = (t) => String(t || "").replace(/\s+/g, " ").trim() || "(sem observação)";
+  const obsChave = (t) => obsTxt(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\d+/g, "#").replace(/[^a-z# ]/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
   const CARD_TIPO = ["acessos", "vistos", "atual", "atual", "sem", "atrasou", "cumpriu", "promessas"];
   const TIT = { hoje: "Atualizados hoje", acessos: "Acessos aos links", promessas: "Promessas (cumpriu + atrasou)", vistos: "Pedidos que apareceram no link", atual: "Pedidos atualizados", sem: "Sem retorno", cumpriu: "Cumpriu a nova data", atrasou: "Atrasou após a nova data", prazo: "Nova data ainda no prazo", remarcou: "Remarcou (2+ datas)" };
   function linhasDe(x, tipo) {
@@ -199,7 +209,8 @@
     $("lkk-dias").addEventListener("change", carregarKpi);
     // acompanha o filtro Transportadora do topo
     let ultT = ""; setInterval(() => { const k = [...transpTopo()].sort().join("|"); if (k !== ultT) { ultT = k; if (ok) desenhar(); if (kd) desenharKpi(); } }, 800);
-    $("lkk").addEventListener("click", (e) => { const a = e.target.closest("[data-lkk]"); if (a) abrirLista(a.dataset.lkkNome, a.dataset.lkk); });
+    $("lkk").addEventListener("click", (e) => { const a = e.target.closest("[data-lkk]"); if (a) return abrirLista(a.dataset.lkkNome, a.dataset.lkk);
+      const o = e.target.closest(".lkk-outro"); if (o) { outroAberto = !outroAberto; o.classList.toggle("aberto", outroAberto); document.querySelectorAll("#lkk-mot .lkk-mot-sub").forEach((r) => (r.hidden = !outroAberto)); } });
     $("lkk-excel").addEventListener("click", () => {
       if (!kLin.length) return toast("Sem dados no período.", true);
       const wb = XLSX.utils.book_new();
@@ -212,6 +223,36 @@
       XLSX.writeFile(wb, `kpis_links_transportadoras_${hojeISO()}.xlsx`);
     });
   }
+  // página "Links das transportadoras" dentro do Preventivo (Brenda 30/11)
+  const PV_K = "painel.pvLinks", pg = $("pagina-preventivo");
+  function modoLinks(on) { pg.classList.toggle("pv-links", on); $("btn-pv-links").textContent = on ? "← Voltar ao Preventivo" : "🔗 Links das transportadoras"; $("pv-tit").textContent = on ? "Preventivo · Links das transportadoras" : "Preventivo";
+    try { localStorage.setItem(PV_K, on ? "1" : "0"); } catch (_) {} if (on) { if (minimizado()) aplicaMin(); desenharHoje(); } }
+  $("btn-pv-links").addEventListener("click", () => modoLinks(!pg.classList.contains("pv-links")));
+  try { if (localStorage.getItem(PV_K) === "1") modoLinks(true); } catch (_) {}
+  // Hoje: para atualizar × atualizados, por link; segue TODOS os filtros do topo (transportadora, canal, micro status, busca…)
+  let hojeAss = "";
+  function desenharHoje() {
+    if (!$("lkh") || !pg.classList.contains("pv-links") || !kd) return;
+    const pf = window.__passaFiltrosPrev || (() => true), h = hojeISO(), am = amanha(), B = base(), bm = new Map(B.map((p) => [p.pedido, p]));
+    const precisa = (p) => { if (p.entregue_ip || !p.data_expedicao) return false; const t = p._t || {}, nova = t.nova_data || null, prom = p.prev_original || p.prev_atual || null;
+      if (nova && nova >= h) return false; return (prom && prom <= am) || /^vencido/i.test(p.range_atrasos || "") || (nova && nova < h); };
+    const lin = links.filter((l) => l.ativo && passaT(l.nome)).map((l) => {
+      const S = new Set(l.transportadoras || []);
+      const falta = B.filter((p) => S.has(p.transportadora) && precisa(p) && pf(p)).length;
+      const atu = new Set(kd.respostas.filter((r) => r.nome === l.nome && dia(r.em) === h && (!bm.get(r.pedido) || pf(bm.get(r.pedido)))).map((r) => r.pedido)).size;
+      return { nome: l.nome, falta, atu, tot: falta + atu, ult: l.ultimo_acesso };
+    }).filter((x) => x.tot).sort((a, b) => b.tot - a.tot);
+    const ass = JSON.stringify(lin); if (ass === hojeAss) return; hojeAss = ass;
+    const T = (k) => lin.reduce((a, x) => a + x[k], 0), tt = T("tot"), ta = T("atu");
+    const cls = (a, b) => (!b ? "" : a / b >= 0.8 ? "bom" : a / b < 0.5 ? "ruim" : "");
+    $("lkh-info").textContent = `Pedidos que precisam de nova data hoje (atrasados, vencem até amanhã ou nova data vencida, já expedidos) e quantos a transportadora já atualizou pelo link hoje. Segue os filtros do topo.`;
+    $("lkh-cards").innerHTML = [[fmt(tt), "Pedidos para atualizar hoje", ""], [fmt(ta), "Atualizados hoje pelo link", "verde"], [fmt(T("falta")), "Ainda faltam", "verm"], [pct(ta, tt), "% atualizado hoje", tt ? (ta / tt >= 0.8 ? "verde" : "verm") : ""]]
+      .map(([n, r, c]) => `<div class="lkk-card ${c}"><b>${n}</b><span>${r}</span></div>`).join("");
+    $("lkh-linhas").innerHTML = lin.map((x) => `<tr><td><b>${esc(x.nome)}</b></td><td class="num">${fmt(x.tot)}</td><td class="num">${fmt(x.atu)}</td><td class="num ${x.falta ? "ruim" : ""}">${fmt(x.falta)}</td><td class="num ${cls(x.atu, x.tot)}">${pct(x.atu, x.tot)}</td><td>${quando(x.ult)}</td></tr>`).join("")
+      || `<tr><td colspan="6" class="vazio">Nenhum pedido para atualizar hoje com esses filtros.</td></tr>`;
+    $("lkh-total").innerHTML = lin.length ? `<tr><td><b>Total</b></td><td class="num"><b>${fmt(tt)}</b></td><td class="num"><b>${fmt(ta)}</b></td><td class="num"><b>${fmt(T("falta"))}</b></td><td class="num"><b>${pct(ta, tt)}</b></td><td></td></tr>` : "";
+  }
+  setInterval(() => { try { desenharHoje(); } catch (_) {} }, 3000);
   // carrega quando o Preventivo estiver aberto (a base já carregada dá os nomes das transportadoras e os pendentes)
   let tentou = false, ultima = 0;
   const tick = () => {

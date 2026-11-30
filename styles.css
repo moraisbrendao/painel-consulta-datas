@@ -1613,3 +1613,14 @@ body.fundo-escuro #pagina-reposicao .titulo-pagina .sub b { color: #fff; }
 #rp-repopre.rpp-escuro .cartao a { color: #93c5fd; }
 #rp-repopre.rpp-escuro .cartao select, #rp-repopre.rpp-escuro .cartao input[type=search] { background: #111827; color: #e5e7eb; border-color: #374151; }
 .rpp-vdesc { font-weight: 400; opacity: .8; font-size: 11.5px; }
+
+/* Preventivo › página Links (Brenda 30/11) */
+#pagina-preventivo:not(.pv-links) #lk-box { display: none; }
+#pagina-preventivo.pv-links > *:not(#filtros):not(.titulo-pagina):not(#lk-box) { display: none !important; }
+.lkh { margin: 4px 0 18px; }
+.lkh h3 { margin: 6px 0 2px; }
+.lkk-mot-sub td:first-child { padding-left: 22px; font-size: 12.5px; color: var(--texto-2, #475569); }
+.lkk-mot-sub td { background: #f8fafc; font-size: 12.5px; }
+.lkk-outro { cursor: pointer; }
+.lkk-outro td:first-child::before { content: "▸ "; }
+.lkk-outro.aberto td:first-child::before { content: "▾ "; }

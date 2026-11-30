@@ -587,6 +587,7 @@
   }
   const sel = { transp: new Set(), canal: new Set(), ms: new Set(), resp: new Set(), tk: new Set(), obs: new Set(), ssw: new Set() };
   window.__transpSel = () => [...sel.transp];   // links.js: KPIs e lista de links seguem a transportadora do filtro do topo (Brenda 27/11)
+  window.__passaFiltrosPrev = (p) => passaFiltros(p);   // links.js (página Links, Brenda 30/11): quadro de hoje segue todos os filtros do topo
   function passaFiltros(p) {
     const busca = norm($("f-busca").value);
     if (busca && !norm(p.pedido).includes(busca) && !norm(p.nf).includes(busca)) return false;

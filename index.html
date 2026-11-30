@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=480">
+  <link rel="stylesheet" href="styles.css?v=481">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -649,7 +649,7 @@
       </section>
 
       <div class="titulo-pagina">
-        <h1>Preventivo <button id="btn-prev-resp" class="btn contorno mini" type="button" hidden>👤 Responsáveis</button></h1>
+        <h1><span id="pv-tit">Preventivo</span> <button id="btn-pv-links" class="btn amarelo mini" type="button" title="Página só com os links das transportadoras">🔗 Links das transportadoras</button> <button id="btn-prev-resp" class="btn contorno mini" type="button" hidden>👤 Responsáveis</button></h1>
         <p id="info-base" class="sub">Carregando…</p>
         <p id="info-intelipost" class="info-base"></p>
         <p id="info-tickets" class="info-base"></p>
@@ -725,6 +725,15 @@
             <button id="lk-gerar" class="btn amarelo" type="button">🔗 Gerar link</button>
             <button id="lk-min" class="btn contorno" type="button" title="Esconde ou mostra a lista de links">▸ Mostrar links</button>
           </div>
+        </div>
+        <!-- hoje: para atualizar × atualizados por transportadora (Brenda 30/11; segue os filtros do topo) -->
+        <div class="lkh" id="lkh">
+          <h3>📅 Hoje · pedidos para atualizar × atualizados pelo link</h3>
+          <p class="sub" id="lkh-info"></p>
+          <div class="lkk-cards" id="lkh-cards"></div>
+          <div class="tabela-wrap"><table class="tabela-pedidos lkk-tab">
+            <thead><tr><th>Transportadora</th><th class="num" title="Faltam + atualizados hoje">Para atualizar hoje</th><th class="num" title="Pedidos que a transportadora atualizou hoje pelo link">Atualizados hoje</th><th class="num" title="Sem nova data válida: atrasados, vencem até amanhã ou nova data vencida">Faltam</th><th class="num">% atualizado</th><th>Último acesso</th></tr></thead>
+            <tbody id="lkh-linhas"></tbody><tfoot id="lkh-total"></tfoot></table></div>
         </div>
         <div id="lk-novo" class="lk-novo" hidden>
           <p><b>Link de <span id="lk-novo-nome"></span></b> · copie agora: por segurança ele <b>não aparece de novo</b> (se perder, gere outro).</p>
@@ -1833,26 +1842,26 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=480"></script>
-  <script src="mapa-brasil.js?v=480"></script>
-  <script src="cidades-br.js?v=480"></script>
-  <script src="troca-notas.js?v=480"></script>
-  <script src="app.js?v=480"></script>
-  <script src="ordenar.js?v=480"></script>
-  <script src="menu.js?v=480"></script>
-  <script src="ajuda.js?v=480"></script>
-  <script src="documentos.js?v=480"></script>
-  <script src="barrar.js?v=480"></script>
-  <script src="naoloc.js?v=480"></script>
-  <script src="faltas.js?v=480"></script>
-  <script src="repopre.js?v=480"></script>
-  <script src="at.js?v=480"></script>
-  <script src="motor.js?v=480"></script>
-  <script src="retornos-semana.js?v=480"></script>
-  <script src="links.js?v=480"></script>
-  <script src="cobranca-massa.js?v=480"></script>
-  <script src="gargalos.js?v=480"></script>
-  <script src="filas.js?v=480"></script>
-  <script src="filtros.js?v=480"></script>
+  <script src="config.js?v=481"></script>
+  <script src="mapa-brasil.js?v=481"></script>
+  <script src="cidades-br.js?v=481"></script>
+  <script src="troca-notas.js?v=481"></script>
+  <script src="app.js?v=481"></script>
+  <script src="ordenar.js?v=481"></script>
+  <script src="menu.js?v=481"></script>
+  <script src="ajuda.js?v=481"></script>
+  <script src="documentos.js?v=481"></script>
+  <script src="barrar.js?v=481"></script>
+  <script src="naoloc.js?v=481"></script>
+  <script src="faltas.js?v=481"></script>
+  <script src="repopre.js?v=481"></script>
+  <script src="at.js?v=481"></script>
+  <script src="motor.js?v=481"></script>
+  <script src="retornos-semana.js?v=481"></script>
+  <script src="links.js?v=481"></script>
+  <script src="cobranca-massa.js?v=481"></script>
+  <script src="gargalos.js?v=481"></script>
+  <script src="filas.js?v=481"></script>
+  <script src="filtros.js?v=481"></script>
 </body>
 </html>
