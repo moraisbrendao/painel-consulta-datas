@@ -79,8 +79,9 @@ export async function rodarNaoloc({ chamar, log, ctx, R, subirArquivo, teste, li
   let m = null; try { m = await M.entrarMulti360(ctx, log); } catch (e) { log("naoloc: não entrei no 360:", String(e.message).slice(0, 100)); }
   const cont = {}; const soma = (k) => (cont[k] = (cont[k] || 0) + 1); let entreguesFeitos = 0;
   // mesma lógica da Conferência SSW (Brenda, 23/11):
-  //  · TSL série 35 (dropshipping): a TSL só faz a first mile → fora do RJ vale o rastreio do redespacho da base; sem redespacho = verificar à mão
+  //  · séries 35 e 36: DLOG, Zarpelog e TSL só fazem first mile/redespacho → nunca vale o rastreio delas (Brenda 30/11)
   //  · Dominalog / Tempo Justo / Trans Sua / Transvanio nas séries 25, 34 e 35: vale o rastreio da própria transportadora; CT-e da Rajlog (milk run) não conta
+  const FM = /\bd[\s-]?log\b|zarpe\s*log|\btsl\b/i, FM_SERIE = (s) => s === "35" || s === "36";
   const REGRA_RAJ = (t, serie) => /dominalog|tempo\s*justo|trans\s*sua|transvanio/i.test(t || "") && ["25", "34", "35"].includes(String(serie));
   const daBase = async (nf) => (await chamar(`base_pedidos?select=uf,rd:extra->>redespacho&nf=eq.${encodeURIComponent(nf)}&limit=1`).catch(() => []))[0] || {};
   const alvoDe = async (x) => {
@@ -88,32 +89,27 @@ export async function rodarNaoloc({ chamar, log, ctx, R, subirArquivo, teste, li
     if (m && x.ticket) { try { tk = await M.lerTranspTicket(m, x.ticket); } catch (_) { soma("ticket não abriu"); } }
     let alvo = tk.redesp || tk.transp || x.transp_ticket || x.transp_pedido || null;
     const serie = String(x.serie || x.nf.split("-")[1] || "").replace(/^0+/, "");
-    if (serie === "35" && /\btsl\b/i.test(alvo || "")) {
-      const b = await daBase(x.nf);
-      if (String(b.uf || "").trim().toUpperCase() !== "RJ") { const rd = String(b.rd || "").trim() || (x.transp_pedido && !/\btsl\b/i.test(x.transp_pedido) ? x.transp_pedido : "");
-        if (!rd) { soma("TSL 35 sem redespacho"); return { semAlvo: "TSL série 35 fora do RJ sem redespacho na base: verificar à mão" }; }
-        alvo = rd; soma("TSL 35 pelo redespacho"); }
-    }
-    // DLOG série 35 (Brenda, 24/11): a DLOG só faz a first mile → o rastreio dela não vale; usa o redespacho da base; sem redespacho = verificar à mão
-    if (serie === "35" && /\bDLOG\b/i.test(alvo || "")) {
-      const b = await daBase(x.nf);
-      const rd = [String(b.rd || "").trim(), x.transp_pedido].find((t) => t && !/\bDLOG\b/i.test(t) && !/^(sem\b|-$)/i.test(t)) || "";
-      if (!rd) { soma("DLOG 35 sem redespacho"); return { semAlvo: "DLOG série 35 é só first mile e não há redespacho na base: verificar à mão" }; }
-      alvo = rd; soma("DLOG 35 pelo redespacho");
+    // séries 35 e 36 (Brenda, 30/11): DLOG, Zarpelog e TSL só fazem first mile / redespacho → o rastreio delas nunca vale;
+    // usa o redespacho da base (que não seja uma delas); sem redespacho = verificar à mão
+    if (FM_SERIE(serie) && FM.test(alvo || "")) {
+      const b = await daBase(x.nf), nome = (alvo.match(FM) || [""])[0].toUpperCase();
+      const rd = [String(b.rd || "").trim(), x.transp_pedido].find((t) => t && !FM.test(t) && !/^(sem\b|-$)/i.test(t)) || "";
+      if (!rd) { soma(`${nome} ${serie} sem redespacho`); return { semAlvo: `${nome} na série ${serie} é só first mile/redespacho e não há outra transportadora na base: verificar à mão` }; }
+      alvo = rd; soma(`${nome} ${serie} → transportadora da entrega`);
     }
     return alvo;
   };
   // séries 25/34/35 dessas transportadoras: CT-e da Rajlog (milk run) não vale como rastreio (Brenda, 23/11)
   // série 35 fora do RJ: CT-e emitido pela TSL é a first mile, não vale como rastreio da entrega (Brenda 25/11, mesma regra da Conferência SSW)
+  // séries 35 e 36: CT-e emitido pela DLOG, Zarpelog ou TSL é first mile / redespacho, não vale como rastreio da entrega (Brenda 30/11)
   const ajustaTsl = async (r, x) => {
-    if (String(x.serie || String(x.nf).split("-")[1] || "").replace(/^0+/, "") !== "35" || !r || !r.situacao || /^(sem cte|sem nf|sem permissao)$/.test(r.situacao)) return r;
-    if (!(/\btsl\b/i.test(r.transp || "") || /\btsl\b/i.test(r.evento || "") || /\btsl\b/i.test(r.emissor || ""))) return r;
-    const b = await daBase(x.nf); if (String(b.uf || "").trim().toUpperCase() === "RJ") return r;
-    soma("TSL 35: CT-e da first mile descartado"); return { ...r, situacao: "sem cte", evento: "SÓ CT-E DA TSL (FIRST MILE)" };
+    const serie = String(x.serie || String(x.nf).split("-")[1] || "").replace(/^0+/, "");
+    if (!FM_SERIE(serie) || !r || !r.situacao || /^(sem cte|sem nf|sem permissao)$/.test(r.situacao)) return r;
+    const q = [r.transp, r.evento, r.emissor, r.fonte].map((t) => String(t || "")).find((t) => FM.test(t)); if (!q) return r;
+    const nome = (q.match(FM) || [""])[0].toUpperCase();
+    soma(`${nome} ${serie}: CT-e da first mile descartado`); return { ...r, situacao: "sem cte", evento: `SÓ CT-E DA ${nome} (FIRST MILE)` };
   };
   const ajustaRaj = (r, alvo, serie) => {
-    // série 35: CT-e emitido pela DLOG (first mile) não conta como rastreio (Brenda, 24/11)
-    if (String(serie || "").replace(/^0+/, "") === "35" && r && r.situacao && !/^(sem cte|sem nf|sem permissao)$/.test(r.situacao) && (/\bDLOG\b/i.test(r.transp || "") || /\bDLOG\b/i.test(r.evento || ""))) return { ...r, situacao: "sem cte", evento: "SÓ CT-E DA DLOG (FIRST MILE)" };
     if (!REGRA_RAJ(alvo, serie) || !r || !r.situacao || /^(sem cte|sem nf|sem permissao)$/.test(r.situacao)) return r;
     if (/rajlog/i.test(r.transp || "") || /rajlog|milk\s*run/i.test(r.evento || "")) return { ...r, situacao: "sem cte", evento: "SÓ CT-E DA RAJLOG (MILK RUN)" };
     return r;
