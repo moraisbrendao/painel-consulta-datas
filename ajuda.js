@@ -33,6 +33,9 @@
 
     ["transp", "Transportadoras", "Desempenho de cada transportadora: volume, em aberto, atrasados, em risco, atraso médio, SLA e histórico.", "Para comparar transportadoras e acompanhar a evolução.", [
       "Veja a tabela <b>Detalhe por transportadora</b>.",
+      "<b>Capacidade × Demanda</b>: escolha a transportadora no alto e veja, por dia ou semana de <b>expedição</b>, quantas notas ela recebeu, quantas dessas já entregou e quantas continuam com ela. O botão <b>📋 Pergunta</b> copia a cobrança pronta (\"Na segunda vocês receberam 500 notas… o que aconteceu com as 80?\"). A tabela por transportadora mostra se ela está acumulando ou diminuindo.",
+      "<b>Confiabilidade das previsões</b>: % de pedidos remarcados 2+ vezes, acerto da 1ª previsão, média de alterações, dias empurrados e novas datas que também venceram, por transportadora, UF ou os dois.",
+      "<b>Mapa de calor</b>: escolha % de atraso, atrasados, SLA, atraso médio ou pedidos. Passe o mouse numa mancha para ver a cidade e clique para listar. Embaixo, <b>Onde a boa média esconde problema</b> lista cidades/estados com SLA 5+ pontos abaixo do SLA geral da própria transportadora.",
       "Marque até 8 na coluna <b>Comparar</b> para ver lado a lado (a melhor de cada linha fica em negrito).",
       "Clique no nome para abrir os pedidos dela na Visão Gerencial.",
       "Quadro <b>Tempos reais de entrega</b>: mediana, P80 e P90 em dias úteis das entregas dos últimos 3 meses, por transportadora (redespacho, se houver), UF e cidade. Card <b>Etapas para conferir</b> mostra em qual etapa logística cada micro status entra.",

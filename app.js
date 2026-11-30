@@ -2729,6 +2729,7 @@ ${extra}
     // tira da comparação quem sumiu com os filtros
     [...tCmp.keys()].forEach((t) => { if (!tStats.some((x) => x.t === t)) tCmp.delete(t); });
     desenharDetalhe(); desenharPorTransp(L); desenharComparacao(); desenharHistorico();
+    if (window.__tpa) window.__tpa(L);   // transp-analises.js: Capacidade × Demanda, Confiabilidade das previsões, Mapa de calor (Brenda 30/11)
   }
   function desenharDetalhe() {
     const ord = { vol: (a, b) => b.vol - a.vol, ab: (a, b) => b.ab - a.ab, atr: (a, b) => b.atr - a.atr, risco: (a, b) => b.risco - a.risco, entAtr: (a, b) => b.entAtr - a.entAtr,

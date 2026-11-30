@@ -1658,3 +1658,51 @@ body.fundo-escuro #pagina-reposicao .titulo-pagina .sub b { color: #fff; }
 .pbi-aviso .pbi-cod { display: flex; gap: 8px; margin-top: 8px; }
 .pbi-aviso .pbi-cod input { width: 140px; font-size: 18px; letter-spacing: 4px; text-align: center; padding: 4px 8px; }
 .pbi-aviso .pbi-numero { font-size: 22px; padding: 0 6px; }
+
+/* Transportadoras › Capacidade × Demanda, Confiabilidade das previsões, Mapa de calor (transp-analises.js, 30/11) */
+#tpa { display: grid; gap: 16px; margin: 16px 0; }
+.tpa-barra { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 18px; }
+.tpa-barra select { min-width: 260px; }
+.tpa-seg { display: inline-flex; border: 1px solid var(--borda); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+.tpa-seg button { font: inherit; font-size: 13px; background: #fff; border: 0; border-right: 1px solid var(--borda); padding: 6px 12px; cursor: pointer; color: var(--texto-2); }
+.tpa-seg button:last-child { border-right: 0; }
+.tpa-seg button.ativo { background: var(--amarelo); color: var(--marinho); font-weight: 600; }
+.tpa-kpis { margin: 4px 0 12px; }
+.tpa-kpis .kpi { cursor: default; padding: 16px 16px 14px; }
+.tpa-kpis .kpi[data-tpl] { cursor: pointer; }
+.kpi.verde .kpi-num { color: var(--verde); }
+.tpa-h3 { font-size: 14px; color: var(--marinho); margin: 18px 0 6px; }
+.tpa-nota { margin-top: 8px; font-size: 12px; }
+.tpa-sem { color: var(--texto-2); }
+.tpa-sel td { background: #fff8db; }
+.clic-t { cursor: pointer; text-decoration: underline dotted; }
+.tpa-graf { border: 1px solid var(--borda); border-radius: 10px; padding: 10px 12px 4px; }
+.tpa-svg { width: 100%; height: auto; display: block; }
+.tpa-grade { stroke: #eceff4; }
+.tpa-eixo { font-size: 11px; fill: var(--texto-2); }
+.tpa-eixo-l { fill: #d9822b; }
+.tpa-b-rec { fill: var(--azul); }
+.tpa-b-ent { fill: #2e9e5b; }
+.tpa-l-back { fill: none; stroke: #d9822b; stroke-width: 2.5; }
+.tpa-p-back { fill: #fff; stroke: #d9822b; stroke-width: 2; }
+.tpa-leg { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--texto-2); margin-bottom: 4px; }
+.tpa-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.tpa-q { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.tpa-q.rec { background: var(--azul); } .tpa-q.ent { background: #2e9e5b; } .tpa-q.back { background: #d9822b; height: 3px; }
+.tpa-mapa-grade { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 16px; align-items: start; }
+.tpa-mapa-box { position: relative; background: #eaf3fb; border-radius: 10px; overflow: hidden; }
+.tpa-br, .tpa-rot { width: 100%; height: auto; display: block; }
+.tpa-br path { fill: #fbfbf8; stroke: #b9c3cf; stroke-width: .6; }
+.tpa-cv, .tpa-rot { position: absolute; left: 0; top: 0; }
+.tpa-rot { pointer-events: none; }
+.tpa-uf text { font-size: 9.5px; font-weight: 700; fill: #10233f; }
+.tpa-dica { position: absolute; background: var(--marinho); color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 6px; pointer-events: none; z-index: 2; max-width: 260px; }
+.tpa-lado { border: 1px solid var(--borda); border-radius: 10px; padding: 14px; display: grid; gap: 12px; }
+.tpa-lado-n { display: grid; }
+.tpa-lado-n b { font-size: 22px; color: var(--marinho); }
+.tpa-lado-n small { color: var(--texto-2); font-size: 12px; }
+.tpa-escala { display: flex; gap: 8px; height: 120px; }
+.tpa-grad { width: 14px; border-radius: 4px; background: linear-gradient(#e61e1e, #ffdc00, #2ecc40); }
+.tpa-escala div { display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; color: var(--texto-2); }
+.tpa-perde-topo { margin-top: 16px; margin-bottom: 4px; }
+@media (max-width: 760px) { .tpa-mapa-grade { grid-template-columns: 1fr; } .tpa-barra select { min-width: 0; width: 100%; } }
