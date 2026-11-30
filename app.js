@@ -1848,7 +1848,13 @@ ${extra}
     c.fillStyle = "#6b7280"; c.font = "13px Arial, sans-serif"; c.fillText(sub, pad, pad + 44);
     c.fillStyle = "#1f2937"; c.font = "15px Arial, sans-serif"; linhas.forEach((t, i) => c.fillText(t, pad, pad + 72 + i * 22));
     const yG = pad + 60 + linhas.length * 22 + 10; c.drawImage(img, pad, yG, W, Hs);
-    c.font = "12px Arial, sans-serif"; c.fillStyle = "#6b7280"; c.fillText("Linha: entregues por dia · Amarelo: atrasados hoje · Verde: vencem no dia", pad, yG + Hs + 22);
+    // legenda colorida igual à da tela (Brenda 30/11)
+    { const L = [["q", "#16a34a", "À vencer (hoje: barra da direita)"], ["q", "#f5b301", "Atrasados hoje (barra da esquerda)"], ["l", "#0d2240", "Entregue"]];
+      c.font = "13px Arial, sans-serif"; const y = yG + Hs + 22, larg = L.reduce((a, [, , t]) => a + 22 + c.measureText(t).width + 24, -24); let x = pad + Math.max(0, (W - larg) / 2);
+      L.forEach(([k, cor, t]) => {
+        if (k === "q") { c.fillStyle = cor; c.fillRect(x, y - 11, 14, 14); }
+        else { c.strokeStyle = cor; c.lineWidth = 2; c.setLineDash([5, 4]); c.beginPath(); c.moveTo(x, y - 4); c.lineTo(x + 16, y - 4); c.stroke(); c.setLineDash([]); }
+        c.fillStyle = "#1f2937"; c.fillText(t, x + 22, y); x += 22 + c.measureText(t).width + 24; }); }
     URL.revokeObjectURL(url);
     const blob = await new Promise((ok) => cv.toBlob(ok, "image/png"));
     return new File([blob], `produtividade_${(gProdT || "todas").replace(/[^\wÀ-ú]+/g, "_")}_${hojeISO()}.png`, { type: "image/png" });
