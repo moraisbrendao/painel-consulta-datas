@@ -114,7 +114,11 @@
   }
   async function carregarKpi() {
     const r = await sb().rpc("link_kpis", { p_dias: +$("lkk-dias").value });
-    if (r.error) { kOk = false; kd = null; } else { kOk = true; kd = r.data; }
+    if (r.error) { kOk = false; kd = null; } else { kOk = true; kd = r.data;
+      // parte 112: acessos feitos por alguém logado no painel (Multimóveis) não contam como da transportadora
+      try { const de = new Date(Date.now() - (+$("lkk-dias").value) * 864e5).toISOString();
+        const i = await sb().from("link_acessos").select("nome,em").eq("interno", true).gte("em", de).limit(5000);
+        if (!i.error) { const S = new Set((i.data || []).map((a) => a.nome + "|" + Date.parse(a.em))); kd.internos = S.size; kd.acessos = kd.acessos.filter((a) => !S.has(a.nome + "|" + Date.parse(a.em))); } } catch (_) {} }
     desenharKpi();
   }
   function calcular() {
@@ -148,7 +152,7 @@
     kLin = calcular().filter((x) => passaT(x.nome));
     const T = (f) => kLin.reduce((a, x) => a + f(x), 0);
     const vistos = T((x) => x.vistos), atual = T((x) => x.ult.length), cum = T((x) => x.cumpriu.length), atr = T((x) => x.atrasou.length);
-    $("lkk-info").textContent = `Desde que a parte 86 foi rodada o painel guarda cada acesso e cada resposta. Respostas anteriores vieram do histórico de retornos (sem os acessos). Clique num número para ver os pedidos.${fT.size ? ` Mostrando só: ${[...fT].join(", ")} (filtro Transportadora do topo).` : ""}`;
+    $("lkk-info").textContent = `Desde que a parte 86 foi rodada o painel guarda cada acesso e cada resposta. Respostas anteriores vieram do histórico de retornos (sem os acessos). Clique num número para ver os pedidos.${kd.internos ? ` ${fmt(kd.internos)} acesso(s) feitos por alguém logado no painel (Multimóveis) não entram na conta.` : ""}${fT.size ? ` Mostrando só: ${[...fT].join(", ")} (filtro Transportadora do topo).` : ""}`;
     $("lkk-cards").innerHTML = [
       [fmt(T((x) => x.acessos)), "Acessos aos links", ""], [fmt(vistos), "Pedidos que apareceram nos links", ""],
       [fmt(atual), "Pedidos atualizados pela transportadora", ""], [pct(atual, Math.max(vistos, atual)), "% atualizado", ""],

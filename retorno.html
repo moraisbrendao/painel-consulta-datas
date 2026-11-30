@@ -51,6 +51,7 @@
     .d-big { font-size: 30px; font-weight: 800; line-height: 1.05; }
     .d-big.bom, .d-tab b.bom { color: var(--verde); } .d-big.medio, .d-tab b.medio { color: #b7791f; } .d-big.ruim, .d-tab b.ruim { color: var(--vermelho); }
     .d-feliz { grid-column: 1; background: #e6f6ec; border: 1px dashed #9fd8b4; color: #145c33; border-radius: 10px; padding: 6px 10px; font-size: 12.5px; line-height: 1.4; }
+    .aviso-interno { background: #eef2ff; color: #3730a3; border-bottom: 1px solid #c7d2fe; padding: 6px 14px; font-size: 12.5px; text-align: center; }
     .d-triste { grid-column: 1; background: #fdecec; border: 1px dashed #f3b2ad; color: #7a1f1a; border-radius: 10px; padding: 6px 10px; font-size: 12.5px; line-height: 1.4; }
     .d-quase { grid-column: 1; background: #fff6e0; border: 1px dashed #f0c36d; color: #6b4a00; border-radius: 10px; padding: 6px 10px; font-size: 12.5px; line-height: 1.4; }
     .d-tab { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
@@ -170,12 +171,23 @@
     const dias = (a, b) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 864e5);
     const maxData = () => { const d = new Date(hoje + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 90); return d.toISOString().slice(0, 10); };
 
+    // parte 112 (Brenda 30/11): navegador com login do painel = acesso da Multimóveis, não da transportadora
+    function sessaoPainel() {
+      try { const ref = new URL(CFG.SUPABASE_URL).hostname.split(".")[0], j = JSON.parse(localStorage.getItem(`sb-${ref}-auth-token`) || "null");
+        const s = j && (j.access_token ? j : j.currentSession); if (!s || !s.access_token) return null; if (s.expires_at && s.expires_at * 1000 < Date.now()) return null; return s.access_token; } catch (_) { return null; }
+    }
+    async function marcarInterno() {
+      const at = sessaoPainel(); if (!at) return;
+      try { const r = await fetch(`${CFG.SUPABASE_URL}/rest/v1/rpc/link_marcar_interno`, { method: "POST", headers: { apikey: CFG.SUPABASE_ANON_KEY, Authorization: "Bearer " + at, "Content-Type": "application/json" }, body: JSON.stringify({ p_token: token }) });
+        if (r.ok && !document.querySelector(".aviso-interno")) { const b = document.createElement("div"); b.className = "aviso-interno"; b.textContent = "👁 Você está logada no painel: este acesso fica marcado como da Multimóveis e não conta como acesso da transportadora."; document.body.prepend(b); } } catch (_) {}
+    }
     async function carregar() {
       if (!token) { erro("Link incompleto. Peça o link de retorno para a Logística da Multimóveis."); return; }
       try {
         let r; for (let t = 1; ; t++) { try { r = await rpc("link_pendentes", { p_token: token }); break; }   // banco ocupado: tenta de novo sozinho (até 3 vezes)
           catch (e) { if (t >= 3 || !/timeout|tempo|falar com o sistema/i.test(e.message)) throw /timeout/i.test(e.message) ? new Error("O sistema está ocupado agora. Atualize a página em alguns minutos.") : e;
             $("explica").textContent = "Carregando… o sistema está ocupado, tentando de novo."; await new Promise((ok) => setTimeout(ok, 2500 * t)); } }
+        marcarInterno();
         hoje = r.hoje; ret = r.retornados || [];
         try { (await rpc("link_oc_invalidas", { p_token: token }) || []).forEach((o) => ocInv.set(o.pedido, o.criado_em)); } catch (_) {}   // parte 103
         // parte 96 (Brenda 27/11): pedido que a transportadora já respondeu vai para o card "Pedidos retornados"
