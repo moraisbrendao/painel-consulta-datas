@@ -197,6 +197,13 @@
     ["Micro status", (r) => r.micro], ["Prometido", (r) => br(r.prometido)], ["Nova data informada", (r) => br(r.nova_data)], ["Motivo", (r) => r.motivo], ["SKU", (r) => r.sku],
     ["Observação", (r) => r.obs], ["Respondido em", (r) => (r.em ? quando(r.em) : "")], ["Datas diferentes", (r) => r.datas || ""], ["Entregue em", (r) => (r.data_entrega ? br(r.data_entrega) : "")], ["Situação", (r) => r.sit]];
   // nome "*" = todas as transportadoras (↗ dos cards, Brenda 27/11); "acessos" lista os acessos
+  function abrirModal(tit, L, C) {
+    $("modal-titulo").textContent = `${tit} (${fmt(L.length)})`;
+    $("modal-corpo").innerHTML = `<p><button class="btn contorno" type="button" id="lkk-lista-xls">⤓ Baixar Excel</button></p><div class="tabela-wrap"><table class="tabela-pedidos"><thead><tr>${C.map((c) => `<th>${c[0]}</th>`).join("")}</tr></thead>
+      <tbody>${L.map((r) => `<tr>${C.map((c) => `<td>${esc(c[1](r) ?? "")}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${C.length}" class="vazio">Nenhum pedido.</td></tr>`}</tbody></table></div>`;
+    $("lkk-lista-xls").onclick = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([C.map((c) => c[0])].concat(L.map((r) => C.map((c) => c[1](r) ?? "")))), "Pedidos"); XLSX.writeFile(wb, `link_${tit.replace(/[^\wÀ-ú]+/g, "_").slice(0, 60)}_${hojeISO()}.xlsx`); };
+    $("modal").hidden = false; document.body.classList.add("sem-rolagem");
+  }
   function abrirLista(nome, tipo) {
     const todos = nome === "*", X = todos ? kLin : kLin.filter((y) => y.nome === nome); if (!X.length) return;
     let L, C = COLS;
@@ -240,23 +247,86 @@
     const pf = window.__passaFiltrosPrev || (() => true), h = hojeISO(), am = amanha(), B = base(), bm = new Map(B.map((p) => [p.pedido, p]));
     const precisa = (p) => { if (p.entregue_ip || !p.data_expedicao) return false; const t = p._t || {}, nova = t.nova_data || null, prom = p.prev_original || p.prev_atual || null;
       if (nova && nova >= h) return false; return (prom && prom <= am) || /^vencido/i.test(p.range_atrasos || "") || (nova && nova < h); };
-    const lin = links.filter((l) => l.ativo && passaT(l.nome)).map((l) => {
+    const linF = links.filter((l) => l.ativo && passaT(l.nome)).map((l) => {
       const S = new Set(l.transportadoras || []);
-      const falta = B.filter((p) => S.has(p.transportadora) && precisa(p) && pf(p)).length;
-      const atu = new Set(kd.respostas.filter((r) => r.nome === l.nome && dia(r.em) === h && (!bm.get(r.pedido) || pf(bm.get(r.pedido)))).map((r) => r.pedido)).size;
-      return { nome: l.nome, falta, atu, tot: falta + atu, ult: l.ultimo_acesso };
+      const fL = B.filter((p) => S.has(p.transportadora) && precisa(p) && pf(p)).map((p) => ({ ...pedRow(p), sit: "Falta atualizar", _link: l.nome }));
+      const ult = new Map(); kd.respostas.filter((r) => r.nome === l.nome && dia(r.em) === h && (!bm.get(r.pedido) || pf(bm.get(r.pedido)))).forEach((r) => ult.set(r.pedido, r));
+      const naF = new Set(fL.map((x) => x.pedido));   // respondeu sem data / data inválida continua em "faltam" (não conta duas vezes)
+      const aL = [...ult.values()].filter((r) => r.nova_data && !naF.has(r.pedido)).map((r) => ({ ...(bm.get(r.pedido) ? pedRow(bm.get(r.pedido)) : { pedido: r.pedido, nf: r.nf }), nova_data: r.nova_data, motivo: r.motivo, obs: r.obs, em: r.em, sit: "Atualizado hoje", _link: l.nome }));
+      return { nome: l.nome, fL, aL, falta: fL.length, atu: aL.length, tot: fL.length + aL.length, ult: l.ultimo_acesso };
     }).filter((x) => x.tot).sort((a, b) => b.tot - a.tot);
+    hojeLin = linF;
+    const lin = linF.map(({ fL, aL, ...r }) => r);
     const ass = JSON.stringify(lin); if (ass === hojeAss) return; hojeAss = ass;
     const T = (k) => lin.reduce((a, x) => a + x[k], 0), tt = T("tot"), ta = T("atu");
     const cls = (a, b) => (!b ? "" : a / b >= 0.8 ? "bom" : a / b < 0.5 ? "ruim" : "");
     $("lkh-info").textContent = `Pedidos que precisam de nova data hoje (atrasados, vencem até amanhã ou nova data vencida, já expedidos) e quantos a transportadora já atualizou pelo link hoje. Segue os filtros do topo.`;
     $("lkh-cards").innerHTML = [[fmt(tt), "Pedidos para atualizar hoje", ""], [fmt(ta), "Atualizados hoje pelo link", "verde"], [fmt(T("falta")), "Ainda faltam", "verm"], [pct(ta, tt), "% atualizado hoje", tt ? (ta / tt >= 0.8 ? "verde" : "verm") : ""]]
-      .map(([n, r, c]) => `<div class="lkk-card ${c}"><b>${n}</b><span>${r}</span></div>`).join("");
-    $("lkh-linhas").innerHTML = lin.map((x) => `<tr><td><b>${esc(x.nome)}</b></td><td class="num">${fmt(x.tot)}</td><td class="num">${fmt(x.atu)}</td><td class="num ${x.falta ? "ruim" : ""}">${fmt(x.falta)}</td><td class="num ${cls(x.atu, x.tot)}">${pct(x.atu, x.tot)}</td><td>${quando(x.ult)}</td></tr>`).join("")
+      .map(([n, r, c], i) => `<div class="lkk-card clic ${c}" data-lkh="${["tot", "atu", "falta", "tot"][i]}" data-lkh-nome="*" title="Abrir os pedidos"><button class="lkk-abre" type="button" tabindex="-1">↗</button><b>${n}</b><span>${r}</span></div>`).join("");
+    const lh = (n, nome, t, cls) => (n ? `<a data-lkh="${t}" data-lkh-nome="${esc(nome)}"${cls ? ` class="${cls}"` : ""}>${fmt(n)}</a>` : "0");
+    $("lkh-linhas").innerHTML = lin.map((x) => `<tr><td><b>${esc(x.nome)}</b></td><td class="num">${lh(x.tot, x.nome, "tot")}</td><td class="num">${lh(x.atu, x.nome, "atu")}</td><td class="num ${x.falta ? "ruim" : ""}">${lh(x.falta, x.nome, "falta")}</td><td class="num ${cls(x.atu, x.tot)}">${pct(x.atu, x.tot)}</td><td>${quando(x.ult)}</td></tr>`).join("")
       || `<tr><td colspan="6" class="vazio">Nenhum pedido para atualizar hoje com esses filtros.</td></tr>`;
     $("lkh-total").innerHTML = lin.length ? `<tr><td><b>Total</b></td><td class="num"><b>${fmt(tt)}</b></td><td class="num"><b>${fmt(ta)}</b></td><td class="num"><b>${fmt(T("falta"))}</b></td><td class="num"><b>${pct(ta, tt)}</b></td><td></td></tr>` : "";
   }
-  setInterval(() => { try { desenharHoje(); } catch (_) {} }, 3000);
+  let hojeLin = [];
+  const pedRow = (p) => { const t = p._t || {}, prom = p.prev_original || p.prev_atual || null, h = hojeISO();
+    return { pedido: p.pedido, nf: p.nf, transportadora: p.transportadora, cidade: p.cidade, uf: p.uf, micro: p.micro_status, prometido: prom,
+      atraso: prom && prom < h ? Math.round((Date.parse(h) - Date.parse(prom)) / 864e5) : 0, nova_trat: t.nova_data || null, obs_trat: t.observacao || "" }; };
+  const COLS_P = [["Link", (r) => r._link], ["Pedido", (r) => r.pedido], ["NF", (r) => r.nf], ["Transportadora", (r) => r.transportadora], ["Cidade/UF", (r) => [r.cidade, r.uf].filter(Boolean).join(" / ")],
+    ["Micro status", (r) => r.micro], ["Prometido", (r) => br(r.prometido)], ["Dias de atraso", (r) => r.atraso || ""], ["Nova data", (r) => br(r.nova_data || r.nova_trat)], ["Motivo", (r) => r.motivo || ""],
+    ["Observação", (r) => r.obs || r.obs_trat || ""], ["Respondido em", (r) => (r.em ? quando(r.em) : "")], ["Situação", (r) => r.sit]];
+  $("lkh").addEventListener("click", (e) => { const a = e.target.closest("[data-lkh]"); if (!a) return;
+    const t = a.dataset.lkh, nome = a.dataset.lkhNome, X = nome === "*" ? hojeLin : hojeLin.filter((x) => x.nome === nome);
+    const L = X.flatMap((x) => (t === "atu" ? x.aL : t === "falta" ? x.fL : [...x.fL, ...x.aL]));
+    abrirModal(`Hoje · ${nome === "*" ? "todas" : nome} · ${{ tot: "Para atualizar hoje", atu: "Atualizados hoje", falta: "Ainda faltam" }[t]}`, L, COLS_P); });
+
+  // 🎯 Onde agir (Brenda 30/11): como a transportadora vê, mas separado entre cobrar a TP e a Multimóveis agir
+  const MOT_MULTI = { "Aguardando retorno da Multimóveis": "Responder a transportadora", "Endereço não localizado": "SAC: confirmar endereço com o cliente", "Cliente mudou-se": "SAC: novo endereço com o cliente",
+    "Cliente ausente": "SAC: combinar entrega com o cliente", "Estabelecimento fechado": "SAC: combinar horário com o cliente", "Recusa do cliente": "SAC: entender a recusa / barrar",
+    "Entrega precisa ser agendada": "SAC: agendar com o cliente", "Várias tentativas sem sucesso": "SAC: contato com o cliente", "Reagendado com o cliente": "Conferir a data combinada",
+    "Falta de volumes": "Reposição: conferir e solicitar volume", "Avaria": "Reposição: volume avariado", "Extravio": "Reposição / débito: extravio", "Inversão de volumes": "Conferir troca de volumes",
+    "Prazo prometido menor que o da região": "Revisar prazo da região" };
+  const LKA = [["cobrar", "🔴 Cobrar: sem retorno", "precisa de nova data e a TP não respondeu", "verm"], ["vencida", "🟠 Promessa vencida", "a nova data já passou e não entregou", "laranja"],
+    ["semdata", "🟡 Respondeu sem data", "deu motivo, falta a nova data", "laranja"], ["multi", "🟣 Multimóveis precisa agir", "o motivo depende de nós (SAC, reposição, retorno)", "roxo"], ["ok", "🟢 Em dia", "nova data válida informada", "verde"]];
+  let lkaSel = "cobrar", lkaDados = [], lkaAss = "";
+  function desenharAgir() {
+    if (!$("lka") || !pg.classList.contains("pv-links") || !kd) return;
+    const pf = window.__passaFiltrosPrev || (() => true), h = hojeISO(), am = amanha(), B = base();
+    const sT = $("lka-transp"), ativos = links.filter((l) => l.ativo && passaT(l.nome));
+    const opts = ativos.map((l) => l.nome).join("|"); if (sT.dataset.o !== opts) { const v = sT.value; sT.innerHTML = `<option value="">Todas as transportadoras</option>` + ativos.map((l) => `<option${l.nome === v ? " selected" : ""}>${esc(l.nome)}</option>`).join(""); sT.dataset.o = opts; }
+    const ultR = new Map(); kd.respostas.forEach((r) => { const u = ultR.get(r.pedido); if (!u || u.em <= r.em) ultR.set(r.pedido, r); });
+    const L = [];
+    ativos.filter((l) => !sT.value || l.nome === sT.value).forEach((l) => { const S = new Set(l.transportadoras || []);
+      B.forEach((p) => { if (!S.has(p.transportadora) || p.entregue_ip || !p.data_expedicao || !pf(p)) return;
+        const t = p._t || {}, nova = t.nova_data || null, prom = p.prev_original || p.prev_atual || null, r = ultR.get(p.pedido) || null;
+        const precisa = !(nova && nova >= h) && ((prom && prom <= am) || /^vencido/i.test(p.range_atrasos || "") || (nova && nova < h));
+        let b = null;
+        if (r && MOT_MULTI[r.motivo]) b = "multi";
+        else if (precisa && nova && nova < h) b = "vencida";
+        else if (precisa && r && !r.nova_data && dia(r.em) >= dia(new Date(Date.now() - 7 * 864e5))) b = "semdata";
+        else if (precisa) b = "cobrar";
+        else if (r && nova && nova >= h) b = "ok";
+        if (!b) return;
+        const faz = b === "multi" ? MOT_MULTI[r.motivo] : b === "vencida" ? "Cobrar: a data prometida pela TP venceu" : b === "semdata" ? "Cobrar a nova data" : b === "cobrar" ? (l.ultimo_acesso && dia(l.ultimo_acesso) === h ? "Cobrar: abriu o link hoje e não respondeu" : "Cobrar: não abriu o link hoje") : "Acompanhar";
+        L.push({ ...pedRow(p), _link: l.nome, b, faz, motivo: r ? r.motivo : "", nova_data: r ? r.nova_data : null, obs: r ? r.obs : "", em: r ? r.em : null, sit: LKA.find((x) => x[0] === b)[1] });
+      }); });
+    L.sort((a, b) => b.atraso - a.atraso);
+    const ass = sT.value + "|" + lkaSel + "|" + L.map((x) => x.pedido + x.b + (x.em || "")).join(","); if (ass === lkaAss) return; lkaAss = ass; lkaDados = L;
+    const cnt = (k) => L.filter((x) => x.b === k).length;
+    $("lka-cards").innerHTML = LKA.map(([k, n, sub, c]) => `<div class="lkk-card ${c}${k === lkaSel ? " ativa" : ""}" data-lka="${k}"><button class="lkk-abre" type="button" data-lka-abre="${k}" title="Abrir a lista com Excel">↗</button><b>${fmt(cnt(k))}</b><span>${n}</span><small>${sub}</small></div>`).join("");
+    const V = L.filter((x) => x.b === lkaSel);
+    $("lka-linhas").innerHTML = V.slice(0, 300).map((x) => `<tr><td><b>${esc(x.pedido)}</b><div class="s">NF ${esc(x.nf || "—")}</div></td><td>${esc(x._link)}</td><td>${esc([x.cidade, x.uf].filter(Boolean).join(" / "))}</td>
+      <td class="num">${br(x.prometido)}</td><td class="num ${x.atraso ? "ruim" : ""}">${x.atraso ? x.atraso + " d" : "—"}</td><td>${esc(x.micro || "")}</td>
+      <td>${x.em ? `<b>${esc(x.motivo || "—")}</b>${x.nova_data ? " · nova data " + br(x.nova_data) : " · sem data"}${x.obs ? `<div class="s">${esc(String(x.obs).slice(0, 140))}</div>` : ""}<div class="s">${quando(x.em)}</div>` : `<span class="s">nenhum retorno pelo link</span>`}</td>
+      <td class="lka-faz ${x.b === "multi" ? "ajudar" : x.b === "ok" ? "ok" : "cobrar"}">${esc(x.faz)}</td></tr>`).join("")
+      + (V.length > 300 ? `<tr><td colspan="8" class="s">Mostrando 300 de ${fmt(V.length)}: use o ↗ do card para a lista completa.</td></tr>` : "")
+      || `<tr><td colspan="8" class="vazio">Nenhum pedido aqui. 🎉</td></tr>`;
+  }
+  $("lka-transp").addEventListener("change", () => { lkaAss = ""; desenharAgir(); });
+  $("lka-cards").addEventListener("click", (e) => { const ab = e.target.closest("[data-lka-abre]");
+    if (ab) { const k = ab.dataset.lkaAbre, n = LKA.find((x) => x[0] === k)[1]; return abrirModal(`Onde agir · ${n}`, lkaDados.filter((x) => x.b === k), [...COLS_P, ["O que fazer", (r) => r.faz]]); }
+    const c = e.target.closest("[data-lka]"); if (c) { lkaSel = c.dataset.lka; lkaAss = ""; desenharAgir(); } });
+  setInterval(() => { try { desenharHoje(); desenharAgir(); } catch (_) {} }, 3000);
   // carrega quando o Preventivo estiver aberto (a base já carregada dá os nomes das transportadoras e os pendentes)
   let tentou = false, ultima = 0;
   const tick = () => {

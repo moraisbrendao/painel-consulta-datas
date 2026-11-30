@@ -1624,3 +1624,11 @@ body.fundo-escuro #pagina-reposicao .titulo-pagina .sub b { color: #fff; }
 .lkk-outro { cursor: pointer; }
 .lkk-outro td:first-child::before { content: "▸ "; }
 .lkk-outro.aberto td:first-child::before { content: "▾ "; }
+
+.lka { margin: 6px 0 18px; border-top: 1px solid var(--borda); padding-top: 10px; }
+.lka-cards .lkk-card, .lkh .lkk-card.clic { cursor: pointer; position: relative; }
+.lka-cards .lkk-card.ativa { outline: 3px solid #facc15; }
+.lka-cards .lkk-card small { display: block; font-size: 11.5px; opacity: .8; margin-top: 2px; }
+.lka-cards .lkk-card.roxo b { color: #7c3aed; } .lka-cards .lkk-card.laranja b { color: #c2410c; }
+.lka-wrap { max-height: 520px; overflow: auto; }
+.lka-faz { font-size: 12.5px; } .lka-faz.cobrar { color: #b91c1c; } .lka-faz.ajudar { color: #6d28d9; font-weight: 600; } .lka-faz.ok { color: #15803d; }
