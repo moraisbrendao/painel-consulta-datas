@@ -223,8 +223,8 @@
     let txt = "", chave = "";
     if (v && v.tipo && v.tipo !== "ok" && v.em && new Date(v.em).getTime() > bT && Date.now() - new Date(v.em).getTime() < 20 * 3600e3) {
       const pc = v.pc ? ` no computador <b>${esc(v.pc)}</b>` : "", h = new Date(v.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-      txt = v.tipo === "login_bi" ? `🔑 <b>O robô do Power BI precisa de login.</b> A sessão do Power BI expirou${pc} (${h}). Nesse computador, abra a pasta do robô, rode <b>entrar.cmd</b> e faça login no Power BI; depois rode <b>testar.cmd</b>.`
-        : v.tipo === "login_painel" ? `🔑 <b>O robô do Power BI precisa de login no E-loggia.</b> O login do painel expirou${pc} (${h}). Nesse computador, rode <b>entrar.cmd</b> e entre no E-loggia na 2ª aba; depois rode <b>testar.cmd</b>.`
+      txt = v.tipo === "login_bi" ? `🔑 <b>O robô do Power BI precisa de login.</b> A sessão do Power BI expirou (${h}). Abriu uma janela do robô${pc}: faça o login da Microsoft nela e o robô continua sozinho. Se a janela não estiver lá, rode <b>entrar.cmd</b> na pasta do robô.`
+        : v.tipo === "login_painel" ? `🔑 <b>O robô do Power BI precisa de login no E-loggia.</b> O login do painel expirou (${h}). Abriu uma janela do E-loggia${pc}: entre com o seu login nela e o robô continua sozinho.`
         : `⚠ <b>O robô do Power BI deu erro${pc} (${h}):</b> ${esc(v.msg || "")} Se continuar, suba a base à mão em Carregar planilha.`;
       chave = "r|" + v.em;
     } else {
