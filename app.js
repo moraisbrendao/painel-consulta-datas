@@ -755,6 +755,30 @@
     return `<span class="chip ${d <= 5 ? "ambar" : "verde"}">${d === 1 ? "vence amanhã" : `vence em ${d} d`}${extra}</span>`;
   }
 
+  // 💬 Avisar o cliente (Brenda 30/11): pedido com nova data (hoje ou depois) → mensagem pronta para o SAC copiar
+  const hojeSP = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  function btnMsgCli(pedido, nova, nf) {
+    if (!nova || String(nova).slice(0, 10) < hojeSP()) return "";
+    return `<div><button type="button" class="btn mini verde msgcli" data-msgcli="${esc(pedido)}" data-nova="${esc(String(nova).slice(0, 10))}" data-nf="${esc(nf || "")}" title="Mensagem pronta para avisar o cliente da nova data">💬 Avisar cliente</button></div>`;
+  }
+  const MSG_CLI = [
+    ["Carinhosa", (p, d) => `Olá! Tudo bem? 😊\nAqui é da Multimóveis. Passando para te avisar que o seu pedido nº ${p} teve um imprevisto no transporte e, por isso, a entrega precisou ser reprogramada. 📦\n\nA nova previsão de entrega é *${d}*.\n\nSabemos o quanto você está esperando pelo seu pedido e pedimos desculpas pelo transtorno. Estamos acompanhando de perto para que ele chegue até você o quanto antes! 💙\n\nQualquer dúvida, é só chamar a gente por aqui.`],
+    ["Curta", (p, d) => `Olá! Aqui é da Multimóveis 😊\nSeu pedido nº ${p} teve um imprevisto na entrega e a nova previsão é *${d}*. Pedimos desculpas pelo transtorno: estamos acompanhando tudo de perto! 💙 Qualquer dúvida, estamos à disposição.`],
+    ["Formal", (p, d) => `Olá, tudo bem?\nInformamos que o seu pedido nº ${p} sofreu um atraso no transporte e a nova data prevista para a entrega é ${d}.\nPedimos desculpas pelo inconveniente e seguimos acompanhando a entrega para garantir que ela aconteça dentro do novo prazo.\nAtenciosamente,\nEquipe Multimóveis`],
+  ];
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-msgcli]"); if (!b) return; e.stopPropagation(); e.preventDefault();
+    const ped = b.dataset.msgcli, d = br(b.dataset.nova);
+    $("modal-titulo").textContent = `💬 Avisar o cliente · pedido ${ped}`;
+    $("modal-corpo").innerHTML = `<p class="sub">Escolha o tom, ajuste se quiser e clique em <b>Copiar</b>. Cole no WhatsApp, e-mail ou chat do marketplace.</p>
+      <p>${MSG_CLI.map(([n], i) => `<button type="button" class="btn mini ${i ? "contorno" : "amarelo"}" data-msgcli-tom="${i}">${n}</button>`).join(" ")}</p>
+      <textarea id="msgcli-txt" rows="11" style="width:100%;font:inherit">${esc(MSG_CLI[0][1](ped, d))}</textarea>
+      <p><button type="button" class="btn amarelo" id="msgcli-copiar">📋 Copiar mensagem</button></p>`;
+    $("modal-corpo").querySelectorAll("[data-msgcli-tom]").forEach((t) => (t.onclick = () => { $("msgcli-txt").value = MSG_CLI[+t.dataset.msgcliTom][1](ped, d);
+      $("modal-corpo").querySelectorAll("[data-msgcli-tom]").forEach((x) => x.className = "btn mini " + (x === t ? "amarelo" : "contorno")); }));
+    $("msgcli-copiar").onclick = async () => { const v = $("msgcli-txt").value; try { await navigator.clipboard.writeText(v); } catch (_) { $("msgcli-txt").select(); document.execCommand("copy"); } $("msgcli-copiar").textContent = "✓ Copiada!"; setTimeout(() => ($("msgcli-copiar").textContent = "📋 Copiar mensagem"), 2000); };
+    $("modal").hidden = false; document.body.classList.add("sem-rolagem");
+  }, true);
   // linha da lista do Preventivo (também usada na Análise de canais, com uma coluna a mais)
   function linhaPreventivo(p, attr = "data-campo", extra = "") {
       const t = p._t || {};
@@ -765,7 +789,7 @@
         <td>${esc(p.transportadora || "—")}<div class="s">${esc([p.cidade, p.uf].filter(Boolean).join(" / "))}</div></td>
         <td><span class="ms">${esc(p.micro_status || "—")}</span><div class="s">${p._parado !== null ? `${p._parado} dia${p._parado === 1 ? "" : "s"} sem movimento` : ""}</div><div class="s resp-p">👤 ${nomeResp(p.micro_status)}</div>${marcaOc(p)}</td>
         <td>${br(p._venc) || "—"}<div>${chipPrazo(p)}</div><div class="s" title="Data original estimada da entrega (Intelipost), da base">Prazo original: <b>${br(p.prev_original) || "não veio na base"}</b></div>${p.prev_atual && p.prev_atual !== p.prev_original ? `<div class="s">Intelipost atual ${br(p.prev_atual)}</div>` : ""}${p.prev_360 && p.prev_360 !== p.prev_original ? `<div class="s" title="Data estimada da entrega (360) da base">Previsão 360 ${br(p.prev_360)}</div>` : ""}${sswLinha(p)}${celTorre(p.pedido)}</td>
-        <td><input type="date" ${attr}="nova_data" value="${esc(t.nova_data || "")}">${t.nova_data_fonte === "ssw" ? `<div class="s" title="Gravada sozinha pela previsão do SSW (depois da prometida). Se mudar à mão, o robô não mexe mais.">🤖 data do SSW</div>` : t.nova_data_fonte === "link" ? `<div class="s" title="A própria transportadora informou pelo link de retorno">🔗 pela transportadora</div>` : ""}</td>
+        <td><input type="date" ${attr}="nova_data" value="${esc(t.nova_data || "")}">${btnMsgCli(p.pedido, t.nova_data, p.nf)}${t.nova_data_fonte === "ssw" ? `<div class="s" title="Gravada sozinha pela previsão do SSW (depois da prometida). Se mudar à mão, o robô não mexe mais.">🤖 data do SSW</div>` : t.nova_data_fonte === "link" ? `<div class="s" title="A própria transportadora informou pelo link de retorno">🔗 pela transportadora</div>` : ""}</td>
         <td class="col-obs"><input ${attr}="observacao" value="${esc(t.observacao || "")}" placeholder="O que foi feito…" maxlength="1000">
           <div class="s quem">${quem}</div>
           ${p.comentario_360 ? `<div class="c360" title="Comentário 360">360: ${esc(p.comentario_360)}</div>` : ""}</td>
@@ -1422,6 +1446,8 @@ ${extra}
     semtrat: (r) => G_CARD.parados(r) && !G_ST_INICIO.test(norm(r.status)) && !G_ST_INICIO.test(norm(r.micro)) && !temTkOuOc(r),
   };
   const G_ST_INICIO = /^(DESPACHADO|CRIADO|FALHA AO CRIAR|PRE[ -]?LISTA DE POSTAGEM)/;
+  // links.js (visão Crítico, Brenda 30/11): o pedido tem ocorrência ou reposição? null = ainda não carregou
+  window.__ocRepo = (p) => { if (!detNF) { carregarDetNF(); return null; } const k = p.serie ? `${p.nf}-${p.serie}` : p.nf, d = detNF.get(chaveNF(k)); return !!(d && (d.tem_ocorr || d.tem_repo)); };
   function temTkOuOc(r) {
     const k = r.serie ? `${r.nf}-${r.serie}` : r.nf, d = detNF && detNF.get(chaveNF(k));
     return !!((d && (d.tem_ocorr || d.tem_repo || d.tem_at)) || tickets.get(chaveNF(k)));
@@ -6044,7 +6070,7 @@ ${extra}
         <td><b>${esc(l.nf || "—")}</b></td><td>${esc(l.pedido)}${marcasSac(l)}</td><td>${esc(l.canal || "")}</td><td>${esc(l.transportadora || "—")}</td>
         <td><span class="ms">${esc(l.micro_status || "—")}</span></td>
         <td>${br(l.prometido) || "—"}<div>${chipData(l.prometido)}</div>${celTorre(l.pedido)}</td>
-        <td>${l.nova_data ? `<b>${br(l.nova_data)}</b><div>${chipData(l.nova_data)}</div>` : `<span class="s">—</span>`}</td>
+        <td>${l.nova_data ? `<b>${br(l.nova_data)}</b><div>${chipData(l.nova_data)}</div>${btnMsgCli(l.pedido, l.nova_data, l.nf)}` : `<span class="s">—</span>`}</td>
         <td class="col-obs">${l.observacao ? esc(l.observacao) : `<span class="s">—</span>`}${l.observacao && l.atualizado_em ? `<div class="s">${new Date(l.atualizado_em).toLocaleDateString("pt-BR")}</div>` : ""}</td>
         <td class="sac-rastreio">${l.nf ? `<button class="btn mini contorno" data-ssw="${esc(l.nf)}" data-transp="${esc(l.transportadora || "")}" data-pedido="${esc(l.pedido)}" title="Abre o rastreio dessa nota na transportadora">${rastreioDe(l.transportadora) ? "Ver na " + esc(rastreioDe(l.transportadora)[1]) : "Ver rastreio"} ↗</button>` : ""}
           ${/^https?:\/\//i.test(l.link_rastreio || "") ? `<div><a href="${esc(l.link_rastreio)}" target="_blank" rel="noopener noreferrer" title="Rastreio da Intelipost">Intelipost ↗</a></div>` : ""}</td>

@@ -1632,3 +1632,6 @@ body.fundo-escuro #pagina-reposicao .titulo-pagina .sub b { color: #fff; }
 .lka-cards .lkk-card.roxo b { color: #7c3aed; } .lka-cards .lkk-card.laranja b { color: #c2410c; }
 .lka-wrap { max-height: 520px; overflow: auto; }
 .lka-faz { font-size: 12.5px; } .lka-faz.cobrar { color: #b91c1c; } .lka-faz.ajudar { color: #6d28d9; font-weight: 600; } .lka-faz.ok { color: #15803d; }
+.lka-cards .lkk-card.critico { background: #fef2f2; border-color: #fca5a5; animation: lkaPisca 1.6s ease-in-out infinite; }
+@keyframes lkaPisca { 50% { box-shadow: 0 0 0 4px rgba(239,68,68,.25); } }
+.lka-faz.crit { font-weight: 700; }

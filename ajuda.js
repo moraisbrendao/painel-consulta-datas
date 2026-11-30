@@ -69,9 +69,10 @@
       "Use a tabela <b>O que está acontecendo, por micro status</b> (já com o range de vencimento ao lado) para filtrar: clique no micro status, num número ou no nome da coluna.",
       "Quadro <b>Retornos das transportadoras</b>: compara o retorno de cada pedido em aberto no começo da semana com o de agora (mudou, mesmo retorno, novo, sem retorno, quantas vezes trocou) e audita pelo tempo real de entrega do CEP e pelos dias parados. <b>⧉ Mensagem</b> monta a cobrança da transportadora; o Excel traz o histórico de cada pedido.",
       "Na lista, para cada pedido: veja o rastreio (<b>Rastreio ↗</b>), cobre a transportadora e preencha <b>Nova data</b> e <b>Observação</b>. Salva sozinho, para todos.",
+      "Pedido com nova data (hoje ou depois) mostra o botão <b>💬 Avisar cliente</b> (também na Consulta SAC): abre uma mensagem pronta (carinhosa, curta ou formal) para copiar e mandar ao cliente.",
       "Para muitos pedidos: <b>Modelo de retornos</b> → preencha no Excel → <b>Enviar retornos</b>.",
       "<b>Exportar (Excel)</b> baixa a lista que está na tela.",
-      "Botão <b>🔗 Links das transportadoras</b> (ao lado do título): página só dos links. Mostra <b>Hoje</b> (pedidos para atualizar × atualizados pelo link, por transportadora, seguindo os filtros do topo), gerar link, KPIs e os motivos. Clique no motivo <b>Outro</b> para ver o que as transportadoras escreveram. <b>← Voltar ao Preventivo</b> volta para a lista.",
+      "Botão <b>🔗 Links das transportadoras</b> (ao lado do título): página só dos links. Mostra <b>Hoje</b> (pedidos para atualizar × atualizados pelo link, por transportadora, seguindo os filtros do topo), gerar link, KPIs e os motivos. Clique no motivo <b>Outro</b> para ver o que as transportadoras escreveram. Quadro <b>🎯 Onde agir</b>: 🚨 Crítico (3+ datas diferentes, ou mais de 5 dias de atraso sem ocorrência nem reposição), cobrar, promessa vencida, sem data, Multimóveis precisa agir, em dia. <b>← Voltar ao Preventivo</b> volta para a lista.",
     ], "A nova data passa a valer como vencimento do pedido. \"🤖 data do SSW\" quer dizer que o robô preencheu pela previsão do SSW; se você mudar à mão, ele não mexe mais."],
 
     ["responsaveis", "Responsáveis (dentro do Preventivo)", "Define quem cuida de cada micro status.", "Quando entra um micro status novo ou muda alguém da equipe.", [

@@ -286,16 +286,17 @@
     "Entrega precisa ser agendada": "SAC: agendar com o cliente", "Várias tentativas sem sucesso": "SAC: contato com o cliente", "Reagendado com o cliente": "Conferir a data combinada",
     "Falta de volumes": "Reposição: conferir e solicitar volume", "Avaria": "Reposição: volume avariado", "Extravio": "Reposição / débito: extravio", "Inversão de volumes": "Conferir troca de volumes",
     "Prazo prometido menor que o da região": "Revisar prazo da região" };
-  const LKA = [["cobrar", "🔴 Cobrar: sem retorno", "precisa de nova data e a TP não respondeu", "verm"], ["vencida", "🟠 Promessa vencida", "a nova data já passou e não entregou", "laranja"],
+  const LKA = [["critico", "🚨 Crítico", "3+ datas diferentes, ou +5 dias de atraso sem ocorrência nem reposição", "verm critico"], ["cobrar", "🔴 Cobrar: sem retorno", "precisa de nova data e a TP não respondeu", "verm"], ["vencida", "🟠 Promessa vencida", "a nova data já passou e não entregou", "laranja"],
     ["semdata", "🟡 Respondeu sem data", "deu motivo, falta a nova data", "laranja"], ["multi", "🟣 Multimóveis precisa agir", "o motivo depende de nós (SAC, reposição, retorno)", "roxo"], ["ok", "🟢 Em dia", "nova data válida informada", "verde"]];
-  let lkaSel = "cobrar", lkaDados = [], lkaAss = "";
+  let lkaSel = "critico", lkaDados = [], lkaAss = "";
   function desenharAgir() {
     if (!$("lka") || !pg.classList.contains("pv-links") || !kd) return;
     const pf = window.__passaFiltrosPrev || (() => true), h = hojeISO(), am = amanha(), B = base();
     const sT = $("lka-transp"), ativos = links.filter((l) => l.ativo && passaT(l.nome));
     const opts = ativos.map((l) => l.nome).join("|"); if (sT.dataset.o !== opts) { const v = sT.value; sT.innerHTML = `<option value="">Todas as transportadoras</option>` + ativos.map((l) => `<option${l.nome === v ? " selected" : ""}>${esc(l.nome)}</option>`).join(""); sT.dataset.o = opts; }
-    const ultR = new Map(); kd.respostas.forEach((r) => { const u = ultR.get(r.pedido); if (!u || u.em <= r.em) ultR.set(r.pedido, r); });
-    const L = [];
+    const ultR = new Map(), datasR = new Map(); kd.respostas.forEach((r) => { const u = ultR.get(r.pedido); if (!u || u.em <= r.em) ultR.set(r.pedido, r);
+      if (r.nova_data) { if (!datasR.has(r.pedido)) datasR.set(r.pedido, new Set()); datasR.get(r.pedido).add(r.nova_data); } });
+    const L = [], ocR = window.__ocRepo || (() => null);
     ativos.filter((l) => !sT.value || l.nome === sT.value).forEach((l) => { const S = new Set(l.transportadoras || []);
       B.forEach((p) => { if (!S.has(p.transportadora) || p.entregue_ip || !p.data_expedicao || !pf(p)) return;
         const t = p._t || {}, nova = t.nova_data || null, prom = p.prev_original || p.prev_atual || null, r = ultR.get(p.pedido) || null;
@@ -306,6 +307,10 @@
         else if (precisa && r && !r.nova_data && dia(r.em) >= dia(new Date(Date.now() - 7 * 864e5))) b = "semdata";
         else if (precisa) b = "cobrar";
         else if (r && nova && nova >= h) b = "ok";
+        // 🚨 Crítico (Brenda 30/11): 3+ novas datas diferentes pelo link, ou +5 dias de atraso sem ocorrência e sem reposição
+        const nD = (datasR.get(p.pedido) || new Set()).size, atr = prom && prom < h ? Math.round((Date.parse(h) - Date.parse(prom)) / 864e5) : 0, oc = ocR(p);
+        const crit = nD >= 3 ? `${nD} datas diferentes informadas` : atr > 5 && oc === false ? `${atr} dias de atraso, sem ocorrência e sem reposição` : "";
+        if (crit) L.push({ ...pedRow(p), _link: l.nome, b: "critico", faz: "🚨 " + crit + ": atenção com todo carinho (cobrar a TP e acionar o SAC)", motivo: r ? r.motivo : "", nova_data: r ? r.nova_data : null, obs: r ? r.obs : "", em: r ? r.em : null, sit: "🚨 Crítico" });
         if (!b) return;
         const faz = b === "multi" ? MOT_MULTI[r.motivo] : b === "vencida" ? "Cobrar: a data prometida pela TP venceu" : b === "semdata" ? "Cobrar a nova data" : b === "cobrar" ? (l.ultimo_acesso && dia(l.ultimo_acesso) === h ? "Cobrar: abriu o link hoje e não respondeu" : "Cobrar: não abriu o link hoje") : "Acompanhar";
         L.push({ ...pedRow(p), _link: l.nome, b, faz, motivo: r ? r.motivo : "", nova_data: r ? r.nova_data : null, obs: r ? r.obs : "", em: r ? r.em : null, sit: LKA.find((x) => x[0] === b)[1] });
@@ -318,7 +323,7 @@
     $("lka-linhas").innerHTML = V.slice(0, 300).map((x) => `<tr><td><b>${esc(x.pedido)}</b><div class="s">NF ${esc(x.nf || "—")}</div></td><td>${esc(x._link)}</td><td>${esc([x.cidade, x.uf].filter(Boolean).join(" / "))}</td>
       <td class="num">${br(x.prometido)}</td><td class="num ${x.atraso ? "ruim" : ""}">${x.atraso ? x.atraso + " d" : "—"}</td><td>${esc(x.micro || "")}</td>
       <td>${x.em ? `<b>${esc(x.motivo || "—")}</b>${x.nova_data ? " · nova data " + br(x.nova_data) : " · sem data"}${x.obs ? `<div class="s">${esc(String(x.obs).slice(0, 140))}</div>` : ""}<div class="s">${quando(x.em)}</div>` : `<span class="s">nenhum retorno pelo link</span>`}</td>
-      <td class="lka-faz ${x.b === "multi" ? "ajudar" : x.b === "ok" ? "ok" : "cobrar"}">${esc(x.faz)}</td></tr>`).join("")
+      <td class="lka-faz ${x.b === "multi" ? "ajudar" : x.b === "ok" ? "ok" : x.b === "critico" ? "cobrar crit" : "cobrar"}">${esc(x.faz)}</td></tr>`).join("")
       + (V.length > 300 ? `<tr><td colspan="8" class="s">Mostrando 300 de ${fmt(V.length)}: use o ↗ do card para a lista completa.</td></tr>` : "")
       || `<tr><td colspan="8" class="vazio">Nenhum pedido aqui. 🎉</td></tr>`;
   }
