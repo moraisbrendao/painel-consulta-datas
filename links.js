@@ -288,9 +288,15 @@
     "Prazo prometido menor que o da região": "Revisar prazo da região" };
   const LKA = [["critico", "🚨 Crítico", "3+ datas diferentes, ou +5 dias de atraso sem ocorrência nem reposição", "verm critico"], ["cobrar", "🔴 Cobrar: sem retorno", "precisa de nova data e a TP não respondeu", "verm"], ["vencida", "🟠 Promessa vencida", "a nova data já passou e não entregou", "laranja"],
     ["semdata", "🟡 Respondeu sem data", "deu motivo, falta a nova data", "laranja"], ["multi", "🟣 Multimóveis precisa agir", "o motivo depende de nós (SAC, reposição, retorno)", "roxo"], ["ok", "🟢 Em dia", "nova data válida informada", "verde"]];
+  // pedido em Barrar entrega nunca é crítico (Brenda 30/11)
+  const chNF = (v) => String(v ?? "").trim().split("-").map((x) => x.trim().replace(/\.0+$/, "").replace(/^0+(?=\d)/, "")).join("-");
+  let barrarSet = new Set(), barrarEm = 0;
+  async function carregarBarrar() { if (Date.now() - barrarEm < 120000 || !sb()) return; barrarEm = Date.now();
+    try { const r = await sb().from("barrar_entrega").select("nf").eq("na_planilha", true).limit(10000); if (!r.error) { barrarSet = new Set((r.data || []).map((x) => chNF(x.nf))); lkaAss = ""; } } catch (_) {} }
   let lkaSel = "critico", lkaDados = [], lkaAss = "";
   function desenharAgir() {
     if (!$("lka") || !pg.classList.contains("pv-links") || !kd) return;
+    carregarBarrar();
     const pf = window.__passaFiltrosPrev || (() => true), h = hojeISO(), am = amanha(), B = base();
     const sT = $("lka-transp"), ativos = links.filter((l) => l.ativo && passaT(l.nome));
     const opts = ativos.map((l) => l.nome).join("|"); if (sT.dataset.o !== opts) { const v = sT.value; sT.innerHTML = `<option value="">Todas as transportadoras</option>` + ativos.map((l) => `<option${l.nome === v ? " selected" : ""}>${esc(l.nome)}</option>`).join(""); sT.dataset.o = opts; }
@@ -309,7 +315,7 @@
         else if (r && nova && nova >= h) b = "ok";
         // 🚨 Crítico (Brenda 30/11): 3+ novas datas diferentes pelo link, ou +5 dias de atraso sem ocorrência e sem reposição
         const nD = (datasR.get(p.pedido) || new Set()).size, atr = prom && prom < h ? Math.round((Date.parse(h) - Date.parse(prom)) / 864e5) : 0, oc = ocR(p);
-        const crit = nD >= 3 ? `${nD} datas diferentes informadas` : atr > 5 && oc === false ? `${atr} dias de atraso, sem ocorrência e sem reposição` : "";
+        const crit = barrarSet.has(chNF(p.nf)) ? "" : nD >= 3 ? `${nD} datas diferentes informadas` : atr > 5 && oc === false ? `${atr} dias de atraso, sem ocorrência e sem reposição` : "";
         if (crit) L.push({ ...pedRow(p), _link: l.nome, b: "critico", faz: "🚨 " + crit + ": atenção com todo carinho (cobrar a TP e acionar o SAC)", motivo: r ? r.motivo : "", nova_data: r ? r.nova_data : null, obs: r ? r.obs : "", em: r ? r.em : null, sit: "🚨 Crítico" });
         if (!b) return;
         const faz = b === "multi" ? MOT_MULTI[r.motivo] : b === "vencida" ? "Cobrar: a data prometida pela TP venceu" : b === "semdata" ? "Cobrar a nova data" : b === "cobrar" ? (l.ultimo_acesso && dia(l.ultimo_acesso) === h ? "Cobrar: abriu o link hoje e não respondeu" : "Cobrar: não abriu o link hoje") : "Acompanhar";
