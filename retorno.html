@@ -449,13 +449,13 @@
       let d; try { d = await rpc("link_desempenho", { p_token: token }); } catch (e) { return; }   // parte 93 não rodada: some o quadro
       if (!d || !d.hoje) return;
       const NM = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"], nomeM = (m) => `${NM[+m.slice(5) - 1]}/${m.slice(2, 4)}`;
-      const perf = (x) => { const den = x.ent_prazo + x.ent_atraso + x.ab_prazo + x.ab_atraso; return den ? (x.ent_prazo + x.ab_prazo) / den : null; };
+      const perf = (x) => { const den = x.ab_prazo + x.ab_atraso; return den ? 1 - x.ab_atraso / den : null; };   // 30/11 (Brenda): igual ao card da Visão Gerencial (só os pedidos em aberto), mês vigente
       const pct = (p) => (p == null ? "—" : (Math.round(p * 1000) / 10).toLocaleString("pt-BR") + "%"), cls = (p) => (p == null ? "" : p >= 0.97 ? "bom" : p >= 0.9 ? "medio" : "ruim");
       const M = d.meses || [], atual = M.find((x) => x.mes === d.hoje.slice(0, 7)), pa = atual ? perf(atual) : null, n = (v) => Number(v || 0).toLocaleString("pt-BR");
       $("d-perf").innerHTML = `<h3>Performance do mês (${nomeM(d.hoje.slice(0, 7))})</h3>
         <div class="d-big ${cls(pa)}">${pct(pa)}</div>
         ${pa != null && pa < 0.90 ? `<div class="d-triste">🥺 Poxa… a performance de vocês está abaixo de 95% este mês, e a gente sentiu daqui. Os pedidos estão com saudade de chegar no cliente! 📦💔<br><b>Bora virar esse jogo?</b> Coloca as datas em dia aqui embaixo e faz essas entregas acontecerem. A gente torce por vocês! 💪</div>` : pa != null && pa < 0.95 ? `<div class="d-quase">🔥 Tá quase! A performance de vocês está entre 90% e 95% este mês, faltam só uns passinhos pra meta! 🏁📦<br><b>Bora buscar esses 95%?</b> Cada data atualizada aqui embaixo é um cliente feliz a mais. A gente sabe que vocês conseguem, reta final! 💪🚚</div>` : pa != null && pa >= 0.95 ? `<div class="d-feliz">🎉 Uhuul! A performance de vocês está acima de 95% este mês! Os clientes agradecem e a gente aqui também. 🥳📦<br><b>Que time!</b> Segue nesse ritmo que tá lindo de ver! 🚀💚</div>` : ""}
-        <div class="s">(entregues no prazo + em aberto sem atraso) ÷ (entregues + em aberto), pedidos criados no mês, sem cancelados. Meta: 97%.</div>`;
+        <div class="s">1 − (em aberto atrasados ÷ em aberto), pedidos criados no mês vigente. Meta: 95%.</div>`;
       // gráfico: 14 dias para trás (entregues) e 14 para frente (vencem), hoje com atrasados + vence hoje
       const soma = (iso, k) => { const t = new Date(iso + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); };
       const ddmm = (iso) => iso.slice(8, 10) + "/" + iso.slice(5, 7), E = d.entregues || {}, V = d.vencem || {}, hj = d.hoje;

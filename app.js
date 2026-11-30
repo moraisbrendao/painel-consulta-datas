@@ -1504,9 +1504,7 @@ ${extra}
     const maxAtr = Math.floor(denom * (1 - meta) + 1e-9), faltam = Math.max(0, cont.atrasados - maxAtr), metaTxt = pct(meta).replace(",0%", "%");
     $("g-perf").querySelector(".kpi-num").textContent = pct(perf);
     $("g-perf").className = "kpi kpi-fixo " + (perf >= meta ? "verde" : "laranja");
-    // 30/11 (Brenda): performance do mês = mesma conta do link das transportadoras (entregues com atraso também contam)
-    const vM = L.filter((r) => r._sit && r._sit !== "cancelado"), okM = vM.filter((r) => r._sit === "ent_prazo" || r._sit === "ab_prazo" || r._sit === "ab_risco").length;
-    $("g-perf-sub").innerHTML = `${fmt(cont.atrasados)} atrasados ÷ ${fmt(denom)} ${sobre}${vM.length ? `<br><b>Performance do período (igual ao link): ${pct(okM / vM.length)}</b> · conta também os entregues com atraso` : ""}`;
+    $("g-perf-sub").textContent = `${fmt(cont.atrasados)} atrasados ÷ ${fmt(denom)} ${sobre}`;
     $("g-alerta").hidden = !L.length;
     $("g-alerta-titulo").textContent = faltam ? `Para bater a meta de ${metaTxt}, faltam ${fmt(faltam)} atraso${faltam === 1 ? "" : "s"} para resolver.` : `Meta de ${metaTxt} batida.`;
     $("g-alerta-texto").innerHTML = `A performance está em <b>${pct(perf)}</b>: ${fmt(cont.atrasados)} atrasados sobre ${fmt(denom)} ${sobre}. Na meta, o máximo seria <b>${fmt(maxAtr)}</b>.`;
