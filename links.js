@@ -302,7 +302,7 @@
     const opts = ativos.map((l) => l.nome).join("|"); if (sT.dataset.o !== opts) { const v = sT.value; sT.innerHTML = `<option value="">Todas as transportadoras</option>` + ativos.map((l) => `<option${l.nome === v ? " selected" : ""}>${esc(l.nome)}</option>`).join(""); sT.dataset.o = opts; }
     const ultR = new Map(), datasR = new Map(); kd.respostas.forEach((r) => { const u = ultR.get(r.pedido); if (!u || u.em <= r.em) ultR.set(r.pedido, r);
       if (r.nova_data) { if (!datasR.has(r.pedido)) datasR.set(r.pedido, new Set()); datasR.get(r.pedido).add(r.nova_data); } });
-    const L = [], ocR = window.__ocRepo || (() => null);
+    const L = [];
     ativos.filter((l) => !sT.value || l.nome === sT.value).forEach((l) => { const S = new Set(l.transportadoras || []);
       B.forEach((p) => { if (!S.has(p.transportadora) || p.entregue_ip || !p.data_expedicao || !pf(p)) return;
         const t = p._t || {}, nova = t.nova_data || null, prom = p.prev_original || p.prev_atual || null, r = ultR.get(p.pedido) || null;
@@ -314,7 +314,7 @@
         else if (precisa) b = "cobrar";
         else if (r && nova && nova >= h) b = "ok";
         // 🚨 Crítico (Brenda 30/11): 3+ novas datas diferentes pelo link, ou mais de 10 dias de atraso (com ou sem ocorrência/reposição, regra de 30/11)
-        const nD = (datasR.get(p.pedido) || new Set()).size, atr = prom && prom < h ? Math.round((Date.parse(h) - Date.parse(prom)) / 864e5) : 0, oc = ocR(p);
+        const nD = (datasR.get(p.pedido) || new Set()).size, atr = prom && prom < h ? Math.round((Date.parse(h) - Date.parse(prom)) / 864e5) : 0;
         const crit = barrarSet.has(chNF(p.nf)) ? "" : nD >= 3 ? `${nD} datas diferentes informadas` : atr > 10 ? `${atr} dias de atraso` : "";   // Brenda 30/11: mais de 10 dias de atraso, com ou sem ocorrência/reposição
         if (crit) L.push({ ...pedRow(p), _link: l.nome, b: "critico", faz: "🚨 " + crit + ": atenção com todo carinho (cobrar a TP e acionar o SAC)", motivo: r ? r.motivo : "", nova_data: r ? r.nova_data : null, obs: r ? r.obs : "", em: r ? r.em : null, sit: "🚨 Crítico" });
         if (!b) return;
@@ -341,7 +341,7 @@
     if (ab) { const k = ab.dataset.lkaAbre, n = LKA.find((x) => x[0] === k)[1]; return abrirModal(`Onde agir · ${n}`, lkaDados.filter((x) => x.b === k), [...COLS_P, ["O que fazer", (r) => r.faz]]); }
     const t = e.target.closest("[data-lka-t]"); if (t) { $("lka-transp").value = t.dataset.lkaT; lkaAss = ""; return desenharAgir(); }
     const c = e.target.closest("[data-lka]"); if (c) { lkaSel = c.dataset.lka; lkaAss = ""; desenharAgir(); } });
-  setInterval(() => { try { desenharHoje(); desenharAgir(); } catch (_) {} }, 3000);
+  setInterval(() => { if (document.hidden) return; try { desenharHoje(); desenharAgir(); } catch (_) {} }, 5000);
   // carrega quando o Preventivo estiver aberto (a base já carregada dá os nomes das transportadoras e os pendentes)
   let tentou = false, ultima = 0;
   const tick = () => {

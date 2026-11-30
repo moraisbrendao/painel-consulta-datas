@@ -2538,8 +2538,13 @@ ${extra}
   $("g-paginacao").addEventListener("click", (e) => { const b = e.target.closest("button[data-p]"); if (!b) return; gPagina += Number(b.dataset.p); desenharGLista(false); });
   // Excel da Visão Gerencial no modelo "multimoveis-atrasados-em-aberto" (55 colunas, pedido da Brenda 13/11)
   let detNF = null, detNFErro = "";   // nf -> ocorrência / reposição / assistência técnica (aba do detalhamento, parte 32)
-  async function carregarDetNF() {
-    if (detNF) return detNF;
+  let detNFProm = null;   // 30/11: sem isso, cada pedido da página Links disparava uma nova leitura do detalhamento (travava o navegador)
+  function carregarDetNF() {
+    if (detNF) return Promise.resolve(detNF);
+    if (!detNFProm) detNFProm = carregarDetNF0().finally(() => { detNFProm = null; });
+    return detNFProm;
+  }
+  async function carregarDetNF0() {
     try { const L = await buscarComCache("detalhe_nf", "nf", "*", ticketsInfo ? ticketsInfo.enviado_em : ""); detNF = new Map(L.map((x) => [x.nf, x])); detNFErro = ""; return detNF; }
     catch (err) { detNFErro = err.message || String(err); return new Map(); }   // não guarda o erro: tenta de novo no próximo Excel
   }
