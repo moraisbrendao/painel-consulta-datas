@@ -336,6 +336,7 @@
     // parte 113 v2 (Brenda 30/11): diz se já foram 3 datas ou se ainda não, mas o atraso já passou do limite
     const critTxt = (c) => { if (!c || typeof c !== "object") return esc(c || ""); const n = +c.datas || 0, a = +c.atraso || 0, dd = (k) => `${k} dia${k === 1 ? "" : "s"}`;
       return c.tipo === "datas" ? `Vocês já informaram <b>${n} datas diferentes</b> para este pedido${a ? ` e ele está com <b>${dd(a)} de atraso</b>` : ""}.`
+        : c.tipo === "atraso20" ? `O pedido já tem ocorrência ou reposição em andamento, mas está com <b>${dd(a)} de atraso</b>.`
         : `Ainda não foram informadas 3 datas (${n ? `vocês informaram ${n === 1 ? "1 data" : n + " datas"}` : "nenhuma data informada"}), mas o pedido já está com <b>${dd(a)} de atraso</b>.`; };
     function alertasPed(x) {
       return `${crit.has(x.pedido) ? `<div class="alerta crit">🚨 <b>PEDIDO CRÍTICO</b> · ${critTxt(crit.get(x.pedido))} Este cliente já está esperando há muito tempo: por favor, cuidem deste pedido com todo carinho e informem uma data que vocês consigam cumprir. 🙏</div>` : ""}${x.barrar ? `<div class="alerta barrar">⛔ Pedido em BARRAR ENTREGA pela Multimóveis: não sair para entrega, segure a mercadoria e confirme o barrar no portal.<div style="font-weight:400;font-size:13px;margin-top:2px">O pedido sairá da tela na próxima atualização dessa página após a confirmação no portal do transportador.</div></div>` : ""}
