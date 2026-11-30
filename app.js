@@ -511,7 +511,7 @@
         sb.from("base_pedidos").select("pedido", { count: "exact", head: true }),
       ]);
       base = b.filter((p) => !(p.extra && p.extra.fonte === "intelipost") && !LINHA_RODAPE.test(p.pedido || ""));   // a base (BI) manda; nada vem só da Intelipost
-      trat = new Map(t.map((x) => [x.pedido, x]));
+      trat = new Map(t.map((x) => [x.pedido, x.observacao ? { ...x, observacao: obsTexto(x.observacao) } : x]));
       info = i.data && i.data[0];
       infoFech = fi.data && fi.data[0];
       ocultos = Math.max(0, (tot.count || 0) - base.length);
@@ -551,7 +551,7 @@
       canal = sb.channel("tratativas")
         .on("postgres_changes", { event: "*", schema: "public", table: "tratativas" }, (m) => {
           const t = m.new && m.new.pedido ? m.new : null;
-          if (t) trat.set(t.pedido, t); else if (m.old && m.old.pedido) trat.delete(m.old.pedido);
+          if (t) trat.set(t.pedido, t.observacao ? { ...t, observacao: obsTexto(t.observacao) } : t); else if (m.old && m.old.pedido) trat.delete(m.old.pedido);
           redesenharSemPerderFoco();
         })
         .subscribe();
@@ -569,7 +569,7 @@
     const { data, error } = await sb.from("tratativas").select("*").gte("atualizado_em", new Date(Date.now() - 5 * 60000).toISOString());
     if (error || !data || !data.length) return;
     let mudou = false;
-    data.forEach((t) => { const a = trat.get(t.pedido); if (!a || a.atualizado_em !== t.atualizado_em) { trat.set(t.pedido, t); mudou = true; } });
+    data.forEach((t) => { const a = trat.get(t.pedido); if (!a || a.atualizado_em !== t.atualizado_em) { trat.set(t.pedido, t.observacao ? { ...t, observacao: obsTexto(t.observacao) } : t); mudou = true; } });
     if (mudou) redesenharSemPerderFoco();
   }, 60000);
 
@@ -1036,6 +1036,13 @@ ${extra}
     prazo_transp: ["TEMPO EM DIAS UTEIS PARA A TRANSPORTADORA ENTREGAR (INTELIPOST)", "n"], fornecedor: ["FORNECEDOR"],
   };
 
+  // 30/11 (Brenda): data do Excel que caiu na Observação como número (ex.: 46356) vira dd/mm/aaaa
+  function obsTexto(v) {
+    if (v == null) return v;
+    const s = String(v).trim(), n = Number(s);
+    if (/^\d{5}(\.\d+)?$/.test(s) && n >= 40000 && n <= 60000) { const c = XLSX.SSF.parse_date_code(n); if (c) return `${String(c.d).padStart(2, "0")}/${String(c.m).padStart(2, "0")}/${c.y}`; }
+    return v;
+  }
   function dataCelula(v, comHora) {
     if (v === null || v === undefined || v === "") return null;
     let y, m, d, H = 0, M = 0, S = 0;
@@ -4674,7 +4681,7 @@ ${extra}
         // Nova Data: só data (o que não for data é ignorado e avisado)
         if (dat != null && String(dat).trim() !== "") { const d = dataCelula(dat); if (d) m.nova_data = d; else datasInvalidas++; }
         // Observação: sempre texto
-        if (obs != null && String(obs).trim() !== "") m.observacao = String(obs).trim().slice(0, 1000);
+        if (obs != null && String(obs).trim() !== "") m.observacao = String(obsTexto(obs)).trim().slice(0, 1000);
         if (!m.nova_data && !m.observacao) return;
         mudancas.set(p.pedido, m);
       });
@@ -4695,7 +4702,7 @@ ${extra}
         carregando(`Gravando… ${fmt(Math.min(i + 500, linhas.length))} de ${fmt(linhas.length)}`);
         const { data, error } = await sb.from("tratativas").upsert(linhas.slice(i, i + 500)).select();
         if (error) throw error;
-        (data || []).forEach((t) => trat.set(t.pedido, t));
+        (data || []).forEach((t) => trat.set(t.pedido, t.observacao ? { ...t, observacao: obsTexto(t.observacao) } : t));
       }
     } catch (err) { carregando(""); toast("Erro ao gravar: " + err.message, true); return; }
     carregando("");
@@ -6153,6 +6160,7 @@ ${extra}
   // SAC vê só os vencidos, os que vencem hoje e os que vencem amanhã
   const limiteSac = () => { const d = new Date(Date.parse(hojeISO()) + DIA); return d.toISOString().slice(0, 10); };
   function montarSac(lista) {
+    lista = lista.map((l) => (l.observacao ? { ...l, observacao: obsTexto(l.observacao) } : l));
     const lim = limiteSac();
     lista = lista.filter((l) => (l.prometido && String(l.prometido).slice(0, 10) <= lim) || (l.nova_data && String(l.nova_data).slice(0, 10) <= lim));
     sacLinhas = lista;
