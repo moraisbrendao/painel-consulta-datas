@@ -3325,6 +3325,8 @@ ${extra}
     $("u-info").textContent = !info ? 'Envie a base ("Carregar planilha") para montar esta página.'
       : `Base de ${new Date(info.enviado_em).toLocaleDateString("pt-BR")} · ${fmt(atr)} atrasados de ${fmt(ab)} pedidos em aberto em ${uDados.size} estados · o número em cada estado é a quantidade de atrasados`;
     $("u-mapa-cartao").hidden = uModo !== "mapa"; $("u-ranking-cartao").hidden = uModo !== "ranking";
+    // 🔥 Mapa de calor (Brenda 30/11): página à parte dentro de Atrasos por UF (transp-analises.js)
+    $("u-calor").hidden = uModo !== "calor"; if (uModo === "calor") { $("u-sel").hidden = true; $("u-detalhe").hidden = true; if (window.__tpaCalor) window.__tpaCalor(L); return; }
     if (uModo === "mapa") (uForma === "mapa" ? desenharMapaBR : desenharQuadrados)();
     else desenharRankingUF();
     desenharDetalheUF(false);

@@ -22,7 +22,7 @@
   const grava = (k, v) => { try { localStorage.setItem("painel.tpa." + k, v); } catch (_) {} };
   const abrir = (tit, L) => window.__abrirListaCard && window.__abrirListaCard(`${tit} (${L.length})`, L);
 
-  let todas = [], T = ler("t", ""), periodo = +ler("per", "28"), grupo = ler("grp", "dia"), cfPor = ler("cfpor", "transp"), mMet = ler("met", "patr"), mNivel = ler("niv", "cid");
+  let todas = [], T = ler("t", ""), periodo = +ler("per", "28"), grupo = ler("grp", "dia"), cfPor = ler("cfpor", "transp"), mMet = ler("met", "patr"), mNivel = ler("niv", "cid"), TC = ler("tc", ""), todasC = [];
   const LISTAS = new Map(); let nLista = 0;
   const guarda = (L) => { const k = "l" + ++nLista; LISTAS.set(k, L); return k; };
   const celula = (n, L, tit, cls = "num neutro") => (n ? `<td class="${cls} clic" data-tpl="${guarda(L)}" data-tpt="${esc(tit)}">${fmt(n)}</td>` : `<td class="${cls}">0</td>`);
@@ -32,7 +32,7 @@
     const ancora = $("t-cards"); if (!ancora) return;
     ancora.insertAdjacentHTML("afterend", `<div id="tpa">
       <section class="cartao tpa-barra"><label class="lbl-linha">Transportadora <select id="tpa-t"></select></label>
-        <span class="sub">Vale para os três quadros abaixo (e os filtros do topo também valem).</span></section>
+        <span class="sub">Vale para os dois quadros abaixo (e os filtros do topo também valem). O mapa de calor fica em Atrasos por UF › 🔥 Mapa de calor.</span></section>
 
       <section class="cartao" id="tpa-cap">
         <div class="cartao-topo"><div><h2>Capacidade × Demanda</h2>
@@ -60,9 +60,26 @@
         <p class="sub tpa-nota">Assertividade da 1ª previsão = entregues até a data prometida original ÷ entregues. Cumpriu a nova data = dos entregues que foram remarcados, quantos chegaram até a última data informada. Novas datas vencidas = pedidos em aberto, já remarcados, cuja nova data também já passou.</p>
       </section>
 
-      <section class="cartao" id="tpa-mapa">
-        <div class="cartao-topo"><div><h2>Mapa de calor da performance</h2>
-          <p class="sub">Onde cada transportadora está perdendo performance. A cor mostra o indicador escolhido; o tamanho da mancha, a quantidade de pedidos.</p></div>
+    </div>`);
+    $("tpa").addEventListener("click", (e) => {
+      const c = e.target.closest("[data-tpl]"); if (c) return abrir(c.dataset.tpt, LISTAS.get(c.dataset.tpl) || []);
+      const g = e.target.closest("[data-g]"); if (g) { grupo = g.dataset.g; grava("grp", grupo); return desenhar(); }
+      const p = e.target.closest("[data-p]"); if (p) { cfPor = p.dataset.p; grava("cfpor", cfPor); return desenhar(); }
+      const t = e.target.closest("[data-tpsel]"); if (t) { T = t.dataset.tpsel; grava("t", T); desenhar(); $("tpa").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+      const q = e.target.closest("[data-tpq]"); if (q) { const txt = q.dataset.tpq;
+        (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { q.textContent = "✓ Copiado"; setTimeout(() => (q.textContent = "📋 Pergunta"), 1800); })
+          .catch(() => window.prompt("Copie a pergunta:", txt)); }
+    });
+    $("tpa-t").addEventListener("change", (e) => { T = e.target.value; grava("t", T); desenhar(); });
+    $("tpa-per").addEventListener("change", (e) => { periodo = +e.target.value; grava("per", periodo); desenhar(); });
+  }
+
+  function montarCalor() {
+    if ($("tpa-mapa") || !$("u-calor")) return;
+    $("u-calor").innerHTML = `<section class="cartao" id="tpa-mapa">
+        <div class="cartao-topo"><div><h2>🔥 Mapa de calor da performance</h2>
+          <p class="sub">Onde cada transportadora está perdendo performance. A cor mostra o indicador escolhido; o tamanho da mancha, a quantidade de pedidos. Os filtros do topo valem aqui.</p>
+          <label class="lbl-linha tpa-calor-t">Transportadora <select id="tpc-t"></select></label></div>
           <div class="tpa-seg" id="tpa-met"><button type="button" data-m="patr">% de atraso</button><button type="button" data-m="atr">Atrasados</button><button type="button" data-m="sla">SLA</button><button type="button" data-m="med">Atraso médio</button><button type="button" data-m="vol">Pedidos</button></div></div>
         <div class="tpa-mapa-grade">
           <div class="tpa-mapa-box" id="tpa-mapa-box"></div>
@@ -73,21 +90,14 @@
           <div class="tpa-seg" id="tpa-niv"><button type="button" data-n="cid">Cidades</button><button type="button" data-n="uf">Estados</button></div></div>
         <div class="tabela-wrap tabela-alta"><table class="tabela-range"><thead><tr><th>Transportadora</th><th>UF</th><th id="tpa-p-cid">Cidade</th><th class="num">Pedidos</th><th class="num">Atrasados</th>
           <th class="num">SLA aqui</th><th class="num">SLA geral da transportadora</th><th class="num">Diferença</th><th class="num">Atraso médio</th></tr></thead><tbody id="tpa-p-l"></tbody></table></div>
-      </section>
-    </div>`);
-    $("tpa").addEventListener("click", (e) => {
+      </section>`;
+    $("tpa-mapa").addEventListener("click", (e) => {
       const c = e.target.closest("[data-tpl]"); if (c) return abrir(c.dataset.tpt, LISTAS.get(c.dataset.tpl) || []);
-      const g = e.target.closest("[data-g]"); if (g) { grupo = g.dataset.g; grava("grp", grupo); return desenhar(); }
-      const p = e.target.closest("[data-p]"); if (p) { cfPor = p.dataset.p; grava("cfpor", cfPor); return desenhar(); }
-      const m = e.target.closest("[data-m]"); if (m) { mMet = m.dataset.m; grava("met", mMet); return desenhar(); }
-      const n = e.target.closest("[data-n]"); if (n) { mNivel = n.dataset.n; grava("niv", mNivel); return desenhar(); }
-      const t = e.target.closest("[data-tpsel]"); if (t) { T = t.dataset.tpsel; grava("t", T); desenhar(); $("tpa").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
-      const q = e.target.closest("[data-tpq]"); if (q) { const txt = q.dataset.tpq;
-        (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { q.textContent = "✓ Copiado"; setTimeout(() => (q.textContent = "📋 Pergunta"), 1800); })
-          .catch(() => window.prompt("Copie a pergunta:", txt)); }
+      const m = e.target.closest("[data-m]"); if (m) { mMet = m.dataset.m; grava("met", mMet); return desenharCalor(); }
+      const n = e.target.closest("[data-n]"); if (n) { mNivel = n.dataset.n; grava("niv", mNivel); return desenharCalor(); }
+      const t = e.target.closest("[data-tpsel]"); if (t) { TC = t.dataset.tpsel; grava("tc", TC); desenharCalor(); $("tpa-mapa").scrollIntoView({ behavior: "smooth", block: "start" }); }
     });
-    $("tpa-t").addEventListener("change", (e) => { T = e.target.value; grava("t", T); desenhar(); });
-    $("tpa-per").addEventListener("change", (e) => { periodo = +e.target.value; grava("per", periodo); desenhar(); });
+    $("tpc-t").addEventListener("change", (e) => { TC = e.target.value; grava("tc", TC); desenharCalor(); });
   }
 
   // ---------------- Capacidade × Demanda ----------------
@@ -245,7 +255,7 @@
         cv.style.cursor = "pointer"; dica.hidden = false; dica.style.left = e.clientX - box.getBoundingClientRect().left + 12 + "px"; dica.style.top = e.clientY - box.getBoundingClientRect().top + 12 + "px";
         dica.innerHTML = `<b>${esc(m.nome)} · ${m.uf}</b><br>${fmt(m.s.n)} pedidos · ${fmt(m.s.atr.length)} atrasados<br>% atraso ${pctTxt(m.s.patr)} · SLA ${pctTxt(m.s.sla)} · atraso médio ${d1(m.s.med)} d`; box._hover = m; });
       cv.addEventListener("mouseleave", () => { dica.hidden = true; });
-      cv.addEventListener("click", () => { const m = box._hover; if (m && !dica.hidden) abrir(`${T ? T + " · " : ""}${m.nome} · ${m.uf}`, m.s.L); });
+      cv.addEventListener("click", () => { const m = box._hover; if (m && !dica.hidden) abrir(`${TC ? TC + " · " : ""}${m.nome} · ${m.uf}`, m.s.L); });
     }
     const svg = box.querySelector("svg.tpa-br"), cv = box.querySelector("canvas");
     if (!ajuste) ajuste = ajustar(svg);
@@ -308,12 +318,21 @@
     $("tpa-per").value = String(periodo);
     document.querySelectorAll("#tpa-grp [data-g]").forEach((b) => b.classList.toggle("ativo", b.dataset.g === grupo));
     document.querySelectorAll("#tpa-cfpor [data-p]").forEach((b) => b.classList.toggle("ativo", b.dataset.p === cfPor));
+    const R = T ? todas.filter((r) => tNome(r) === T) : todas;
+    capacidade(R); confiabilidade(R);
+  }
+  function desenharCalor() {
+    if (!$("tpa-mapa")) return;
+    todasC.forEach((r) => { r._desp = dia(r.despacho); r._ent = dia(r.entrega); });
+    const nomes = new Map(); todasC.forEach((r) => { if (r._sit !== "cancelado") nomes.set(tNome(r), (nomes.get(tNome(r)) || 0) + 1); });
+    if (TC && !nomes.has(TC)) TC = "";
+    $("tpc-t").innerHTML = `<option value="">Todas (${fmt(todasC.length)} pedidos)</option>` + [...nomes.entries()].sort((a, b) => b[1] - a[1]).map(([t, n]) => `<option value="${esc(t)}"${t === TC ? " selected" : ""}>${esc(t)} (${fmt(n)})</option>`).join("");
     document.querySelectorAll("#tpa-met [data-m]").forEach((b) => b.classList.toggle("ativo", b.dataset.m === mMet));
     document.querySelectorAll("#tpa-niv [data-n]").forEach((b) => b.classList.toggle("ativo", b.dataset.n === mNivel));
-    const R = T ? todas.filter((r) => tNome(r) === T) : todas;
-    capacidade(R); confiabilidade(R); mapa(R);
+    mapa(TC ? todasC.filter((r) => tNome(r) === TC) : todasC);
   }
-  let pend = null;
+  let pend = null, pendC = null;
   window.__tpa = (L) => { montar(); todas = L || []; if ($("pagina-transp") && $("pagina-transp").hidden) return; cancelAnimationFrame(pend); pend = requestAnimationFrame(desenhar); };
-  window.addEventListener("resize", () => { if ($("tpa") && !$("pagina-transp").hidden && todas.length) { clearTimeout(window.__tpaR); window.__tpaR = setTimeout(() => mapa(T ? todas.filter((r) => tNome(r) === T) : todas), 200); } });
+  window.__tpaCalor = (L) => { montarCalor(); todasC = L || []; cancelAnimationFrame(pendC); pendC = requestAnimationFrame(desenharCalor); };
+  window.addEventListener("resize", () => { if ($("tpa-mapa") && !$("u-calor").hidden && todasC.length) { clearTimeout(window.__tpaR); window.__tpaR = setTimeout(desenharCalor, 200); } });
 })();
