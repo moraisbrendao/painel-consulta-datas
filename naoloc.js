@@ -40,6 +40,7 @@
     ["manual", "Verificar à mão", "sem transportadora ou série sem regra", "roxo", (x) => x.na_planilha && x.sugestao === "manual"],
     ["robo", "Aguardando o robô", "ainda não conferidas", "", (x) => x.na_planilha && !x.conferido_em],
     ["erro", "Ação com erro", "o robô não conseguiu no ticket", "vermelho", (x) => x.acao_status === "erro"],
+    ["outra", "⚠ Em outro rastreio", "NF achada em transportadora diferente da base", "vermelho", (x) => !!(x.rastreio && x.rastreio.outra)],
     ["dlog", "⚠ DLOG série 35 · revisar", "conferida pelo CT-e da DLOG (first mile)", "vermelho", (x) => dlogRev(x)],
     ["cte", "⚠ CT-e depois do cancelamento", "apareceu no rastreio depois", "vermelho", (x) => !!x.cte_alerta_em],
     ["hist", "Histórico", "todas as notas que passaram pela fila", "", () => true]];
@@ -67,6 +68,7 @@
     const r = x.rastreio || {}, s = SUG[x.sugestao], d = dias(x.ticket_criado);
     const rast = !x.conferido_em ? `<span class="s">o robô ainda não olhou</span>` : `<b>${esc(r.situacao || "—")}</b>${r.fonte ? ` <span class="s">(${esc(r.fonte)})</span>` : ""}${r.evento ? `<div class="s">${esc(r.evento)}${r.data_evento ? " · " + br(r.data_evento) : ""}</div>` : ""}${r.alvo ? `<div class="s">transp.: ${esc(r.alvo)}</div>` : ""}`;
     const dl = dlogRev(x) ? `<div class="nl-cte">⚠ Série 35: o rastreio achado é o CT-e da DLOG (só first mile), não da transportadora de entrega; esta conferência não vale${x.acao_status === "feito" ? ` e a ação "${esc((SUG[x.acao] || [, x.acao])[1])}" já foi feita no ticket: revisar` : ""}${x.acao_status === "feito" ? "" : ". O robô reconfere pelo redespacho na próxima rodada"}.</div>` : "";
+    const ou = r.outra ? `<div class="nl-cte">⚠ NF encontrada no rastreio de <b>${esc(r.outra.transp)}</b>${r.outra.fonte ? ` (${esc(r.outra.fonte)})` : ""}, mas na base está <b>${esc(r.outra.base || "?")}</b>: ${esc(r.outra.situacao || "")}${r.outra.evento ? " · " + esc(r.outra.evento) : ""}${r.outra.data_evento ? " · " + esc(String(r.outra.data_evento).split("-").reverse().join("/")) : ""}</div>` : "";
     const cte = x.cte_alerta_em ? `<div class="nl-cte">⚠ CT-e no rastreio depois do cancelamento: <b>${esc((x.cte_depois || {}).situacao || "")}</b> ${esc((x.cte_depois || {}).evento || "")} · avisado ${hora(x.cte_alerta_em)}${x.cte_visto_por ? ` · visto por ${esc(x.cte_visto_por.split("@")[0])}` : ` <button type="button" class="btn contorno mini nl-visto" data-nf="${esc(x.nf)}">Marcar como visto</button>`}</div>` : "";
     return `<tr${x.na_planilha ? "" : ` class="nl-fora"`}>
       <td><b>${esc(x.nf)}</b><div>${tk(x.ticket)}</div>${x.na_planilha ? "" : `<div class="s">saiu da fila</div>`}</td>
@@ -74,7 +76,7 @@
       <td>${esc(x.transp_pedido || "—")}${x.status_intelipost ? `<div class="s">Intelipost: ${esc(x.status_intelipost)}</div>` : ""}</td>
       <td class="num">${d ?? "—"}<div class="s">${br(x.ticket_criado)}</div></td>
       <td>${((pz) => (pz ? `${br(pz)}${new Date().toISOString().slice(0, 10) > pz ? `<div class="s txt-vermelho">vencido</div>` : ""}` : `<span class="s">sem regra</span>`))(x.prazo_ate || prazoAte(x.serie, x.ticket_criado))}</td>
-      <td>${rast}<div class="nl-bts"><button type="button" class="btn contorno mini nl-ver" data-nf="${esc(x.nf)}">Ver rastreio</button>${x.print_rastreio ? ` <a href="#" class="nl-print" data-p="${esc(x.print_rastreio)}">print</a>` : ""}</div>${dl}${cte}</td>
+      <td>${rast}<div class="nl-bts"><button type="button" class="btn contorno mini nl-ver" data-nf="${esc(x.nf)}">Ver rastreio</button>${x.print_rastreio ? ` <a href="#" class="nl-print" data-p="${esc(x.print_rastreio)}">print</a>` : ""}</div>${ou}${dl}${cte}</td>
       <td>${s ? `<span class="chip ${s[0]}">${s[1]}</span>` : ""}${x.sugestao_motivo ? `<div class="s">${esc(x.sugestao_motivo)}</div>` : ""}</td>
       <td>${acaoTxt(x)}${x.na_planilha && x.acao_status !== "feito" ? `<label class="s nl-seg"><input type="checkbox" class="nl-segurar" data-nf="${esc(x.nf)}"${x.segurar ? " checked" : ""}> segurar (robô não mexe)</label>` : ""}</td></tr>`;
   }

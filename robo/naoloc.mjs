@@ -79,11 +79,11 @@ export async function rodarNaoloc({ chamar, log, ctx, R, subirArquivo, teste, li
   let m = null; try { m = await M.entrarMulti360(ctx, log); } catch (e) { log("naoloc: não entrei no 360:", String(e.message).slice(0, 100)); }
   const cont = {}; const soma = (k) => (cont[k] = (cont[k] || 0) + 1); let entreguesFeitos = 0;
   // mesma lógica da Conferência SSW (Brenda, 23/11):
-  //  · séries 35 e 36: DLOG, Zarpelog e TSL só fazem first mile/redespacho → nunca vale o rastreio delas (Brenda 30/11)
+  //  · séries 35 e 36: DLOG, Zarpelog e TSL só fazem first mile/redespacho → nunca vale o rastreio delas (Brenda 30/11); exceção: TSL com entrega no RJ
   //  · Dominalog / Tempo Justo / Trans Sua / Transvanio nas séries 25, 34 e 35: vale o rastreio da própria transportadora; CT-e da Rajlog (milk run) não conta
   const FM = /\bd[\s-]?log\b|zarpe\s*log|\btsl\b/i, FM_SERIE = (s) => s === "35" || s === "36";
   const REGRA_RAJ = (t, serie) => /dominalog|tempo\s*justo|trans\s*sua|transvanio/i.test(t || "") && ["25", "34", "35"].includes(String(serie));
-  const daBase = async (nf) => (await chamar(`base_pedidos?select=uf,rd:extra->>redespacho&nf=eq.${encodeURIComponent(nf)}&limit=1`).catch(() => []))[0] || {};
+  const daBase = async (nf) => (await chamar(`base_pedidos?select=uf,transportadora,rd:extra->>redespacho&nf=eq.${encodeURIComponent(nf)}&limit=1`).catch(() => []))[0] || {};
   const alvoDe = async (x) => {
     let tk = { transp: null, redesp: null };
     if (m && x.ticket) { try { tk = await M.lerTranspTicket(m, x.ticket); } catch (_) { soma("ticket não abriu"); } }
@@ -93,6 +93,7 @@ export async function rodarNaoloc({ chamar, log, ctx, R, subirArquivo, teste, li
     // usa o redespacho da base (que não seja uma delas); sem redespacho = verificar à mão
     if (FM_SERIE(serie) && FM.test(alvo || "")) {
       const b = await daBase(x.nf), nome = (alvo.match(FM) || [""])[0].toUpperCase();
+      if (/^TSL$/.test(nome) && String(b.uf || "").trim().toUpperCase() === "RJ") return alvo;   // TSL entrega no RJ: vale o rastreio dela (Brenda 30/11)
       const rd = [String(b.rd || "").trim(), x.transp_pedido].find((t) => t && !FM.test(t) && !/^(sem\b|-$)/i.test(t)) || "";
       if (!rd) { soma(`${nome} ${serie} sem redespacho`); return { semAlvo: `${nome} na série ${serie} é só first mile/redespacho e não há outra transportadora na base: verificar à mão` }; }
       alvo = rd; soma(`${nome} ${serie} → transportadora da entrega`);
@@ -107,8 +108,34 @@ export async function rodarNaoloc({ chamar, log, ctx, R, subirArquivo, teste, li
     if (!FM_SERIE(serie) || !r || !r.situacao || /^(sem cte|sem nf|sem permissao)$/.test(r.situacao)) return r;
     const q = [r.transp, r.evento, r.emissor, r.fonte].map((t) => String(t || "")).find((t) => FM.test(t)); if (!q) return r;
     const nome = (q.match(FM) || [""])[0].toUpperCase();
+    if (nome === "TSL" && String((await daBase(x.nf)).uf || "").trim().toUpperCase() === "RJ") return r;   // TSL entrega no RJ
     soma(`${nome} ${serie}: CT-e da first mile descartado`); return { ...r, situacao: "sem cte", evento: `SÓ CT-E DA ${nome} (FIRST MILE)` };
   };
+  // NF achada no rastreio de OUTRA transportadora (não a da base nem a do ticket) → avisa no painel (Brenda 30/11)
+  const PAL_FORA = new Set(["TRANSPORTES", "TRANSPORTE", "TRANSPORTADORA", "LTDA", "LOGISTICA", "LOG", "EIRELI", "ME", "SA", "CARGAS", "CARGA", "EXPRESS", "EXPRESSO", "DE", "DO", "DA", "E", "SOLUCOES", "RODOVIARIO", "SERVICOS"]);
+  const chaveT = (t) => { const w = String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9 ]+/g, " ").split(/\s+/).filter((p) => p && !PAL_FORA.has(p));
+    const k = w.join(" "); return /^(VM|TEMPO JUSTO)\b/.test(k) ? "VM" : w.slice(0, w[0] && w[0].length <= 5 ? 2 : 1).join(" "); };   // VM e Tempo Justo são a mesma (regra da Brenda)
+  const mesmaT = (a, b) => { const x = chaveT(a), y = chaveT(b); return !!x && !!y && (x === y || x.startsWith(y + " ") || y.startsWith(x + " ")); };
+  async function outraTransp(x, r, alvo) {
+    const serie = String(x.serie || String(x.nf).split("-")[1] || "").replace(/^0+/, ""), b = await daBase(x.nf);
+    const conhecidas = [b.transportadora, b.rd, alvo, x.transp_ticket, x.transp_pedido].filter(Boolean);
+    const ehOutra = (t) => t && !conhecidas.some((c) => mesmaT(c, t)) && !(FM_SERIE(serie) && FM.test(t));
+    // 1) o próprio rastreio achado foi emitido por outra transportadora
+    if (r && r.situacao && !FORA.test(r.situacao) && ehOutra(r.transp)) return { transp: r.transp, situacao: r.situacao, evento: r.evento || null, data_evento: r.data_evento || null, fonte: r.fonte || null, base: b.transportadora || null };
+    // 2) não achou na transportadora da base/ticket: procura no SSW sem senha (qualquer transportadora que use o SSW)
+    if (r && r.situacao && !FORA.test(r.situacao)) return null;
+    const [num, ser] = String(x.nf).split("-"), c = R.cnpjDaSerie(ser); if (!c) return null;
+    try {
+      const pg = await R.pagina("https://ssw.inf.br/2/resultSSW", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ cnpj: c, NR: num, chave: "" }).toString() });
+      await new Promise((ok) => setTimeout(ok, 2500)); if (pg.status !== 200) return null;
+      const e = R.lerEntrega(pg.txt); if (!e || FORA.test(e.situacao || "")) return null;
+      const det = (pg.txt.match(/opx\('(\/2\/ssw_SSWDetalhado\?[^']+)'\)/) || [])[1]; let t = null;
+      if (det) { const d = await R.pagina("https://ssw.inf.br" + det.replace(/&amp;/g, "&")).catch(() => null); await new Promise((ok) => setTimeout(ok, 2500));
+        if (d && d.status === 200) t = ((R.sohTexto(d.txt).join("\n").match(/transportando a sua mercadoria:\s*([^\n]+)/i) || [])[1] || "").trim().slice(0, 60) || null; }
+      if (!ehOutra(t)) return null;
+      return { transp: t, situacao: e.situacao, evento: e.ultimo_evento || null, data_evento: e.data_evento || null, fonte: "SSW", base: b.transportadora || null };
+    } catch (_) { return null; }
+  }
   const ajustaRaj = (r, alvo, serie) => {
     if (!REGRA_RAJ(alvo, serie) || !r || !r.situacao || /^(sem cte|sem nf|sem permissao)$/.test(r.situacao)) return r;
     if (/rajlog/i.test(r.transp || "") || /rajlog|milk\s*run/i.test(r.evento || "")) return { ...r, situacao: "sem cte", evento: "SÓ CT-E DA RAJLOG (MILK RUN)" };
@@ -130,7 +157,10 @@ export async function rodarNaoloc({ chamar, log, ctx, R, subirArquivo, teste, li
       const a0 = await alvoDe(x), alvo = a0 && a0.semAlvo ? null : a0;
       const r = alvo ? await ajustaTsl(ajustaRaj(await B.rastrear({ nf: x.nf, transp_pedido: alvo }, R), alvo, x.serie), x) : { situacao: null, fonte: null };
       r.alvo = alvo;
-      const s = alvo ? sugerir(x, r) : { sugestao: "manual", motivo: (a0 && a0.semAlvo) || "Sem transportadora no ticket nem na planilha" };
+      const outra = await outraTransp(x, r, alvo).catch(() => null); if (outra) { r.outra = outra; soma("achada em outra transportadora"); }
+      let s = alvo ? sugerir(x, r) : { sugestao: "manual", motivo: (a0 && a0.semAlvo) || "Sem transportadora no ticket nem na planilha" };
+      // fora do rastreio da transportadora da base, mas existe em outra: não cancela nem aguarda às cegas → verificar à mão
+      if (outra && ["cancelar", "aguardar", "manual"].includes(s.sugestao)) s = { sugestao: "manual", motivo: `NF encontrada no rastreio de ${outra.transp} (na base: ${outra.base || "?"}): conferir antes de cancelar`, prazo_ate: s.prazo_ate ?? null };
       let print_rastreio = x.print_rastreio || null, png = null;
       if (r.fonte && s.sugestao !== "aguardar") { try { png = await B.printRastreio(ctx, x.nf, r); print_rastreio = await subirArquivo("barrar", `naoloc-${encodeURIComponent(x.nf)}-rastreio.png`, png); } catch (_) { soma("print falhou"); } }
       const campos = { rastreio: r, sugestao: s.sugestao, sugestao_motivo: s.motivo, prazo_ate: s.prazo_ate ?? prazoAte(x.serie, x.ticket_criado), conferido_em: new Date().toISOString(), print_rastreio };
