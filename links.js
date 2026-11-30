@@ -320,6 +320,9 @@
     const cnt = (k) => L.filter((x) => x.b === k).length;
     $("lka-cards").innerHTML = LKA.map(([k, n, sub, c]) => `<div class="lkk-card ${c}${k === lkaSel ? " ativa" : ""}" data-lka="${k}"><button class="lkk-abre" type="button" data-lka-abre="${k}" title="Abrir a lista com Excel">↗</button><b>${fmt(cnt(k))}</b><span>${n}</span><small>${sub}</small></div>`).join("");
     const V = L.filter((x) => x.b === lkaSel);
+    // quantos por transportadora no card escolhido (Brenda 30/11: "qual transportadora tem o crítico?")
+    const porT = new Map(); V.forEach((x) => porT.set(x._link, (porT.get(x._link) || 0) + 1));
+    $("lka-cards").insertAdjacentHTML("beforeend", `<div class="lka-port">${porT.size ? `<b>${esc(LKA.find((x) => x[0] === lkaSel)[1])} por transportadora:</b> ` + [...porT.entries()].sort((a, b) => b[1] - a[1]).map(([n, c]) => `<a data-lka-t="${esc(n)}">${esc(n)} <b>${fmt(c)}</b></a>`).join(" · ") : ""}</div>`);
     $("lka-linhas").innerHTML = V.slice(0, 300).map((x) => `<tr><td><b>${esc(x.pedido)}</b><div class="s">NF ${esc(x.nf || "—")}</div></td><td>${esc(x._link)}</td><td>${esc([x.cidade, x.uf].filter(Boolean).join(" / "))}</td>
       <td class="num">${br(x.prometido)}</td><td class="num ${x.atraso ? "ruim" : ""}">${x.atraso ? x.atraso + " d" : "—"}</td><td>${esc(x.micro || "")}</td>
       <td>${x.em ? `<b>${esc(x.motivo || "—")}</b>${x.nova_data ? " · nova data " + br(x.nova_data) : " · sem data"}${x.obs ? `<div class="s">${esc(String(x.obs).slice(0, 140))}</div>` : ""}<div class="s">${quando(x.em)}</div>` : `<span class="s">nenhum retorno pelo link</span>`}</td>
@@ -330,6 +333,7 @@
   $("lka-transp").addEventListener("change", () => { lkaAss = ""; desenharAgir(); });
   $("lka-cards").addEventListener("click", (e) => { const ab = e.target.closest("[data-lka-abre]");
     if (ab) { const k = ab.dataset.lkaAbre, n = LKA.find((x) => x[0] === k)[1]; return abrirModal(`Onde agir · ${n}`, lkaDados.filter((x) => x.b === k), [...COLS_P, ["O que fazer", (r) => r.faz]]); }
+    const t = e.target.closest("[data-lka-t]"); if (t) { $("lka-transp").value = t.dataset.lkaT; lkaAss = ""; return desenharAgir(); }
     const c = e.target.closest("[data-lka]"); if (c) { lkaSel = c.dataset.lka; lkaAss = ""; desenharAgir(); } });
   setInterval(() => { try { desenharHoje(); desenharAgir(); } catch (_) {} }, 3000);
   // carrega quando o Preventivo estiver aberto (a base já carregada dá os nomes das transportadoras e os pendentes)

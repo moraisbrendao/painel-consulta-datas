@@ -1635,3 +1635,4 @@ body.fundo-escuro #pagina-reposicao .titulo-pagina .sub b { color: #fff; }
 .lka-cards .lkk-card.critico { background: #fef2f2; border-color: #fca5a5; animation: lkaPisca 1.6s ease-in-out infinite; }
 @keyframes lkaPisca { 50% { box-shadow: 0 0 0 4px rgba(239,68,68,.25); } }
 .lka-faz.crit { font-weight: 700; }
+.lka-port { grid-column: 1 / -1; font-size: 13px; margin: 2px 0 4px; } .lka-port a { cursor: pointer; text-decoration: underline dotted; }
