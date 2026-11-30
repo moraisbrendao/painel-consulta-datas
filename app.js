@@ -208,8 +208,35 @@
     if (codigoTimer) return;
     checarCodigoIntelipost().catch(() => {}); checarRobos().catch(() => {});
     let n = 0;
-    codigoTimer = setInterval(() => { if (document.hidden) return; checarCodigoIntelipost().catch(() => {}); if (++n % 2 === 0) checarRobos().catch(() => {}); }, 8000);
+    checarPowerBI().catch(() => {});
+    codigoTimer = setInterval(() => { if (document.hidden) return; checarCodigoIntelipost().catch(() => {}); if (++n % 2 === 0) checarRobos().catch(() => {}); if (n % 15 === 0) checarPowerBI().catch(() => {}); }, 8000);
   }
+
+  // parte 116 (Brenda 30/11): robô do Power BI (PC local) avisa na tela quando precisa de login, para quem estiver cuidando do E-loggia.
+  // Também avisa se a base do dia não chegou (PC desligado, robô não rodou).
+  let pbiFechado = (() => { try { return localStorage.getItem("painel.pbiFechado") || ""; } catch (_) { return ""; } })();
+  async function checarPowerBI() {
+    if (perfil === "sac") return;
+    const [r, i] = await Promise.all([sb.from("robo_estado").select("valor").eq("nome", "powerbi").limit(1), sb.from("base_info").select("enviado_em").limit(1)]);
+    const v = (r.data && r.data[0] && r.data[0].valor) || null, baseEm = i.data && i.data[0] ? i.data[0].enviado_em : null;
+    const bT = baseEm ? new Date(baseEm).getTime() : 0, agora = new Date(), hm = agora.getHours() * 60 + agora.getMinutes();
+    let txt = "", chave = "";
+    if (v && v.tipo && v.tipo !== "ok" && v.em && new Date(v.em).getTime() > bT && Date.now() - new Date(v.em).getTime() < 20 * 3600e3) {
+      const pc = v.pc ? ` no computador <b>${esc(v.pc)}</b>` : "", h = new Date(v.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      txt = v.tipo === "login_bi" ? `🔑 <b>O robô do Power BI precisa de login.</b> A sessão do Power BI expirou${pc} (${h}). Nesse computador, abra a pasta do robô, rode <b>entrar.cmd</b> e faça login no Power BI; depois rode <b>testar.cmd</b>.`
+        : v.tipo === "login_painel" ? `🔑 <b>O robô do Power BI precisa de login no E-loggia.</b> O login do painel expirou${pc} (${h}). Nesse computador, rode <b>entrar.cmd</b> e entre no E-loggia na 2ª aba; depois rode <b>testar.cmd</b>.`
+        : `⚠ <b>O robô do Power BI deu erro${pc} (${h}):</b> ${esc(v.msg || "")} Se continuar, suba a base à mão em Carregar planilha.`;
+      chave = "r|" + v.em;
+    } else {
+      const hojeIni = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()).getTime(), t14 = hojeIni + 14 * 3600e3;
+      const falta = (hm >= 7 * 60 + 50 && bT < hojeIni) ? "da manhã" : (hm >= 14 * 60 + 50 && bT < t14) ? "das 14h" : "";
+      if (falta && baseEm) { txt = `⏰ <b>A base ${falta} ainda não chegou.</b> O robô do Power BI não subiu a planilha (computador desligado ou robô parado?). A última é de ${new Date(baseEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}. Ligue o computador do robô ou suba a base à mão em Carregar planilha.`; chave = "b|" + falta + "|" + hojeIni; }
+    }
+    const box = $("pbi-aviso");
+    if (!txt || pbiFechado === chave) { box.hidden = true; return; }
+    box.innerHTML = `<div>${txt}</div><button type="button" class="pbi-x" title="Fechar este aviso">✕</button>`; box.dataset.k = chave; box.hidden = false;
+  }
+  $("pbi-aviso").addEventListener("click", (e) => { if (!e.target.closest(".pbi-x")) return; pbiFechado = $("pbi-aviso").dataset.k || ""; try { localStorage.setItem("painel.pbiFechado", pbiFechado); } catch (_) {} $("pbi-aviso").hidden = true; });
 
   // ---------- aviso pequeno no canto: robô rodando (azul) / terminou (verde) ----------
   const fechados = (() => { try { return new Set(JSON.parse(localStorage.getItem("painel.robosVistos") || "[]")); } catch (_) { return new Set(); } })();
