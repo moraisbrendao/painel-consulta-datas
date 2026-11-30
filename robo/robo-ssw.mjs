@@ -530,6 +530,18 @@ if (MODO === "diag-motivos") {   // 30/11: motivos informados pelos links (só c
   log("POR_LINK|" + [...T.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ":" + v).join(", "));
   process.exit(0);
 }
+if (MODO === "diag-formato-lista") {   // 30/11: notas pedidas pela Brenda (TRANSP = "h:" + sha256("num-série")[:16]) no rastreio da Formato. Log só hash + situação.
+  const { createHash } = await import("node:crypto"); await entrarSupabase();
+  const hs = new Set(String(process.env.TRANSP || "").replace(/^h:/, "").split(",").filter(Boolean));
+  const ch = (nf) => String(nf || "").trim().split("-").map((t) => t.trim().replace(/\.0+$/, "").replace(/^0+(?=\d)/, "")).join("-");
+  const h = (nf) => createHash("sha256").update(ch(nf)).digest("hex").slice(0, 16);
+  const B = new Map(); for (let de = 0; ; de += 1000) { const x = await chamar(`base_pedidos?select=pedido,nf,transportadora&order=pedido&limit=1000&offset=${de}`); x.forEach((b) => { const k = h(b.nf); if (hs.has(k) && !B.has(k)) B.set(k, { pedido: b.pedido, nf: ch(b.nf), tp: b.transportadora }); }); if (x.length < 1000) break; }
+  log(`hashes ${hs.size} · achados na base ${B.size}`);
+  const m = await formato([...B.values()]);
+  for (const [k, b] of B) { const r = m.get(b.pedido) || { situacao: "?" };
+    log(`FO|${k}|base: ${String(b.tp || "").slice(0, 30)}|${r.situacao}|entrega ${r.data_entrega || "-"}|evento ${r.data_evento || "-"} ${String(r.ultimo_evento || "").slice(0, 50)}|prev ${r.previsao || "-"}`); }
+  process.exit(0);
+}
 if (MODO === "diag-transito-lista") {   // 30/11: notas de uma planilha da Brenda (TRANSP = "h:" + sha256("num-série")[:16] separados por vírgula) estão no rastreio da Trânsito Brasil? Log só hash + situação.
   const { createHash } = await import("node:crypto"); await entrarSupabase();
   const hs = new Set(String(process.env.TRANSP || "").replace(/^h:/, "").split(",").filter(Boolean));
