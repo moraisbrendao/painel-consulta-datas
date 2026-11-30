@@ -141,19 +141,26 @@
       || `<tr><td colspan="9" class="vazio">Sem notas expedidas.</td></tr>`;
   }
   function grafico(P) {
-    const W = 920, H = 260, e = 44, d = 48, top = 16, base = H - 34, n = P.length || 1, larg = (W - e - d) / n;
-    const maxB = Math.max(1, ...P.map((x) => Math.max(x.rec.length, x.fluxo))), maxL = Math.max(1, ...P.map((x) => x.backlog));
-    const y = (v) => base - (v / maxB) * (base - top), yl = (v) => base - (v / maxL) * (base - top), bw = Math.max(2, Math.min(22, larg * 0.36));
-    let s = "";
-    for (let i = 0; i <= 4; i++) { const v = (maxB * i) / 4, yy = y(v); s += `<line x1="${e}" x2="${W - d}" y1="${yy}" y2="${yy}" class="tpa-grade"/><text x="${e - 6}" y="${yy + 4}" text-anchor="end" class="tpa-eixo">${fmt(Math.round(v))}</text><text x="${W - d + 6}" y="${yl((maxL * i) / 4) + 4}" class="tpa-eixo tpa-eixo-l">${fmt(Math.round((maxL * i) / 4))}</text>`; }
-    const passo = Math.ceil(n / 14);
+    const W = 920, H = 340, e = 52, d = 20, top = 30, base = H - 34, n = P.length || 1, larg = (W - e - d) / n;
+    const maxB = Math.max(1, ...P.map((x) => Math.max(x.rec.length, x.fluxo))), Ls = P.map((x) => x.backlog), minL = Math.min(...Ls), maxL = Math.max(...Ls);
+    const lT = top + 14, lB = top + 78, bTop = top + 122;   // faixa de cima: linha "com a transportadora"; embaixo: barras
+    const y = (v) => base - (v / maxB) * (base - bTop), yl = (v) => (maxL === minL ? (lT + lB) / 2 : lB - ((v - minL) / (maxL - minL)) * (lB - lT)), bw = Math.max(2, Math.min(22, larg * 0.36));
+    let s = `<rect x="${e}" y="${top - 2}" width="${W - d - e}" height="${lB - top + 18}" rx="6" class="tpa-faixa"/><text x="${e + 8}" y="${top + 10}" class="tpa-eixo-t l">Com a transportadora (notas expedidas e ainda não entregues)</text>`;
+    for (let i = 0; i <= 4; i++) { const v = (maxB * i) / 4, yy = y(v); s += `<line x1="${e}" x2="${W - d}" y1="${yy}" y2="${yy}" class="tpa-grade"/><text x="${e - 6}" y="${yy + 4}" text-anchor="end" class="tpa-eixo">${fmt(Math.round(v))}</text>`; }
+    const passo = Math.ceil(n / 14), rotulos = n <= 31;
+    s += `<text x="${e - 6}" y="${bTop - 14}" text-anchor="end" class="tpa-eixo-t">Notas</text>`;
     P.forEach((x, i) => { const cx = e + larg * i + larg / 2;
       s += `<rect x="${cx - bw - 1}" y="${y(x.rec.length)}" width="${bw}" height="${base - y(x.rec.length)}" class="tpa-b-rec"><title>${br(x.b)} · recebidas ${fmt(x.rec.length)}</title></rect>`;
       s += `<rect x="${cx + 1}" y="${y(x.fluxo)}" width="${bw}" height="${base - y(x.fluxo)}" class="tpa-b-ent"><title>${br(x.b)} · entregas feitas ${fmt(x.fluxo)}</title></rect>`;
-      if (i % passo === 0) s += `<text x="${cx}" y="${base + 16}" text-anchor="middle" class="tpa-eixo">${grupo === "sem" ? br(x.b) : br(x.b)}</text>`; });
+      if (rotulos) {
+        if (x.rec.length) s += `<text x="${cx - bw / 2 - 1}" y="${y(x.rec.length) - 4}" text-anchor="middle" class="tpa-rot-v rec">${fmt(x.rec.length)}</text>`;
+        if (x.fluxo) s += `<text x="${cx + bw / 2 + 1}" y="${y(x.fluxo) - 4}" text-anchor="middle" class="tpa-rot-v ent">${fmt(x.fluxo)}</text>`;
+      }
+      if (i % passo === 0) s += `<text x="${cx}" y="${base + 16}" text-anchor="middle" class="tpa-eixo">${br(x.b)}</text>`; });
     const pts = P.map((x, i) => `${(e + larg * i + larg / 2).toFixed(1)},${yl(x.backlog).toFixed(1)}`).join(" ");
-    s += `<polyline points="${pts}" class="tpa-l-back"/>` + P.map((x, i) => `<circle cx="${(e + larg * i + larg / 2).toFixed(1)}" cy="${yl(x.backlog).toFixed(1)}" r="3" class="tpa-p-back"><title>${br(x.fim)} · com a transportadora ${fmt(x.backlog)}</title></circle>`).join("");
-    $("tpa-cap-g").innerHTML = `<div class="tpa-leg"><span><i class="tpa-q rec"></i>Recebidas (expedidas)</span><span><i class="tpa-q ent"></i>Entregas feitas</span><span><i class="tpa-q back"></i>Com a transportadora no fim do ${grupo === "sem" ? "período" : "dia"} (eixo da direita)</span></div>
+    s += `<polyline points="${pts}" class="tpa-l-back"/>` + P.map((x, i) => `<circle cx="${(e + larg * i + larg / 2).toFixed(1)}" cy="${yl(x.backlog).toFixed(1)}" r="3" class="tpa-p-back"><title>${br(x.fim)} · com a transportadora ${fmt(x.backlog)}</title></circle>`).join("")
+      + (rotulos ? P.map((x, i) => (i % (n > 20 ? 2 : 1) === 0 || i === n - 1) ? `<text x="${(e + larg * i + larg / 2).toFixed(1)}" y="${(yl(x.backlog) - 8).toFixed(1)}" text-anchor="middle" class="tpa-rot-v back">${fmt(x.backlog)}</text>` : "").join("") : "");
+    $("tpa-cap-g").innerHTML = `<div class="tpa-leg"><span><i class="tpa-q rec"></i><b>Recebidas</b> · notas expedidas para a transportadora</span><span><i class="tpa-q ent"></i><b>Entregas feitas</b> · notas entregues ${grupo === "sem" ? "na semana" : "no dia"}</span><span><i class="tpa-q back"></i><b>Com a transportadora</b> · expedidas e ainda não entregues no fim ${grupo === "sem" ? "da semana" : "do dia"}</span>${rotulos ? "" : `<span class="tpa-leg-obs">Períodos longos: passe o mouse nas barras para ver os números.</span>`}</div>
       <svg viewBox="0 0 ${W} ${H}" class="tpa-svg" role="img" aria-label="Recebidas, entregues e acúmulo por ${grupo === "sem" ? "semana" : "dia"}">${s}</svg>`;
   }
 

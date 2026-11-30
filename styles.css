@@ -1685,7 +1685,13 @@ body.fundo-escuro #pagina-reposicao .titulo-pagina .sub b { color: #fff; }
 .tpa-b-ent { fill: #2e9e5b; }
 .tpa-l-back { fill: none; stroke: #d9822b; stroke-width: 2.5; }
 .tpa-p-back { fill: #fff; stroke: #d9822b; stroke-width: 2; }
-.tpa-leg { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--texto-2); margin-bottom: 4px; }
+.tpa-leg { display: flex; gap: 8px 20px; flex-wrap: wrap; font-size: 13px; color: var(--texto-2); margin-bottom: 6px; }
+.tpa-leg b { color: var(--texto); }
+.tpa-leg-obs { font-style: italic; }
+.tpa-rot-v { font-size: 10px; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.tpa-rot-v.rec { fill: var(--azul); } .tpa-rot-v.ent { fill: #1f7a45; } .tpa-rot-v.back { fill: #b8641a; }
+  .tpa-faixa { fill: #fff6ec; }
+.tpa-eixo-t { font-size: 11px; font-weight: 600; fill: var(--texto-2); } .tpa-eixo-t.l { fill: #d9822b; }
 .tpa-leg span { display: inline-flex; align-items: center; gap: 6px; }
 .tpa-q { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
 .tpa-q.rec { background: var(--azul); } .tpa-q.ent { background: #2e9e5b; } .tpa-q.back { background: #d9822b; height: 3px; }
