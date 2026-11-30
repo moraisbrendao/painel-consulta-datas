@@ -5939,6 +5939,7 @@ ${extra}
   // parte 103 (Brenda 27/11): transportadora avisou pelo link que o retorno na ocorrência do portal não é válido → alerta urgente no topo da Consulta SAC
   async function carregarOcInv() {
     const box = $("sac-ocinv"); if (!box || !usuarioId) return;
+    if (!ocResp) carregarOcResp().catch(() => {});
     const { data, error } = await sb.from("oc_invalida").select("id,nf,pedido,transportadora,obs,criado_em").is("verificado_em", null).order("criado_em", { ascending: false }).limit(200);
     if (error) { box.hidden = true; return; }
     box.hidden = !data.length;
@@ -5955,6 +5956,65 @@ ${extra}
     carregarOcInv();
   });
   setInterval(() => { if (paginaAtual === "sac" && !document.hidden) carregarOcInv(); }, 60000);
+
+  // parte 114 (Brenda 30/11): ocorrências Em andamento em que a TRANSPORTADORA mandou a última mensagem → o SAC precisa ajudar/responder
+  let ocResp = null, ocRespTodos = false, ocRespTp = "", ocRespAberto = true;
+  try { ocRespAberto = localStorage.getItem("painel.ocRespFechado") !== "1"; } catch (_) {}
+  async function carregarOcResp() {
+    const box = $("sac-ocresp"); if (!box || !usuarioId) return;
+    const { data, error } = await sb.rpc("sac_oc_respostas");
+    if (error) { box.hidden = false; box.innerHTML = `<h2>💬 Transportadora respondeu na ocorrência</h2><p class="s">${/sac_oc_respostas|function|schema cache/i.test(error.message) ? "Falta rodar a parte 114 no Supabase." : "Não consegui carregar: " + esc(error.message)}</p>`; return; }
+    ocResp = data || { itens: [] }; desenharOcResp();
+  }
+  const diasDesde = (t) => (t ? Math.max(0, Math.floor((Date.now() - new Date(t).getTime()) / 864e5)) : null);
+  const dhOc = (t) => (t ? new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
+  function ocRespLista() { return (ocResp && ocResp.itens || []).filter((o) => (ocRespTodos || !o.tratado_em) && (!ocRespTp || o.transportadora === ocRespTp)); }
+  function desenharOcResp() {
+    const box = $("sac-ocresp"); if (!box || !ocResp) return;
+    const T = ocResp.itens || [], pend = T.filter((o) => !o.tratado_em);
+    box.hidden = !T.length;
+    if (!T.length) return;
+    const tps = [...new Set(T.map((o) => o.transportadora || ""))].filter(Boolean).sort();
+    if (ocRespTp && !tps.includes(ocRespTp)) ocRespTp = "";
+    const L = ocRespLista();
+    box.innerHTML = `<div class="ocr-topo"><button type="button" class="ocr-tit" data-ocr="abrir" aria-expanded="${ocRespAberto}">${ocRespAberto ? "▾" : "▸"} <b>💬 Transportadora respondeu na ocorrência</b> <span class="ocr-n">${pend.length} para ajudar</span></button>
+      <span class="s">Ocorrências em andamento em que a última mensagem é da transportadora: precisam de retorno da Multimóveis.${ocResp.atualizado_em ? " Planilha de ocorrências de " + dhOc(ocResp.atualizado_em) + "." : ""}</span></div>
+      ${ocRespAberto ? `<div class="ocr-filtros"><label>Transportadora <select data-ocr="tp"><option value="">Todas</option>${tps.map((t) => `<option ${t === ocRespTp ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
+        <label class="ocr-ck"><input type="checkbox" data-ocr="todos" ${ocRespTodos ? "checked" : ""}> Mostrar também os que já ajudei (${T.length - pend.length})</label>
+        <button type="button" class="btn mini contorno" data-ocr="xls" style="align-self:flex-end">Baixar Excel</button></div>
+      <div class="tabela-wrap"><table class="tabela-pedidos ocr-tab"><thead><tr><th>NF / Pedido</th><th>Transportadora</th><th>Motivo</th><th>Última mensagem da transportadora</th><th>Prometido</th><th></th></tr></thead><tbody>
+      ${L.length ? L.map((o) => { const d = diasDesde(o.mensagem_em), ok = !!o.tratado_em;
+        return `<tr class="${ok ? "ocr-ok" : d >= 2 ? "ocr-velho" : ""}"><td><b>${esc(o.nf)}</b><div class="s">${esc(o.pedido || "fora da base")}${o.canal ? " · " + esc(o.canal) : ""}</div></td>
+          <td>${esc(o.transportadora || "")}</td><td>${esc(o.motivo || "")}</td>
+          <td class="ocr-msg">${esc(o.mensagem || "(sem texto)")}<div class="s">${dhOc(o.mensagem_em)}${d === null ? "" : d === 0 ? " · hoje" : ` · há ${d} dia${d === 1 ? "" : "s"}`}</div></td>
+          <td>${br(o.prometido)}${o.nova_data ? `<div class="s">nova: ${br(o.nova_data)}</div>` : ""}</td>
+          <td>${ok ? `<span class="ocr-feito">✓ ${esc(String(o.tratado_por || "").split("@")[0])} ${dhOc(o.tratado_em)}</span> <button type="button" class="link" data-ocr-des="${esc(o.nf)}" data-em="${esc(o.mensagem_em || "")}">desfazer</button>`
+            : `<button type="button" class="btn mini" data-ocr-ok="${esc(o.nf)}" data-em="${esc(o.mensagem_em || "")}">✓ Já ajudei</button>`}</td></tr>`; }).join("")
+        : `<tr><td colspan="6" class="s">Nada pendente${ocRespTp ? " para " + esc(ocRespTp) : ""}. 🎉</td></tr>`}
+      </tbody></table></div>` : ""}`;
+  }
+  $("sac-ocresp").addEventListener("change", (e) => {
+    const k = e.target.dataset.ocr;
+    if (k === "tp") { ocRespTp = e.target.value; desenharOcResp(); }
+    if (k === "todos") { ocRespTodos = e.target.checked; desenharOcResp(); }
+  });
+  $("sac-ocresp").addEventListener("click", async (e) => {
+    const a = e.target.closest("[data-ocr]");
+    if (a && a.dataset.ocr === "abrir") { ocRespAberto = !ocRespAberto; try { localStorage.setItem("painel.ocRespFechado", ocRespAberto ? "0" : "1"); } catch (_) {} desenharOcResp(); return; }
+    if (a && a.dataset.ocr === "xls") {
+      const linhas = [["Nota fiscal", "Pedido", "Canal", "Transportadora", "Motivo", "Última mensagem da transportadora", "Mensagem em", "Prometido", "Nova data", "Já ajudei por", "Em"]]
+        .concat(ocRespLista().map((o) => [o.nf, o.pedido || "", o.canal || "", o.transportadora || "", o.motivo || "", o.mensagem || "", dhOc(o.mensagem_em), br(o.prometido), br(o.nova_data), o.tratado_por ? String(o.tratado_por).split("@")[0] : "", dhOc(o.tratado_em)]));
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(linhas), "Ocorrências");
+      XLSX.writeFile(wb, `ocorrencias_resposta_transportadora_${hojeISO()}.xlsx`); return;
+    }
+    const b = e.target.closest("[data-ocr-ok],[data-ocr-des]"); if (!b) return;
+    const feito = !!b.dataset.ocrOk, nf = b.dataset.ocrOk || b.dataset.ocrDes;
+    b.disabled = true;
+    const { error } = await sb.rpc("oc_sac_marcar", { p_nf: nf, p_mensagem_em: b.dataset.em || null, p_feito: feito });
+    if (error) { b.disabled = false; toast("Não consegui marcar: " + error.message, true); return; }
+    carregarOcResp();
+  });
+  setInterval(() => { if (paginaAtual === "sac" && !document.hidden) carregarOcResp(); }, 5 * 60000);
 
   function desenharSacLogistica() {
     carregarOcInv().catch(() => {});
