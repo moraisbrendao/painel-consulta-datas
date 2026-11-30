@@ -244,11 +244,12 @@
   // Limite GERAL de páginas baixando ao mesmo tempo (somando todas as tabelas): o banco do Supabase engasga
   // (erros 500/504 e mais de 1 minuto) quando o painel pede ~80 páginas de uma vez ao abrir.
   const MAX_SIMULT = 6; let simult = 0; const filaPag = [];
-  async function vez() { if (simult < MAX_SIMULT) { simult++; return; } await new Promise((ok) => filaPag.push(ok)); }
+  // a base (base_pedidos) fura a fila: a Visão Gerencial e o Preventivo dependem dela e ela não espera as tabelas menores (Brenda 30/11: Gerencial demorando ~1 min)
+  async function vez(prio) { if (simult < MAX_SIMULT) { simult++; return; } await new Promise((ok) => (prio ? filaPag.unshift(ok) : filaPag.push(ok))); }
   function libera() { const prox = filaPag.shift(); if (prox) prox(); else simult--; }
   async function buscarPagina(tabela, ordem, colunas, de, ate, contar) {
     for (let tentativa = 0; ; tentativa++) {
-      await vez();
+      await vez(tabela === "base_pedidos");
       let r; try { r = await sb.from(tabela).select(colunas, contar ? { count: "exact" } : undefined).order(ordem).range(de, ate); } finally { libera(); }
       if (!r.error) return r;
       if (tentativa >= 2 || !/timeout|time out|canceling|upstream|50[0234]|fetch/i.test((r.error.message || "") + " " + (r.status || ""))) throw r.error;
@@ -259,7 +260,7 @@
   // uma faixa: ordem > a e ordem <= b (b null = até o fim); até 1.000 linhas
   async function buscarFaixa(tabela, ordem, colunas, a, b) {
     for (let tentativa = 0; ; tentativa++) {
-      await vez();
+      await vez(tabela === "base_pedidos");
       let r; try { let q = sb.from(tabela).select(colunas).gt(ordem, a); if (b != null) q = q.lte(ordem, b); r = await q.order(ordem).limit(1000); } finally { libera(); }
       if (!r.error) { if (r.data.length >= 1000 && b == null) throw new Error("faixa cheia"); return r.data; }
       if (tentativa >= 2 || !/timeout|time out|canceling|upstream|50[0234]|fetch/i.test((r.error.message || "") + " " + (r.status || ""))) throw r.error;
@@ -270,7 +271,7 @@
     // a view base_aberta_bi, pedida em páginas, faz o banco ler e ordenar a base inteira a cada página (tempo esgotado, 24/11):
     // baixa a tabela base_pedidos pelo índice e aplica o mesmo filtro da view aqui
     if (tabela === "base_aberta_bi" && colunas === "*" && ordem === "pedido") {
-      const [linhas, fech] = await Promise.all([buscarTudo("base_pedidos", "pedido", "*"), buscarTudo("intelipost_fechados", "pedido", "pedido")]);
+      const [linhas, fech] = await Promise.all([basePedidosTudo(), buscarTudo("intelipost_fechados", "pedido", "pedido")]);
       const f = new Set(fech.map((x) => x.pedido));
       return linhas.filter((b) => !/^(entregue|cancelado)/i.test(String(b.status_intelipost || ""))).map((b) => ({ ...b, entregue_ip: f.has(b.pedido) }));
     }
@@ -401,11 +402,23 @@
     } catch (_) { /* sem cópia compartilhada: segue normal */ }
   }
 
+  // base_pedidos inteira baixada UMA vez por abertura e dividida entre Preventivo (base_aberta_bi) e Visão Gerencial (30/11: antes baixava duas vezes)
+  let basePedProm = null, basePedEm = 0;
+  function basePedidosTudo() {
+    if (!basePedProm || Date.now() - basePedEm > 60000) { basePedEm = Date.now(); basePedProm = buscarTudo("base_pedidos", "pedido", "*"); basePedProm.catch(() => { basePedProm = null; }); }
+    return basePedProm;
+  }
+  // recorta as colunas pedidas (aceita "apelido:extra->>campo") das linhas inteiras
+  function projetarCols(linhas, colunas) {
+    const cs = colunas.split(",").map((c) => c.trim()).filter(Boolean).map((c) => { const m = c.match(/^(\w+):(\w+)->>(\w+)$/); return m ? [m[1], m[2], m[3]] : [c]; });
+    return linhas.map((b) => { const o = {}; for (const c of cs) o[c[0]] = c.length === 3 ? (b[c[1]] && b[c[1]][c[2]] != null ? String(b[c[1]][c[2]]) : null) : (b[c[0]] ?? null); return o; });
+  }
   async function buscarComCache(tabela, ordem, colunas, versao) {
     const chave = `${tabela}|${colunas || "*"}`;
     if (versao) { const c = await cacheLer(chave); if (c && c.versao === versao && Array.isArray(c.dados)) return c.dados; }
     if (versao) { const d = await copiaLer(chave, versao); if (d) { cacheGravar(chave, { versao, dados: d }); return d; } }
-    const dados = await buscarTudo(tabela, ordem, colunas);
+    const dados = tabela === "base_pedidos" && ordem === "pedido" && colunas && colunas !== "*" && !/[()]/.test(colunas)
+      ? projetarCols(await basePedidosTudo(), colunas) : await buscarTudo(tabela, ordem, colunas);
     if (versao) { cacheGravar(chave, { versao, dados }); copiaGravar(chave, versao, dados); }
     return dados;
   }
