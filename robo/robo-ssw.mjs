@@ -513,6 +513,23 @@ if (MODO === "diag-cf") {   // Conferência SSW: quando foi a última importaç�
   log(`  fonte: ${conta(DS, (d) => d.detalhe && (d.detalhe.fonte || d.detalhe.origem))} · dias entre entrega e hoje: ${conta(DS, (d) => { const n = Math.floor((Date.now() - Date.parse(String(d.data_entrega) + "T12:00:00Z")) / 864e5); return n <= 1 ? String(d.data_entrega) : n <= 3 ? "2-3" : n <= 7 ? "4-7" : "8+"; })}`);
   log(`  evento (só palavras-chave): ${conta(DS, (d) => (String(d.ultimo_evento || "").toUpperCase().match(/ENTREGUE|ENTREGA REALIZADA|BAIXAD|FINALIZAD|COMPROVANTE|DEVOLV|SEGREGAD/) || ["outro"])[0])}`);
 }
+if (MODO === "diag-motivos") {   // 30/11: motivos informados pelos links (só contagens por motivo × link, para apresentação)
+  await entrarSupabase();
+  const desde = new Date(Date.now() - Number(process.env.TRANSP || 30) * 864e5).toISOString();
+  let R = []; for (let de = 0; ; de += 1000) { const x = await chamar(`link_respostas?select=nome,pedido,motivo,prometido,nova_data,em&em=gte.${desde}&order=id&limit=1000&offset=${de}`); R = R.concat(x); if (x.length < 1000) break; }
+  const ped = new Set(R.map((r) => r.pedido)), ult = new Map(); R.forEach((r) => ult.set(r.pedido, r));
+  log(`respostas ${R.length} · pedidos ${ped.size} · desde ${desde.slice(0, 10)}`);
+  const M = new Map(); R.forEach((r) => { const m = r.motivo || "—"; const o = M.get(m) || M.set(m, { n: 0, ped: new Set(), por: new Map(), emp: [] }).get(m); o.n++; o.ped.add(r.pedido); o.por.set(r.nome, (o.por.get(r.nome) || 0) + 1); });
+  R.filter((r) => r.prometido && r.nova_data).forEach((r) => M.get(r.motivo || "—").emp.push((Date.parse(r.nova_data) - Date.parse(r.prometido)) / 864e5));
+  const U = new Map(); [...ult.values()].forEach((r) => U.set(r.motivo || "—", (U.get(r.motivo || "—") || 0) + 1));
+  for (const [m, o] of [...M.entries()].sort((a, b) => b[1].n - a[1].n)) {
+    const md = o.emp.length ? (o.emp.reduce((a, b) => a + b, 0) / o.emp.length).toFixed(1) : "-";
+    log(`MOT|${m}|respostas ${o.n}|pedidos ${o.ped.size}|ultimo_motivo ${U.get(m) || 0}|empurrou_media_dias ${md}|${[...o.por.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ":" + v).join(", ")}`);
+  }
+  const T = new Map(); R.forEach((r) => T.set(r.nome, (T.get(r.nome) || 0) + 1));
+  log("POR_LINK|" + [...T.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ":" + v).join(", "));
+  process.exit(0);
+}
 if (MODO === "diag-lnk") {   // Links das transportadoras: por que uma NF (TRANSP=h:sha256(número da NF)[:16]) não aparece no link. Só sim/não, sem dados.
   const { createHash } = await import("node:crypto"); await entrarSupabase();
   const h = String(process.env.TRANSP || "").replace(/^h:/, ""), hs = (v) => createHash("sha256").update(String(v)).digest("hex").slice(0, 16);
