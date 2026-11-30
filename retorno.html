@@ -194,7 +194,7 @@
         marcarInterno();
         hoje = r.hoje; ret = r.retornados || [];
         try { (await rpc("link_oc_invalidas", { p_token: token }) || []).forEach((o) => ocInv.set(o.pedido, o.criado_em)); } catch (_) {}
-        try { crit.clear(); (await rpc("link_criticos", { p_token: token }) || []).forEach((c) => crit.set(c.pedido, c.motivo)); } catch (_) {}   // parte 113 (Brenda 30/11)   // parte 103
+        try { crit.clear(); (await rpc("link_criticos", { p_token: token }) || []).forEach((c) => crit.set(c.pedido, c)); } catch (_) {}   // parte 113 (Brenda 30/11)   // parte 103
         // parte 96 (Brenda 27/11): pedido que a transportadora já respondeu vai para o card "Pedidos retornados"
         const jaRet = new Set(ret.filter((x) => x.situacao === "aberto").map((x) => x.pedido));
         itens = (r.itens || []).filter((x) => !(r.retornados && x.sd_motivo && jaRet.has(x.pedido)));
@@ -333,8 +333,12 @@
       if (v === "") { st(el, `<span class="s">vai salvar…</span>`); timers.set(el.dataset.p, setTimeout(() => salvar(el), x.nova_data ? 1200 : 4000)); }
     };
     // alertas do pedido (pendentes e retornados, parte 104): barrar entrega e retorno da ocorrência com o botão "não é válido"
+    // parte 113 v2 (Brenda 30/11): diz se já foram 3 datas ou se ainda não, mas o atraso já passou do limite
+    const critTxt = (c) => { if (!c || typeof c !== "object") return esc(c || ""); const n = +c.datas || 0, a = +c.atraso || 0, dd = (k) => `${k} dia${k === 1 ? "" : "s"}`;
+      return c.tipo === "datas" ? `Vocês já informaram <b>${n} datas diferentes</b> para este pedido${a ? ` e ele está com <b>${dd(a)} de atraso</b>` : ""}.`
+        : `Ainda não foram informadas 3 datas (${n ? `vocês informaram ${n === 1 ? "1 data" : n + " datas"}` : "nenhuma data informada"}), mas o pedido já está com <b>${dd(a)} de atraso</b>.`; };
     function alertasPed(x) {
-      return `${crit.has(x.pedido) ? `<div class="alerta crit">🚨 <b>PEDIDO CRÍTICO</b> (${esc(crit.get(x.pedido))}): este cliente já está esperando há muito tempo. Por favor, cuidem deste pedido com todo carinho e informem uma data que vocês consigam cumprir. 🙏</div>` : ""}${x.barrar ? `<div class="alerta barrar">⛔ Pedido em BARRAR ENTREGA pela Multimóveis: não sair para entrega, segure a mercadoria e confirme o barrar no portal.<div style="font-weight:400;font-size:13px;margin-top:2px">O pedido sairá da tela na próxima atualização dessa página após a confirmação no portal do transportador.</div></div>` : ""}
+      return `${crit.has(x.pedido) ? `<div class="alerta crit">🚨 <b>PEDIDO CRÍTICO</b> · ${critTxt(crit.get(x.pedido))} Este cliente já está esperando há muito tempo: por favor, cuidem deste pedido com todo carinho e informem uma data que vocês consigam cumprir. 🙏</div>` : ""}${x.barrar ? `<div class="alerta barrar">⛔ Pedido em BARRAR ENTREGA pela Multimóveis: não sair para entrega, segure a mercadoria e confirme o barrar no portal.<div style="font-weight:400;font-size:13px;margin-top:2px">O pedido sairá da tela na próxima atualização dessa página após a confirmação no portal do transportador.</div></div>` : ""}
           ${x.oc_msg && x.oc_lado !== "transp" ? `<div class="alerta oc"><b class="oc-tit">💬 RETORNO OCORRÊNCIA</b><b>Última mensagem da Multimóveis${x.oc_em ? " (" + br(x.oc_em) + ")" : ""}${x.oc_motivo ? " · " + esc(x.oc_motivo) : ""}: aguardando vocês</b>${esc(x.oc_msg)}${ocBotao(x)}</div>` : ""}
           ${x.oc_msg && x.oc_lado === "transp" ? `<div class="alerta oc oct"><b class="oc-tit">🕓 OCORRÊNCIA EM ANDAMENTO · aguardando a Multimóveis</b><b>Última mensagem foi de vocês${x.oc_em ? " (" + br(x.oc_em) + ")" : ""}${x.oc_motivo ? " · " + esc(x.oc_motivo) : ""}</b>${esc(x.oc_msg)}${ocBotao(x)}</div>` : ""}`;
     }
