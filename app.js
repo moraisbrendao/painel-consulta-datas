@@ -1203,7 +1203,8 @@ ${extra}
   // =================================================================
   // OCORRÊNCIAS: micro status que precisam de ocorrência no portal
   // =================================================================
-  const MS_OCORRENCIA = ["DESTINATÁRIO AUSENTE", "ENDEREÇO NÃO LOCALIZADO", "AGUARDANDO INSTRUÇÃO", "DESTINATÁRIO MUDOU-SE",
+  // AGUARDANDO INSTRUÇÃO saiu (Brenda 30/11: desconsiderar nas ocorrências)
+  const MS_OCORRENCIA = ["DESTINATÁRIO AUSENTE", "ENDEREÇO NÃO LOCALIZADO", "DESTINATÁRIO MUDOU-SE",
     "CARGA RECUSADA PELO DESTINATARIO", "ESTABELECIMENTO FECHADO"];
   const MS_OC = new Set(MS_OCORRENCIA.map(norm));
   // nome da transportadora como aparece no portal (planilha "metodos_tps_int": coluna "Transportadora a considerar")
