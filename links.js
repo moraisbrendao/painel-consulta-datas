@@ -286,7 +286,7 @@
     "Entrega precisa ser agendada": "SAC: agendar com o cliente", "Várias tentativas sem sucesso": "SAC: contato com o cliente", "Reagendado com o cliente": "Conferir a data combinada",
     "Falta de volumes": "Reposição: conferir e solicitar volume", "Avaria": "Reposição: volume avariado", "Extravio": "Reposição / débito: extravio", "Inversão de volumes": "Conferir troca de volumes",
     "Prazo prometido menor que o da região": "Revisar prazo da região" };
-  const LKA = [["critico", "🚨 Crítico", "3+ datas, +5 dias de atraso sem ocorrência/reposição, ou +20 dias com ocorrência/reposição", "verm critico"], ["cobrar", "🔴 Cobrar: sem retorno", "precisa de nova data e a TP não respondeu", "verm"], ["vencida", "🟠 Promessa vencida", "a nova data já passou e não entregou", "laranja"],
+  const LKA = [["critico", "🚨 Crítico", "3+ datas diferentes ou mais de 10 dias de atraso", "verm critico"], ["cobrar", "🔴 Cobrar: sem retorno", "precisa de nova data e a TP não respondeu", "verm"], ["vencida", "🟠 Promessa vencida", "a nova data já passou e não entregou", "laranja"],
     ["semdata", "🟡 Respondeu sem data", "deu motivo, falta a nova data", "laranja"], ["multi", "🟣 Multimóveis precisa agir", "o motivo depende de nós (SAC, reposição, retorno)", "roxo"], ["ok", "🟢 Em dia", "nova data válida informada", "verde"]];
   // pedido em Barrar entrega nunca é crítico (Brenda 30/11)
   const chNF = (v) => String(v ?? "").trim().split("-").map((x) => x.trim().replace(/\.0+$/, "").replace(/^0+(?=\d)/, "")).join("-");
@@ -313,9 +313,9 @@
         else if (precisa && r && !r.nova_data && dia(r.em) >= dia(new Date(Date.now() - 7 * 864e5))) b = "semdata";
         else if (precisa) b = "cobrar";
         else if (r && nova && nova >= h) b = "ok";
-        // 🚨 Crítico (Brenda 30/11): 3+ novas datas diferentes pelo link, ou +5 dias de atraso sem ocorrência e sem reposição
+        // 🚨 Crítico (Brenda 30/11): 3+ novas datas diferentes pelo link, ou mais de 10 dias de atraso (com ou sem ocorrência/reposição, regra de 30/11)
         const nD = (datasR.get(p.pedido) || new Set()).size, atr = prom && prom < h ? Math.round((Date.parse(h) - Date.parse(prom)) / 864e5) : 0, oc = ocR(p);
-        const crit = barrarSet.has(chNF(p.nf)) ? "" : nD >= 3 ? `${nD} datas diferentes informadas` : atr > 5 && oc === false ? `${atr} dias de atraso, sem ocorrência e sem reposição` : atr > 20 && oc === true ? `${atr} dias de atraso, mesmo com ocorrência/reposição` : "";
+        const crit = barrarSet.has(chNF(p.nf)) ? "" : nD >= 3 ? `${nD} datas diferentes informadas` : atr > 10 ? `${atr} dias de atraso` : "";   // Brenda 30/11: mais de 10 dias de atraso, com ou sem ocorrência/reposição
         if (crit) L.push({ ...pedRow(p), _link: l.nome, b: "critico", faz: "🚨 " + crit + ": atenção com todo carinho (cobrar a TP e acionar o SAC)", motivo: r ? r.motivo : "", nova_data: r ? r.nova_data : null, obs: r ? r.obs : "", em: r ? r.em : null, sit: "🚨 Crítico" });
         if (!b) return;
         const faz = b === "multi" ? MOT_MULTI[r.motivo] : b === "vencida" ? "Cobrar: a data prometida pela TP venceu" : b === "semdata" ? "Cobrar a nova data" : b === "cobrar" ? (l.ultimo_acesso && dia(l.ultimo_acesso) === h ? "Cobrar: abriu o link hoje e não respondeu" : "Cobrar: não abriu o link hoje") : "Acompanhar";
