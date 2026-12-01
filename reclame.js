@@ -61,7 +61,9 @@
     const arq = e.target.files[0]; e.target.value = ""; if (!arq) return;
     try {
       const wb = XLSX.read(await arq.arrayBuffer(), { type: "array" }); let L = [];
-      for (const n of wb.SheetNames) {
+      // Brenda 01/12: só a aba ATUAR (se o arquivo tiver essa aba)
+      const atuar = wb.SheetNames.filter((n) => norm(n) === "ATUAR");
+      for (const n of atuar.length ? atuar : wb.SheetNames) {
         const ws = wb.Sheets[n], rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null }), rg = ws["!ref"] ? XLSX.utils.decode_range(ws["!ref"]) : null;
         const links = rows.map((r, i) => r.map((_, j) => { const c = rg && ws[XLSX.utils.encode_cell({ r: rg.s.r + i, c: rg.s.c + j })]; return c && c.l ? c.l.Target : null; }));
         L = L.concat(lerLinhas(rows, links));
