@@ -78,11 +78,6 @@
       "Botão <b>🔗 Links das transportadoras</b> (ao lado do título): página só dos links. Mostra <b>Hoje</b> (pedidos para atualizar × atualizados pelo link, por transportadora, seguindo os filtros do topo), gerar link, KPIs e os motivos. Clique no motivo <b>Outro</b> para ver o que as transportadoras escreveram. Quadro <b>🎯 Onde agir</b>: 🚨 Crítico (3+ datas diferentes, ou mais de 10 dias de atraso), cobrar, promessa vencida, sem data, Multimóveis precisa agir, em dia. <b>← Voltar ao Preventivo</b> volta para a lista.",
     ], "A nova data passa a valer como vencimento do pedido. \"🤖 data do SSW\" quer dizer que o robô preencheu pela previsão do SSW; se você mudar à mão, ele não mexe mais."],
 
-    ["responsaveis", "Responsáveis (dentro do Preventivo)", "Define quem cuida de cada micro status.", "Quando entra um micro status novo ou muda alguém da equipe.", [
-      "Fica no fim da aba <b>Preventivo</b>: clique no botão <b>👤 Responsáveis</b> ao lado do título (ou no quadro \"Responsáveis por micro status\" lá embaixo) para abrir.",
-      "Clique em <b>+ Adicionar responsável</b> para cadastrar a pessoa ou área.",
-      "Na tabela, escolha o responsável de cada micro status (os pendentes aparecem primeiro). Salva na hora.",
-    ], "O botão 👤 Responsáveis mostra quantos micro status estão sem dono."],
 
     ["reposicao", "Reposição", "Indicadores de reposição pré e pós-entrega, por mês, transportadora e motivo.", "Para o acompanhamento mensal de reposições.", [
       "Clique em <b>⇪ Subir tabela de acompanhamento</b> e escolha a TABELA DE ACOMPANHAMENTO (BI, aba Export).",
