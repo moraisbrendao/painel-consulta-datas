@@ -59,12 +59,6 @@
       "Pedidos que o último arquivo da Intelipost (botão <b>Enviar Intelipost</b>) já mostra como entregues ou cancelados ficam fora da página, mesmo que a base ainda não tenha atualizado.",
     ], ""],
 
-    ["reclame", "Reclame Aqui", "Acompanha os casos do Reclame Aqui: o painel acha sozinho a nova NF (pelo ticket), a última previsão de entrega e a situação (aguardando nova NF, expedição, coleta, em trânsito, atrasado, entregue).", "Todo dia, antes de responder o cliente no Reclame Aqui.", [
-      "Na planilha do Google, baixe em Excel (Arquivo › Fazer download › .xlsx) e clique em <b>⬆ Subir planilha</b>, ou copie as linhas com o cabeçalho e use <b>📋 Colar da planilha</b>.",
-      "Caso novo avulso: <b>➕ Novo caso</b> (ID RA, NF original, ticket, motivo, responsável).",
-      "Clique nos cards para filtrar; a observação e o responsável são salvos na hora para todos.",
-      "Quando o caso terminar, clique em <b>✓ Finalizar</b> (dá para reabrir).",
-    ], "Nome, CPF, telefone e e-mail do cliente não são guardados no painel: ficam só na planilha do Google."],
     ["drop", "Dropshipping", "Controle só dos pedidos com origem Dropshipping na base: em aberto, atrasados, parados no rastreio, provável extravio, reposição, ocorrência e outros problemas.", "Todo dia, para cobrar a transportadora e o fornecedor do dropshipping.", [
       "Clique num card (ou numa linha das tabelas Diagnóstico e Por transportadora) para filtrar a lista.",
       "A coluna <b>Diagnóstico</b> diz o que provavelmente aconteceu: já coletado, atrasado e 15 dias ou mais sem movimento = provável extravio; mais de 7 dias = parado. Ainda \"Despachado\" (sem movimento da transportadora) e atrasado = atrasado sem coleta.",
