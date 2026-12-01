@@ -192,7 +192,7 @@
           catch (e) { if (t >= 3 || !/timeout|tempo|falar com o sistema/i.test(e.message)) throw /timeout/i.test(e.message) ? new Error("O sistema está ocupado agora. Atualize a página em alguns minutos.") : e;
             $("explica").textContent = "Carregando… o sistema está ocupado, tentando de novo."; await new Promise((ok) => setTimeout(ok, 2500 * t)); } }
         marcarInterno();
-        hoje = r.hoje; ret = r.retornados || [];
+        hoje = r.hoje; ret = (r.retornados || []).filter((x) => x.situacao !== "entregue" && x.situacao !== "cancelado");   // Brenda 01/12: entregue/cancelado saem do link
         try { (await rpc("link_oc_invalidas", { p_token: token }) || []).forEach((o) => ocInv.set(o.pedido, o.criado_em)); } catch (_) {}
         try { crit.clear(); (await rpc("link_criticos", { p_token: token }) || []).forEach((c) => crit.set(c.pedido, c)); } catch (_) {}   // parte 113 (Brenda 30/11)   // parte 103
         // parte 96 (Brenda 27/11): pedido que a transportadora já respondeu vai para o card "Pedidos retornados"
