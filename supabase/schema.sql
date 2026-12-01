@@ -5247,3 +5247,34 @@ notify pgrst, 'reload schema';
 
 -- Parte 111 (28/11): Reposição pré › débito da reposição
 alter table public.repo_pre add column if not exists debito jsonb;   -- {status: ok|aguardando|faltando, ticket, desde, visto_em}
+
+-- Parte 117 (01/12): aba Reclame Aqui. Só dados do caso (sem nome, CPF, telefone ou e-mail do cliente).
+create table if not exists public.reclame_aqui (
+  id_ra          text primary key,
+  data_start     date,
+  ticket         text,          -- só o número do ticket do 360
+  nfo            text,          -- NF original (ex.: 635128-7)
+  motivo         text,
+  pedido         text,
+  verificar      text,          -- quem está cuidando do caso
+  nova_nf        text,          -- nova NF digitada (o painel também acha sozinho pelo ticket)
+  prev_entrega   date,          -- previsão digitada (o painel também calcula sozinho)
+  observacao     text,
+  nota           text,
+  voltaria       text,
+  transportadora text,
+  canal          text,
+  finalizado     boolean not null default false,
+  atualizado_por text,
+  atualizado_em  timestamptz not null default now()
+);
+create or replace function public._reclame_quem() returns trigger language plpgsql as $$
+begin new.atualizado_por := coalesce(auth.jwt() ->> 'email', new.atualizado_por); new.atualizado_em := now(); return new; end $$;
+drop trigger if exists reclame_quem on public.reclame_aqui;
+create trigger reclame_quem before insert or update on public.reclame_aqui for each row execute function public._reclame_quem();
+alter table public.reclame_aqui enable row level security;
+revoke all on public.reclame_aqui from anon;
+grant select, insert, update, delete on public.reclame_aqui to authenticated;
+drop policy if exists reclame_logados on public.reclame_aqui;
+create policy reclame_logados on public.reclame_aqui for all to authenticated using (true) with check (true);
+notify pgrst, 'reload schema';

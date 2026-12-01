@@ -1731,3 +1731,14 @@ body.col-arrastando { cursor: col-resize; user-select: none; }
 table.col-fixa { table-layout: fixed; }
 table.col-fixa td, table.col-fixa th { overflow: hidden; overflow-wrap: anywhere; }
 table.col-fixa td input { max-width: 100%; box-sizing: border-box; }
+/* Reclame Aqui (reclame.js) */
+.ra-filtros { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+.ra-filtros label { display: flex; flex-direction: column; font-size: 12px; color: var(--texto-2); gap: 3px; }
+.ra-filtros input, .ra-filtros select { min-width: 170px; padding: 6px 8px; border: 1px solid var(--borda); border-radius: 8px; font: inherit; font-size: 13px; background: #fff; }
+.ra-colar textarea { width: 100%; box-sizing: border-box; font: 12px monospace; border: 1px solid var(--borda); border-radius: 8px; padding: 8px; }
+.ra-novo-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.ra-novo-grade label { display: flex; flex-direction: column; font-size: 12px; gap: 3px; }
+.ra-novo-grade input { padding: 6px 8px; border: 1px solid var(--borda); border-radius: 8px; font: inherit; }
+.ra-tabela .ra-in { width: 100%; box-sizing: border-box; padding: 5px 7px; border: 1px solid var(--borda); border-radius: 6px; font: inherit; font-size: 12.5px; }
+.ra-tabela th[data-o] { cursor: pointer; }
+.ra-tabela th[data-o].ord::after { content: " " attr(data-dir); }

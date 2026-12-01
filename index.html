@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=513">
+  <link rel="stylesheet" href="styles.css?v=514">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -42,6 +42,7 @@
       <button class="menu-item so-log" data-pagina="canais"><span class="menu-icone">◎</span>Análise de canais</button>
       <button class="menu-item so-log" data-pagina="drop"><span class="menu-icone">📦</span>Dropshipping <span id="menu-drop" class="menu-cont" hidden></span></button>
       <button class="menu-item so-log" data-pagina="preventivo"><span class="menu-icone">◷</span>Preventivo</button>
+      <button class="menu-item" data-pagina="reclame"><span class="menu-icone">📢</span>Reclame Aqui <span id="menu-ra" class="menu-cont" hidden></span></button>
       <button class="menu-item so-log" data-pagina="cobmassa" hidden><span class="menu-icone">📣</span>Cobrança em massa</button>
       <button class="menu-item so-log" data-pagina="retornos" hidden style="display:none"><span class="menu-icone">📣</span>Cobrança do dia <span id="menu-rt" class="menu-cont" hidden></span></button>
       <button class="menu-item so-log" data-pagina="reposicao"><span class="menu-icone">↻</span>Reposição</button>
@@ -846,6 +847,57 @@
     </main>
 
     <!-- ============ OCORRÊNCIAS ============ -->
+    <main class="conteudo" id="pagina-reclame" hidden>
+      <section class="filtros-cartao filtros-ger ra-filtros" aria-label="Filtros">
+        <span class="filtros-rot">⛉ Filtros</span>
+        <label>Busca<input id="ra-busca" type="search" placeholder="ID RA, NF, ticket ou pedido"></label>
+        <label>Responsável<select id="ra-resp"><option value="">Todos</option></select></label>
+        <label>Motivo<select id="ra-mot"><option value="">Todos</option></select></label>
+        <label>Transportadora<select id="ra-transp"><option value="">Todas</option></select></label>
+      </section>
+      <div class="titulo-pagina com-acoes">
+        <div>
+          <h1>Reclame Aqui</h1>
+          <p class="sub">Casos do Reclame Aqui. O painel acha sozinho a <b>nova NF</b> (pelo ticket), a <b>última previsão</b> e a <b>situação</b> da entrega. Nome, CPF, telefone e e-mail do cliente não ficam no painel: continuam só na planilha do Google.</p>
+          <p id="ra-info" class="info-base">Abra a página para carregar.</p>
+        </div>
+        <div class="acoes-robo">
+          <label class="btn amarelo" title="Planilha do Google baixada em Excel (Arquivo › Fazer download › .xlsx)">⬆ Subir planilha<input id="ra-arq" type="file" accept=".xlsx,.xls,.csv" hidden></label>
+          <button id="ra-colar-btn" class="btn contorno" type="button" title="Copie as linhas na planilha do Google (com o cabeçalho) e cole aqui">📋 Colar da planilha</button>
+          <button id="ra-novo-btn" class="btn contorno" type="button">➕ Novo caso</button>
+          <button id="ra-xl" class="btn contorno" type="button">⬇ Excel</button>
+        </div>
+      </div>
+      <section class="cartao ra-colar" id="ra-colar" hidden>
+        <p class="sub">Na planilha do Google, selecione as linhas <b>com o cabeçalho</b> (DATA START, TICKET, NFO, ID RA…), copie (Ctrl+C) e cole aqui (Ctrl+V). Só as colunas do caso são guardadas; nome, CPF, telefone e e-mail são descartados.</p>
+        <textarea id="ra-colar-txt" rows="6" placeholder="Cole aqui…"></textarea>
+        <div class="det-acoes"><button id="ra-colar-ok" class="btn primario" type="button">Importar</button><button id="ra-colar-fechar" class="btn contorno" type="button">Fechar</button></div>
+      </section>
+      <section class="cartao ra-novo" id="ra-novo" hidden>
+        <div class="ra-novo-grade">
+          <label>ID RA<input id="ra-n-id"></label><label>NF original<input id="ra-n-nf" placeholder="635128-7"></label><label>Ticket<input id="ra-n-tk" placeholder="número ou link do 360"></label>
+          <label>Motivo<input id="ra-n-mot" list="ra-mot-lista"></label><label>Responsável<input id="ra-n-resp" list="ra-resp-lista"></label><label>Data<input id="ra-n-data" type="date"></label>
+        </div>
+        <datalist id="ra-mot-lista"></datalist><datalist id="ra-resp-lista"></datalist>
+        <div class="det-acoes"><button id="ra-n-ok" class="btn primario" type="button">Salvar caso</button><button id="ra-n-fechar" class="btn contorno" type="button">Fechar</button></div>
+      </section>
+      <section class="kpis" id="ra-cards">
+        <button class="kpi" data-ra="abertos"><span class="kpi-rot">Em aberto</span><b class="kpi-num">–</b><small>casos não finalizados</small><i>↗</i></button>
+        <button class="kpi vermelho" data-ra="atrasado"><span class="kpi-rot">Atrasados</span><b class="kpi-num">–</b><small>previsão já passou</small><i>↗</i></button>
+        <button class="kpi roxo" data-ra="semnf"><span class="kpi-rot">Aguardando nova NF</span><b class="kpi-num">–</b><small>reposição/AT ainda sem nota</small><i>↗</i></button>
+        <button class="kpi laranja" data-ra="expedicao"><span class="kpi-rot">Aguardando expedição</span><b class="kpi-num">–</b><small>nova NF sem saída</small><i>↗</i></button>
+        <button class="kpi laranja" data-ra="coleta"><span class="kpi-rot">Aguardando coleta</span><b class="kpi-num">–</b><small>transportadora ainda não pegou</small><i>↗</i></button>
+        <button class="kpi azul" data-ra="transito"><span class="kpi-rot">Em trânsito no prazo</span><b class="kpi-num">–</b><small>previsão hoje ou depois</small><i>↗</i></button>
+        <button class="kpi verde" data-ra="entregue"><span class="kpi-rot">Entregues</span><b class="kpi-num">–</b><small>prontos para finalizar</small><i>↗</i></button>
+        <button class="kpi" data-ra="finalizado"><span class="kpi-rot">Finalizados</span><b class="kpi-num">–</b><small>casos encerrados</small><i>↗</i></button>
+      </section>
+      <section class="cartao">
+        <div class="cartao-topo"><div><h2 id="ra-tit">Casos</h2><p class="sub">Clique no título da coluna para ordenar. Observação e responsável são salvos na hora, para todos.</p></div></div>
+        <div class="tabela-wrap"><table class="tabela-pedidos ra-tabela"><thead><tr><th data-o="data">Data</th><th data-o="id">ID RA / ticket</th><th data-o="nf">NF original</th><th data-o="mot">Motivo</th><th data-o="resp">Responsável</th><th data-o="transp">Transportadora</th><th data-o="nova">Nova NF</th><th data-o="prev">Previsão</th><th data-o="sit">Situação</th><th>Observação</th><th></th></tr></thead><tbody id="ra-linhas"></tbody></table>
+        <p id="ra-vazio" class="vazio" hidden>Nenhum caso aqui.</p></div>
+      </section>
+    </main>
+
     <main class="conteudo" id="pagina-cobmassa" hidden>
       <div class="titulo-pagina com-acoes">
         <div>
@@ -1862,28 +1914,29 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=513"></script>
-  <script src="mapa-brasil.js?v=513"></script>
-  <script src="cidades-br.js?v=513"></script>
-  <script src="transp-analises.js?v=513"></script>
-  <script src="colunas.js?v=513"></script>
-  <script src="troca-notas.js?v=513"></script>
-  <script src="app.js?v=513"></script>
-  <script src="ordenar.js?v=513"></script>
-  <script src="menu.js?v=513"></script>
-  <script src="ajuda.js?v=513"></script>
-  <script src="documentos.js?v=513"></script>
-  <script src="barrar.js?v=513"></script>
-  <script src="naoloc.js?v=513"></script>
-  <script src="faltas.js?v=513"></script>
-  <script src="repopre.js?v=513"></script>
-  <script src="at.js?v=513"></script>
-  <script src="motor.js?v=513"></script>
-  <script src="retornos-semana.js?v=513"></script>
-  <script src="links.js?v=513"></script>
-  <script src="cobranca-massa.js?v=513"></script>
-  <script src="gargalos.js?v=513"></script>
-  <script src="filas.js?v=513"></script>
-  <script src="filtros.js?v=513"></script>
+  <script src="config.js?v=514"></script>
+  <script src="mapa-brasil.js?v=514"></script>
+  <script src="cidades-br.js?v=514"></script>
+  <script src="transp-analises.js?v=514"></script>
+  <script src="colunas.js?v=514"></script>
+  <script src="reclame.js?v=514"></script>
+  <script src="troca-notas.js?v=514"></script>
+  <script src="app.js?v=514"></script>
+  <script src="ordenar.js?v=514"></script>
+  <script src="menu.js?v=514"></script>
+  <script src="ajuda.js?v=514"></script>
+  <script src="documentos.js?v=514"></script>
+  <script src="barrar.js?v=514"></script>
+  <script src="naoloc.js?v=514"></script>
+  <script src="faltas.js?v=514"></script>
+  <script src="repopre.js?v=514"></script>
+  <script src="at.js?v=514"></script>
+  <script src="motor.js?v=514"></script>
+  <script src="retornos-semana.js?v=514"></script>
+  <script src="links.js?v=514"></script>
+  <script src="cobranca-massa.js?v=514"></script>
+  <script src="gargalos.js?v=514"></script>
+  <script src="filas.js?v=514"></script>
+  <script src="filtros.js?v=514"></script>
 </body>
 </html>

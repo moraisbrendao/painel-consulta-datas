@@ -1,7 +1,7 @@
 // Largura das colunas ajustável (Brenda 01/12): arrastar a borda direita do título da coluna; fica salva neste navegador.
 // Duplo clique na alça volta a largura automática da tabela.
 (function () {
-  const TABELAS = ["linhas", "c-linhas", "d-linhas", "rt-linhas"];
+  const TABELAS = ["linhas", "c-linhas", "d-linhas", "rt-linhas", "ra-linhas"];
   const chave = (id) => "painel.colunas." + id;
   const ler = (id) => { try { return JSON.parse(localStorage.getItem(chave(id)) || "null"); } catch (e) { return null; } };
   const gravar = (id, v) => { try { v ? localStorage.setItem(chave(id), JSON.stringify(v)) : localStorage.removeItem(chave(id)); } catch (e) {} };
