@@ -539,7 +539,7 @@ if (MODO === "diag-conf-lista") {   // 01/12: por que notas não apareceram como
   const B = new Map(); for (let de = 0; ; de += 1000) { const x = await chamar(`base_pedidos?select=pedido,nf,transportadora,status_intelipost,rd:extra->>redespacho&order=pedido&limit=1000&offset=${de}`); x.forEach((b) => { const k = h(b.nf); if (hs.has(k)) B.set(k, b); }); if (x.length < 1000) break; }
   const F = new Set(); for (const b of B.values()) { const f = await chamar(`intelipost_fechados?select=status&pedido=eq.${encodeURIComponent(b.pedido)}`).catch(() => []); if (f.length) F.add(b.pedido); }
   log(`hashes ${hs.size} · na conferência ${C.size} · na base ${B.size}`);
-  for (const k of hs) { const c = C.get(k), b = B.get(k); const ev = c && c.ultimo_evento ? (/ENTREGUE POR|N[ÃA]O [ÉE] A|FIRST MILE|RAJLOG/i.test(c.ultimo_evento) ? c.ultimo_evento : /entreg/i.test(c.ultimo_evento) ? "evento c/ ENTREG" : "outro evento") : "-";
+  for (const k of hs) { const c = C.get(k), b = B.get(k); const ev = c && c.ultimo_evento ? (/ENTREGUE POR|N[ÃA]O [ÉE] A|FIRST MILE|RAJLOG/i.test(c.ultimo_evento) ? c.ultimo_evento : String(c.ultimo_evento).replace(/\d{3,}/g, "#").slice(0, 45)) : "-";
     log(`CF|${k}|base: ${b ? `${b.transportadora} · rd ${b.rd || "-"} · ${b.status_intelipost}${F.has(b.pedido) ? " · FECHADO na Intelipost" : ""}` : "não está"}|conf: ${c ? `${c.transportadora} · ${c.situacao} · ${ev} · evento ${c.data_evento || "-"} · entrega ${c.data_entrega || "-"} · emissor ${c.emissor || "-"} · consultado ${String(c.consultado_em || "").slice(0, 16)}` : "não está"}`); }
   process.exit(0);
 }
