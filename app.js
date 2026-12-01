@@ -371,6 +371,14 @@
   const LEITURA_RAPIDA = { cellNF: false, cellText: false, cellHTML: false, cellFormula: false, cellStyles: false };
   // envia os lotes: o 1º sozinho (ele limpa/prepara), os outros 3 de cada vez
   // tira os campos vazios de cada linha antes de mandar (o banco entende campo ausente como vazio): o envio fica bem menor
+  // Brenda 01/12: o relatório do Promob declara a área A1:F24, mas tem colunas até S → recalcula a área pelas células que existem
+  function refReal(ws) {
+    if (!ws || Array.isArray(ws["!data"])) return ws;
+    let c1 = Infinity, r1 = Infinity, c2 = -1, r2 = -1;
+    for (const k in ws) { if (k[0] === "!") continue; const a = XLSX.utils.decode_cell(k); if (a.c < c1) c1 = a.c; if (a.r < r1) r1 = a.r; if (a.c > c2) c2 = a.c; if (a.r > r2) r2 = a.r; }
+    if (c2 >= 0) ws["!ref"] = XLSX.utils.encode_range({ s: { c: c1, r: r1 }, e: { c: c2, r: r2 } });
+    return ws;
+  }
   const compactar = (lote) => lote.map((l) => { const o = {}; for (const k in l) { const v = l[k]; if (v !== null && v !== undefined && v !== "") o[k] = v; } return o; });
   async function enviarLotes(rpc, linhas0, tam, args, desde = 0) {
     const linhas = { length: linhas0.length, slice: (a, b) => compactar(linhas0.slice(a, b)) };
@@ -6475,12 +6483,12 @@ ${extra}
     try {
       const wb = XLSX.read(await arq.arrayBuffer(), { type: "array", ...LEITURA_RAPIDA });
       let achou = null;
-      for (const n of wb.SheetNames) { const rows = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null });
+      for (const n of wb.SheetNames) { refReal(wb.Sheets[n]); const rows = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null });
         const i = rows.slice(0, 30).findIndex((r) => r && r.some((c) => /ORDEM DE COMPRA/.test(norm(c)))); if (i >= 0) { achou = { rows, i }; break; } }
       if (!achou) throw new Error('Não achei a coluna "Ordem de Compra" no relatório.');
       const cab = achou.rows[achou.i].map(norm), col = (re, nao) => cab.findIndex((c) => re.test(c) && !(nao && nao.test(c)));
       const cOc = col(/ORDEM DE COMPRA/), cNf = col(/^(NF|NF-?E|NOTA|NOTA FISCAL|N\W*NOTA|NUM(ERO)?\W*(DA )?(NF|NOTA)( FISCAL)?|NOTA FISCAL \(NF\))\b/, /SERIE|CHAVE|DATA|EMISS|VALOR|STATUS/),
-        cSe = col(/S\W?[EU]RIE|^SR\b/), cTr = col(/TRANSP/), cSt = col(/STATUS|SITUA/), cEm = col(/EMISS/),
+        cSe = col(/S\W?[EU]RIE|^SR\b/), cTr = [col(/RAZ\w* SOCIAL REDESP/), col(/RAZ\w* SOCIAL TRANSP/), col(/TRANSP/)].find((c) => c >= 0) ?? -1, cTr2 = col(/RAZ\w* SOCIAL TRANSP/), cSt = col(/STATUS|SITUA/), cEm = col(/EMISS/),
         cPd = col(/^PEDIDO\b/, /ANY|COMPRA|MARKET/), cIt = col(/^ITEM\b/), cDs = col(/DESCRI/), cQt = col(/QTD|QUANT/);
       if (cNf < 0 && cPd < 0) throw new Error('Não achei a coluna "Pedido" (Promob) nem a da nota fiscal no relatório.');
       const tx = (r, c) => (c >= 0 && r[c] != null && r[c] !== "" ? String(r[c]).trim().replace(/\.0+$/, "") : null);
@@ -6489,7 +6497,7 @@ ${extra}
         let nf = tx(r, cNf) || ""; const se = tx(r, cSe) || "";
         if (se && nf && !nf.includes("-")) nf = `${nf}-${se}`;
         const em = cEm >= 0 ? dataCelula(r[cEm]) : null, q = cQt >= 0 ? Number(r[cQt]) : NaN;
-        linhas.push({ ordem_compra: String(r[cOc]).trim(), chave: dsChave(r[cOc]), nf: nf ? chaveNF(nf) : null, transportadora: tx(r, cTr), status: tx(r, cSt),
+        linhas.push({ ordem_compra: String(r[cOc]).trim(), chave: dsChave(r[cOc]), nf: nf ? chaveNF(nf) : null, transportadora: tx(r, cTr) || tx(r, cTr2), status: tx(r, cSt),
           emissao: em && /^\d{4}-\d{2}-\d{2}/.test(em) ? em.slice(0, 10) : null, pedido: tx(r, cPd), item: tx(r, cIt), descricao: tx(r, cDs), qtde: Number.isFinite(q) ? q : null });
       });
       linhas = linhas.filter((x) => x.chave);

@@ -537,6 +537,9 @@ if (MODO === "diag-desm") {   // 01/12: por que nenhum pedido de drop aparece co
     const nfs = (L) => new Set(L.map((b) => b.nf).filter(Boolean)).size;
     const igual = pr.length ? pr.every((b) => semSuf(b.any) === semSuf(k)) : null;
     const forma = String(k).replace(/[0-9]/g, "9").replace(/[A-Za-z]/g, "A");
+    const nfR = R.filter((x) => (x.ordem_compra || x.chave) === k && x.nf).map((x) => String(x.nf));
+    const pnf = nfR.flatMap((n) => B.filter((b) => String(b.nf || "").replace(/^0+/, "") === n.replace(/^0+/, "") || String(b.nf || "").replace(/^0+/, "") === n.split("-")[0].replace(/^0+/, "")));
+    log(`ORD${i}nf|nfs no relatório ${nfR.length}|base pela NF do drop ${pnf.length} (origem ${[...new Set(pnf.map((b) => b.origem))].join("/")}, any igual à ordem: ${pnf.length ? pnf.every((b) => semSuf(b.any) === semSuf(k)) : null}, status ${[...new Set(pnf.map((b) => b.st))].join("/")})`);
     const tipo = a.length ? (nfs(a) >= 2 ? "ok_2nf_mesmo_any" : "1nf_mesmo_any") : pr.length ? "acha_so_pelo_promob" : "nao_esta_na_base";
     resumo[tipo] = (resumo[tipo] || 0) + 1;
     if (i <= 40) log(`ORD${i}|forma ${forma}|promobs no relatório ${o.promobs.size}|base mesmo any ${a.length} (nfs ${nfs(a)})|base mesma raiz sem -NN ${rz.length} (nfs ${nfs(rz)})|base pelo promob ${pr.length} (any igual à ordem: ${igual})|status ${[...new Set([...a, ...pr].map((b) => b.st))].join("/")}|origem ${[...new Set([...a, ...pr].map((b) => b.origem))].join("/")}`);
