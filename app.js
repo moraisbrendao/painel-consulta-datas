@@ -137,7 +137,7 @@
   // abas liberadas para o login (null = todas). Passo a passo é de todos; Logins segue a regra de administrador.
   let acessoPag = null;
   const LIVRES = ["ajuda", "logins"];
-  const podePag = (p) => !acessoPag || LIVRES.includes(p) || acessoPag.has(p) || (p === "at" && acessoPag.has("reposicao"));   // AT nasceu dentro de Reposição: quem vê Reposição vê AT
+  const podePag = (p) => !acessoPag || LIVRES.includes(p) || acessoPag.has(p) || (p === "at" && acessoPag.has("reposicao")) || (p === "a10" && acessoPag.has("preventivo"));   // AT nasceu dentro de Reposição: quem vê Reposição vê AT
   const primeiraPag = () => { const b = [...document.querySelectorAll(".menu-lateral .menu-item")].find((x) => x.dataset.pagina && !x.classList.contains("sem-acesso") && x.dataset.pagina !== "logins" && getComputedStyle(x).display !== "none"); return b ? b.dataset.pagina : "ajuda"; };
   function aplicarAcesso() {
     document.querySelectorAll(".menu-lateral .menu-item[data-pagina]").forEach((b) => b.classList.toggle("sem-acesso", !podePag(b.dataset.pagina)));
@@ -976,6 +976,7 @@ ${extra}
   }
 
   // ---------------- detalhe do pedido ----------------
+  window.__abrirDetalhe = (ped) => abrirDetalhe(ped);
   function abrirDetalhe(ped) {
     const p = base.find((x) => x.pedido === ped); if (!p) return;
     const t = p._t || {};
@@ -1493,6 +1494,8 @@ ${extra}
   const G_COLS = "pedido,nf,canal,uf,cidade,transportadora,status_intelipost,micro_status,origem,data_expedicao,prev_original,prev_atual,ultima_atualizacao";
   const G_COLS_NOVAS = ",data_criacao,data_entrega,range_atrasos,dias_atraso,status_prazo,sem_expedicao,trocas:extra->>trocas";
   let gGeracao = 0, gBaseEm = null;   // gBaseEm = data de envio da base que está na tela
+  window.__gDados = () => gDados;   // atraso10.js (Brenda 01/12): base completa, com entregues, para o controle de atrasos +10 dias
+  window.__carregarGerencial = () => carregarGerencial();
   async function carregarGerencial(forcar) {
     if ((gCarregando && !forcar) || (gDados && gDados.length && !forcar)) return;
     const minha = ++gGeracao;   // uma carga mais nova descarta a antiga (não deixa a base velha "ganhar")
@@ -4420,7 +4423,7 @@ ${extra}
     if (perfil !== "sac" && !podePag(pag)) { toast("Você não tem acesso a essa aba. Fale com a administradora do painel.", true); pag = primeiraPag(); }
     paginaAtual = pag;
     try { localStorage.setItem("painel.pagina", pag); } catch (_) {}
-    $("topo-pagina").textContent = { gerencial: "Visão Gerencial", entregas: "Entregas e SLA", uf: "Atrasos por UF", canais: "Análise de canais", drop: "Dropshipping", reclame: "Reclame Aqui", cobmassa: "Cobrança em massa", transp: "Transportadoras", divtp: "Transportadora divergente", alterar: "Severino", preventivo: "Preventivo", ocorrencias: "Ocorrências", responsaveis: "Responsáveis", reposicao: "Reposição", at: "Assistência Técnica", conferencia: "Conferência SSW", documentos: "Gerar XML", barrar: "Barrar entrega", retornos: "Cobrança do dia", ajuda: "Passo a passo", sac: "Consulta SAC", logins: "Logins" }[pag] || "";
+    $("topo-pagina").textContent = { gerencial: "Visão Gerencial", entregas: "Entregas e SLA", uf: "Atrasos por UF", canais: "Análise de canais", drop: "Dropshipping", a10: "Atrasos +10 dias", reclame: "Reclame Aqui", cobmassa: "Cobrança em massa", transp: "Transportadoras", divtp: "Transportadora divergente", alterar: "Severino", preventivo: "Preventivo", ocorrencias: "Ocorrências", responsaveis: "Responsáveis", reposicao: "Reposição", at: "Assistência Técnica", conferencia: "Conferência SSW", documentos: "Gerar XML", barrar: "Barrar entrega", retornos: "Cobrança do dia", ajuda: "Passo a passo", sac: "Consulta SAC", logins: "Logins" }[pag] || "";
     document.querySelectorAll(".menu-item").forEach((x) => x.classList.toggle("ativo", x.dataset.pagina === pag));
     document.querySelectorAll("main.conteudo").forEach((m) => (m.hidden = m.id !== "pagina-" + pag));
     let repClaro = false; try { repClaro = localStorage.getItem("painel.rep.tema") === "claro"; } catch (_) {}
