@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=510">
+  <link rel="stylesheet" href="styles.css?v=511">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -541,6 +541,11 @@
         <button class="kpi azul" data-d="desm"><span class="kpi-rot">Desmembrados</span><b class="kpi-num"></b><small>mesmo Pedido Anymarket com mais de uma nota</small><i>↗</i></button>
         <button class="kpi" data-d="abertos"><span class="kpi-rot">Todos em aberto</span><b class="kpi-num"></b><small id="d-abertos-sub">dropshipping não entregue</small><i>↗</i></button>
       </section>
+      <details class="cartao" id="d-rel" hidden>
+        <summary><h2>📦 Relatório de desmembrados <span id="d-rel-n" class="s"></span></h2>
+          <span class="sub">Todas as ordens de compra do relatório do Promob e o que o painel achou na base para cada uma (pelo Pedido Anymarket ou pelo pedido Promob). Clique para abrir.</span></summary>
+        <div class="tabela-wrap"><table class="tabela-pedidos"><thead><tr><th>Ordem de compra</th><th>Pedido Promob (relatório)</th><th>Itens</th><th>Emissão</th><th>Na base</th><th>Situação</th></tr></thead><tbody id="d-rel-linhas"></tbody></table></div>
+      </details>
       <div id="d-sel" class="g-cruz-sel" hidden></div>
       <section class="cartao" id="d-lista-cartao">
         <div class="cartao-topo"><div><h2 id="d-lista-titulo">Pedidos</h2><p class="sub">Os mais graves aparecem primeiro. Ver rastreio abre a transportadora da nota. Ao informar a nova data, o pedido sai do card 1.</p></div></div>
@@ -1857,28 +1862,28 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=510"></script>
-  <script src="mapa-brasil.js?v=510"></script>
-  <script src="cidades-br.js?v=510"></script>
-  <script src="transp-analises.js?v=510"></script>
-  <script src="colunas.js?v=510"></script>
-  <script src="troca-notas.js?v=510"></script>
-  <script src="app.js?v=510"></script>
-  <script src="ordenar.js?v=510"></script>
-  <script src="menu.js?v=510"></script>
-  <script src="ajuda.js?v=510"></script>
-  <script src="documentos.js?v=510"></script>
-  <script src="barrar.js?v=510"></script>
-  <script src="naoloc.js?v=510"></script>
-  <script src="faltas.js?v=510"></script>
-  <script src="repopre.js?v=510"></script>
-  <script src="at.js?v=510"></script>
-  <script src="motor.js?v=510"></script>
-  <script src="retornos-semana.js?v=510"></script>
-  <script src="links.js?v=510"></script>
-  <script src="cobranca-massa.js?v=510"></script>
-  <script src="gargalos.js?v=510"></script>
-  <script src="filas.js?v=510"></script>
-  <script src="filtros.js?v=510"></script>
+  <script src="config.js?v=511"></script>
+  <script src="mapa-brasil.js?v=511"></script>
+  <script src="cidades-br.js?v=511"></script>
+  <script src="transp-analises.js?v=511"></script>
+  <script src="colunas.js?v=511"></script>
+  <script src="troca-notas.js?v=511"></script>
+  <script src="app.js?v=511"></script>
+  <script src="ordenar.js?v=511"></script>
+  <script src="menu.js?v=511"></script>
+  <script src="ajuda.js?v=511"></script>
+  <script src="documentos.js?v=511"></script>
+  <script src="barrar.js?v=511"></script>
+  <script src="naoloc.js?v=511"></script>
+  <script src="faltas.js?v=511"></script>
+  <script src="repopre.js?v=511"></script>
+  <script src="at.js?v=511"></script>
+  <script src="motor.js?v=511"></script>
+  <script src="retornos-semana.js?v=511"></script>
+  <script src="links.js?v=511"></script>
+  <script src="cobranca-massa.js?v=511"></script>
+  <script src="gargalos.js?v=511"></script>
+  <script src="filas.js?v=511"></script>
+  <script src="filtros.js?v=511"></script>
 </body>
 </html>

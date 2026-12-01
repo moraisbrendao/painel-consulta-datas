@@ -4453,6 +4453,28 @@ ${extra}
   const dsChave = (v) => String(v ?? "").normalize("NFD").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
   const dsSemSufixo = (v) => dsChave(String(v ?? "").replace(/\.[A-Za-z]{2,6}\s*$/, ""));   // Ordem de compra termina em ".DROP"; o Pedido Anymarket da base vem sem
   const dsPed = (v) => String(v ?? "").trim().replace(/\.0+$/, "").replace(/^0+/, "");
+  let dsLista = [];
+  // Brenda 01/12: quadro com todas as ordens do relatório e o que foi achado na base (mesmo quando a outra parte ainda não está na base)
+  function desenharDRel() {
+    const box = $("d-rel"); if (!box) return;
+    if (!dsLista.length) { box.hidden = true; return; }
+    const O = new Map();
+    dsLista.forEach((y) => { const k = dsSemSufixo(y.ordem_compra) || y.chave; const o = O.get(k) || O.set(k, { ordem: y.ordem_compra, peds: new Map(), emissao: y.emissao }).get(k);
+      const pd = dsPed(y.pedido); if (pd) o.peds.set(pd, (o.peds.get(pd) || []).concat(`${y.qtde ? fmt(+y.qtde) + "× " : ""}${y.descricao || y.item || ""}`)); });
+    const B = dsBaseAny(), porPromob = new Map(); base.forEach((b) => { const pr = dsPed((b.extra || {}).promob); if (pr) porPromob.set(pr, (porPromob.get(pr) || []).concat(b)); });
+    let falta = 0;
+    const linhas = [...O.entries()].map(([k, o]) => {
+      const achou = new Map(); [...(B.get(k) || []), ...[...o.peds.keys()].flatMap((pd) => porPromob.get(pd) || [])].forEach((b) => achou.set(b.pedido, b));
+      const nfs = [...achou.values()];
+      const sit = !nfs.length ? `<span class="chip cinza">nenhuma nota na base</span>` : nfs.length === 1 ? `<span class="chip ambar">só 1 nota na base</span>` : `<span class="chip verde">${nfs.length} notas na base</span>`;
+      if (nfs.length < 2) falta++;
+      return `<tr><td>${esc(o.ordem || "")}</td><td>${[...o.peds.keys()].map(esc).join("<br>")}</td><td class="s">${[...o.peds.values()].flat().map(esc).join("<br>")}</td><td>${esc(o.emissao || "")}</td>
+        <td>${nfs.map((b) => `NF ${esc(dsNfSerie(b))} · ${esc(b.origem || "")} · ${esc(b.transportadora || "")}${b.status_intelipost ? " · " + esc(b.status_intelipost) : ""}`).join("<br>") || "—"}</td><td>${sit}</td></tr>`;
+    });
+    $("d-rel-linhas").innerHTML = linhas.join("");
+    $("d-rel-n").textContent = `· ${fmt(O.size)} ordens · ${fmt(falta)} sem as duas notas na base`;
+    box.hidden = false;
+  }
   async function carregarDesmembrados() {
     try {
       let L;
@@ -4462,7 +4484,7 @@ ${extra}
       const m = new Map(), pp = new Map();
       const poe = (k, x) => { if (k) m.set(k, (m.get(k) || []).concat(x)); };
       L.forEach((x) => { const k2 = dsSemSufixo(x.ordem_compra); poe(x.chave, x); if (k2 && k2 !== x.chave) poe(k2, x); if (x.pedido) pp.set(dsPed(x.pedido), x.chave); });
-      dsMapa = m; dsPorPromob = pp; dsBasePromob = null; dsInfo = (i.data || [])[0] || null;
+      dsLista = L; dsMapa = m; dsPorPromob = pp; dsBasePromob = null; dsInfo = (i.data || [])[0] || null;
     } catch (_) { dsMapa = new Map(); dsPorPromob = new Map(); dsInfo = null; }
   }
   // notas da base com o mesmo Pedido Anymarket (= Ordem de compra do relatório): são as partes do pedido desmembrado
@@ -4642,6 +4664,7 @@ ${extra}
     $("d-lista-titulo").textContent = `${[card, dSel.diag && D_NOME[dSel.diag], dSel.transp, forn].filter(Boolean).join(" · ")} (${fmt(dLista.length)})`;
     $("d-info").textContent = D.length ? `${fmt(D.length)} pedidos de dropshipping em aberto · ${fmt(D.filter((p) => p._atrasoG).length)} atrasados · base de ${info ? new Date(info.enviado_em).toLocaleDateString("pt-BR") : "—"}${scInfo ? " · " + scInfo : ""}${dsInfo ? ` · desmembrados: ${dsInfo.arquivo || "relatório"} de ${new Date(dsInfo.enviado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })} (${fmt(D.filter((p) => dDesm(p)).length)} pedidos desmembrados)` : ""}${detNF ? "" : " · carregando ocorrências e reposições…"}`
       : base.length ? "Nenhum pedido com origem Dropshipping na base em aberto." : "Carregando…";
+    desenharDRel();
     desenharDLista();
   }
   function dChip(p) {
