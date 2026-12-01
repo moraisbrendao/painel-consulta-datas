@@ -860,6 +860,24 @@
     return `<div class="lk-ret"><b>${r.nova_data ? br(r.nova_data) : "sem nova data"}</b>${r.motivo ? `<div>${esc(r.motivo)}${r.sku ? " · SKU " + esc(r.sku) : ""}</div>` : ""}${r.obs ? `<div class="s">${esc(r.obs)}</div>` : ""}
       <div class="s">🔗 ${esc(r.nome || "link")} · ${em}${r.n > 1 ? ` · ${r.n} retornos` : ""}</div></div>`;
   }
+  // Prometido ao cliente (Brenda 01/12): prometido original em negrito e, logo abaixo, a última data atualizada (qualquer fonte) se for hoje ou depois
+  function celPrometido(p, t) {
+    const hj = hojeISO(), orig = p.prev_original || p._venc;
+    let atual = null, fonte = "";
+    if (t.nova_data) { atual = String(t.nova_data).slice(0, 10); fonte = t.nova_data_fonte === "link" ? "pelo link" : t.nova_data_fonte === "ssw" ? "SSW" : "E-loggia"; }
+    else {
+      const sx = ssw.get(p.pedido), c = [];
+      if (sx && sx.previsao && !FORA_SSW.test(p.transportadora || "")) c.push([String(sx.previsao).slice(0, 10), "SSW"]);
+      if (p.prev_atual) c.push([p.prev_atual, "Intelipost"]);
+      if (p.prev_360) c.push([p.prev_360, "360"]);
+      c.filter((x) => x[0] !== orig).forEach((x) => { if (!atual || x[0] > atual) [atual, fonte] = x; });
+    }
+    const topo = `<b class="prom-orig" title="Prometido ao cliente (data original)">${br(orig) || "—"}</b>`;
+    const sswEnt = (() => { const x = ssw.get(p.pedido); return x && x.situacao === "entregue" ? sswLinha(p) : ""; })();
+    if (atual && atual >= hj) return `<td>${topo}<div class="prom-atual" title="Última data atualizada (${esc(fonte)})">${br(atual)} <span class="s">${esc(fonte)}</span></div><div>${chipPrazo(p)}</div>${sswEnt}${celTorre(p.pedido)}</td>`;
+    // nova data vencida (ou sem data atualizada): mantém as informações de antes
+    return `<td>${topo}<div>${chipPrazo(p)}</div>${t.nova_data ? `<div class="s">Nova data ${br(t.nova_data)} (vencida)</div>` : ""}${p.prev_atual && p.prev_atual !== p.prev_original ? `<div class="s">Intelipost atual ${br(p.prev_atual)}</div>` : ""}${p.prev_360 && p.prev_360 !== p.prev_original ? `<div class="s" title="Data estimada da entrega (360) da base">Previsão 360 ${br(p.prev_360)}</div>` : ""}${sswLinha(p)}${celTorre(p.pedido)}</td>`;
+  }
   function linhaPreventivo(p, attr = "data-campo", extra = "") {
       const t = p._t || {};
       // Brenda 01/12: retorno de dentro do E-loggia e retorno pelo link em campos separados
@@ -867,18 +885,18 @@
       const novaInt = novaLink ? "" : t.nova_data || "", obsInt = obsLink ? "" : t.observacao || "";
       const quem = t.atualizado_por && !daLink ? `${esc(t.atualizado_por.split("@")[0])} · ${new Date(t.atualizado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}` : "";
       return `<tr data-pedido="${esc(p.pedido)}" class="clicavel ${t.observacao ? "editado" : ""}" title="Clique para ver o detalhe do pedido">
-        <td><div class="p">${esc(p.pedido)}</div><div class="s">NF ${esc(p.nf || "—")} · ${esc(p.canal || "")}</div>
+        <td><div class="p">${esc(p.pedido)}</div><div class="s">NF <b class="nf-neg">${esc(p.nf || "—")}</b> · ${esc(p.canal || "")}</div>
           ${p.entregue_ip ? '<div><span class="chip verde" title="O arquivo da Intelipost já mostra este pedido como entregue/cancelado; a base ainda não.">✓ entregue na Intelipost</span></div>' : ""}${marcaTicket(p)}</td>
         <td>${esc(p.transportadora || "—")}<div class="s">${esc([p.cidade, p.uf].filter(Boolean).join(" / "))}</div></td>
         <td><span class="ms">${esc(p.micro_status || "—")}</span><div class="s">${p._parado !== null ? `${p._parado} dia${p._parado === 1 ? "" : "s"} sem movimento` : ""}</div>${marcaOc(p)}</td>
-        <td>${br(p._venc) || "—"}<div>${chipPrazo(p)}</div><div class="s" title="Data original estimada da entrega (Intelipost), da base">Prazo original: <b>${br(p.prev_original) || "não veio na base"}</b></div>${p.prev_atual && p.prev_atual !== p.prev_original ? `<div class="s">Intelipost atual ${br(p.prev_atual)}</div>` : ""}${p.prev_360 && p.prev_360 !== p.prev_original ? `<div class="s" title="Data estimada da entrega (360) da base">Previsão 360 ${br(p.prev_360)}</div>` : ""}${sswLinha(p)}${celTorre(p.pedido)}</td>
+        ${celPrometido(p, t)}
         <td><input type="date" ${attr}="nova_data" value="${esc(novaInt)}">${btnMsgCli(p.pedido, t.nova_data, p.nf)}${t.nova_data_fonte === "ssw" ? `<div class="s" title="Gravada sozinha pela previsão do SSW (depois da prometida). Se mudar à mão, o robô não mexe mais.">🤖 data do SSW</div>` : t.nova_data_fonte === "link" ? `<div class="s" title="A data que vale hoje é a que a transportadora informou pelo link (coluna ao lado)">vale a do link →</div>` : ""}</td>
         <td class="col-obs"><input ${attr}="observacao" value="${esc(obsInt)}" placeholder="O que foi feito…" maxlength="1000">
           <div class="s quem">${quem}</div>
           ${p.comentario_360 ? `<div class="c360" title="Comentário 360">360: ${esc(p.comentario_360)}</div>` : ""}</td>
         <td class="col-link">${retornoLink(p.pedido)}</td>
 ${extra}
-        <td>${p.nf ? `<button class="btn mini contorno" data-ssw="${esc(p.nf)}" data-transp="${esc(p.transportadora || "")}" data-pedido="${esc(p.pedido)}" title="Abre o rastreio da transportadora dessa nota agora">${rastreioDe(p.transportadora) ? "Ver na " + esc(rastreioDe(p.transportadora)[1]) : "Ver rastreio"} ↗</button>` : ""}${/^https?:\/\//i.test(p.link_rastreio || "") ? `<div><a class="s" href="${esc(p.link_rastreio)}" target="_blank" rel="noopener noreferrer">Intelipost ↗</a></div>` : ""}</td>
+        <td class="col-rast">${p.nf ? `<button class="btn mini contorno" data-ssw="${esc(p.nf)}" data-transp="${esc(p.transportadora || "")}" data-pedido="${esc(p.pedido)}" title="Abre o rastreio da transportadora dessa nota agora">${rastreioDe(p.transportadora) ? esc(rastreioDe(p.transportadora)[1]) : "SSW"}</button>` : ""}${/^https?:\/\//i.test(p.link_rastreio || "") ? `<a class="btn mini contorno" href="${esc(p.link_rastreio)}" target="_blank" rel="noopener noreferrer" title="Abre o rastreio da Intelipost">Intelipost</a>` : ""}</td>
       </tr>`;
   }
   function desenharLista() {
@@ -958,7 +976,7 @@ ${extra}
     $("modal-titulo").textContent = "Pedido " + p.pedido;
     $("modal-corpo").innerHTML = `
       <div class="det-grade">
-        ${item("NF", esc(p.nf))}${item("Canal", esc(p.canal))}${item("Origem", esc(p.origem))}
+        ${item("Pedido Intelipost", `${esc(p.pedido)}${/^https?:\/\//i.test(p.link_rastreio || "") ? ` <a href="${esc(p.link_rastreio)}" target="_blank" rel="noopener noreferrer">Intelipost ↗</a>` : ""}`)}${item("NF", esc(p.nf))}${item("Canal", esc(p.canal))}${item("Origem", esc(p.origem))}
         ${item("Transportadora", esc(p.transportadora))}${item("Destino", esc([p.cidade, p.uf].filter(Boolean).join(" / ")))}
         ${item("Rastreio", /^https?:\/\//i.test(p.link_rastreio || "") ? `<a href="${esc(p.link_rastreio)}" target="_blank" rel="noopener noreferrer">Abrir rastreio ↗</a>` : "")}
       </div>
@@ -969,7 +987,7 @@ ${extra}
       </div>
       <h3>Rastreio</h3>
       <div class="det-grade">
-        ${item("Micro status", `<span class="ms">${esc(p.micro_status)}</span>${marcaOc(p)}`)}${item("Responsável", nomeResp(p.micro_status))}${ticketsInfo ? item("Ticket", (() => { const t = ticketDe(p); return t && filasDe(t).length > 1 ? `${filasHtml(t)}<div class="s">${esc([t.tipo, t.motivo, t.qtd + " tickets"].filter(Boolean).join(" · "))}</div>` : t ? `${esc(t.fila || "")}<div class="s">${esc([t.tipo, t.motivo, t.qtd > 1 ? t.qtd + " tickets" : ""].filter(Boolean).join(" · "))}</div>${String(t.id_ticket || "").split(",").map((x) => x.trim()).filter(Boolean).map((id) => `<a href="https://appv2.360multi.com/tickets/${encodeURIComponent(id)}" target="_blank" rel="noopener noreferrer">#${esc(id)} ↗</a>`).join(" ")}` : "Sem ticket"; })()) : ""}${item("Status Intelipost", esc(p.status_intelipost))}
+        ${item("Micro status", `<span class="ms">${esc(p.micro_status)}</span>${marcaOc(p)}`)}${ticketsInfo ? item("Ticket", (() => { const t = ticketDe(p); return t && filasDe(t).length > 1 ? `${filasHtml(t)}<div class="s">${esc([t.tipo, t.motivo, t.qtd + " tickets"].filter(Boolean).join(" · "))}</div>` : t ? `${esc(t.fila || "")}<div class="s">${esc([t.tipo, t.motivo, t.qtd > 1 ? t.qtd + " tickets" : ""].filter(Boolean).join(" · "))}</div>${String(t.id_ticket || "").split(",").map((x) => x.trim()).filter(Boolean).map((id) => `<a href="https://appv2.360multi.com/tickets/${encodeURIComponent(id)}" target="_blank" rel="noopener noreferrer">#${esc(id)} ↗</a>`).join(" ")}` : "Sem ticket"; })()) : ""}${item("Status Intelipost", esc(p.status_intelipost))}
         ${item("Última atualização", `${dh(p.ultima_atualizacao)}${p._parado !== null ? ` <span class="s">(${p._parado} dia${p._parado === 1 ? "" : "s"} sem movimento)</span>` : ""}`)}
         ${item("Ocorrência", esc(p.ocorrencia))}
       </div>

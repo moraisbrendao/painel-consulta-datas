@@ -1716,3 +1716,10 @@ body.fundo-escuro #pagina-reposicao .titulo-pagina .sub b { color: #fff; }
 /* Retorno pelo link (01/12) */
 .col-link { min-width: 170px; max-width: 240px; font-size: 12.5px; }
 .lk-ret b { color: var(--azul); }
+/* Brenda 01/12: linhas do Preventivo / Análise de canais */
+.nf-neg { font-weight: 700; color: var(--texto, inherit); }
+.prom-orig { font-size: 14px; }
+.prom-atual { font-size: 12.5px; margin-top: 2px; }
+.prom-atual::before { content: "↳ "; color: var(--muted, #888); }
+td.col-rast { width: 1%; white-space: nowrap; }
+td.col-rast .btn { display: block; width: 100%; margin: 2px 0; text-align: center; padding: 3px 8px; }
