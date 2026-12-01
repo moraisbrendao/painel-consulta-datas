@@ -125,9 +125,9 @@
       </div>
     </section>
     <div class="planilha" id="planilha">
-      <div><b>📊 Muitos pedidos?</b> Baixe a planilha, preencha as colunas <b>Motivo</b>, <b>Nova data</b> (se já tiver) e SKU / Observação e suba de volta: salva tudo sozinho.</div>
+      <div><b>📊 Muitos pedidos?</b> Baixe a planilha (só 2 colunas: <b>NF</b> e <b>RETORNO</b>), escreva na coluna RETORNO <b>só a DATA</b> da nova previsão (ex.: 05/12/2026) e suba de volta: salva sozinho. <b>Texto não é aceito</b>, só data.</div>
       <div class="pl-bts"><button type="button" class="btn-cont" id="pl-baixar">⤓ Baixar planilha dos pedidos</button>
-        <label class="btn-am" id="pl-subir-l">⇪ Subir planilha preenchida<input type="file" id="pl-subir" accept=".xlsx,.xls,.csv" hidden></label></div>
+        <label class="btn-am" id="pl-subir-l">⇪ Subir retornos<input type="file" id="pl-subir" accept=".xlsx,.xls,.csv" hidden></label></div>
       <div id="pl-res"></div>
     </div>
     <div class="cards" id="cards"></div>
@@ -403,25 +403,65 @@
     });
 
     // planilha (Brenda 26/11): baixa os pedidos em Excel, a transportadora preenche e sobe; cada linha válida salva sozinha
-    const COLS_PL = ["NF", "Cidade", "UF", "CEP", "Prometido ao cliente", "Situação", "Micro status", "Nova data (dd/mm/aaaa)", "Motivo", "SKU (se falta de volumes)", "Observação", "Pedido (não mexer)"];
-    // Brenda 01/12: com pedidos selecionados, a planilha sai só com eles
+    // Brenda 01/12: planilha simples, só NF + RETORNO (a DATA da nova previsão). Texto não é aceito.
+    const AVISO_PL = "Preencha SÓ a coluna RETORNO com a DATA da nova previsão de entrega (ex.: 05/12/2026). Só DATA é aceita: não escreva texto como \"previsão dia 05\". Não mexa na coluna NF.";
     $("pl-baixar").addEventListener("click", () => baixarPl(sel.size ? itens.filter((x) => sel.has(x.pedido)) : null));
     $("m-xl").addEventListener("click", () => baixarPl(itens.filter((x) => sel.has(x.pedido))));
     $("m-subir").addEventListener("click", () => $("pl-subir").click());
     function baixarPl(sele) {
       if (!window.XLSX) return alert("Não consegui carregar o Excel. Atualize a página.");
       const L = sele || itens.filter((x) => !feitos.has(x.pedido));
-      const linhas = L.map((x) => { const d = x.prometido ? dias(x.prometido, hoje) : null;
-        return [x.nf || "", x.cidade || "", x.uf || "", x.cep ? String(x.cep).padStart(8, "0").replace(/^(\d{5})(\d{3})$/, "$1-$2") : "", br(x.prometido),
-          [d === null ? "" : d > 0 ? `vencido há ${d} dia(s)` : d === 0 ? "vence hoje" : "vence amanhã", x.barrar ? "EM BARRAR ENTREGA" : "", x.oc_msg ? (x.oc_lado === "transp" ? "OCORRÊNCIA AGUARDANDO MULTIMÓVEIS" : "RETORNO OCORRÊNCIA") : "", x.nf_repo ? "NF reposição " + x.nf_repo : ""].filter(Boolean).join(" · "),
-          x.micro || "", "", "", "", "", x.pedido]; });
-      const ws = XLSX.utils.aoa_to_sheet([COLS_PL].concat(linhas));
-      ws["!cols"] = [12, 18, 5, 11, 12, 34, 28, 16, 30, 18, 40, 26].map((w) => ({ wch: w }));
-      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Pedidos");
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Motivos aceitos (escreva igual)"]].concat(MOTIVOS.map((m) => [m]))), "Motivos");
-      XLSX.writeFile(wb, `pedidos_${(document.title.split("·")[1] || "transportadora").trim().replace(/[^\wÀ-ú]+/g, "_")}${sele ? "_selecionados" : ""}_${hoje}.xlsx`);
+      const ws = XLSX.utils.aoa_to_sheet([["⚠ " + AVISO_PL], ["NF", "RETORNO (só DATA dd/mm/aaaa)"]].concat(L.map((x) => [x.nf || "", ""])));
+      ws["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 1 } }];
+      ws["!cols"] = [{ wch: 16 }, { wch: 34 }]; ws["!rows"] = [{ hpt: 60 }];
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Retornos");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["COMO PREENCHER"], [""], ["1. Na coluna RETORNO, digite só a DATA da nova previsão de entrega: 05/12/2026"], ["2. Só DATA é aceita. Texto (ex.: \"previsão dia 05\", \"sem previsão\", \"em rota\") é recusado."], ["3. A data tem que ser hoje ou depois (até 90 dias)."], ["4. Deixe em branco as NFs que ainda não têm data."], ["5. Salve e clique em \"Subir retornos\" no link. Cada linha certa é salva na hora."], ["6. Para informar motivo, SKU ou observação, use a tela do link (pedido por pedido ou selecionando vários)."]]), "LEIA ANTES");
+      XLSX.writeFile(wb, `retornos_${(document.title.split("·")[1] || "transportadora").trim().replace(/[^\wÀ-ú]+/g, "_")}${sele ? "_selecionados" : ""}_${hoje}.xlsx`);
     }
     const semAc = (t) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+    // planilha simples (Brenda 01/12): NF + RETORNO. Só DATA vale; texto é recusado com explicação.
+    function retornoData(v) {
+      if (v instanceof Date && !isNaN(v)) return { d: new Date(v.getTime() - v.getTimezoneOffset() * 6e4).toISOString().slice(0, 10) };
+      if (typeof v === "number") return v > 30000 && v < 80000 ? { d: new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10) } : { erro: `"${v}" não é uma data` };
+      const t = String(v ?? "").trim();
+      if (/^\d{1,2}[\/.-]\d{1,2}(?:[\/.-]\d{2,4})?$/.test(t) || /^\d{4}-\d{2}-\d{2}$/.test(t)) return { d: dataPl(t) };
+      return { erro: `"${t.slice(0, 40)}" é texto, não data` };
+    }
+    async function subirSimples(rows, iCab, res) {
+      const cab = rows[iCab].map(semAc), cN = cab.findIndex((c) => /^NF$|^NOTA/.test(c)), cR = cab.findIndex((c) => /^RETORNO/.test(c));
+      const chaveNf = (v) => semAc(v).replace(/\.0+$/, "").replace(/^NF\s*/, "").replace(/\s+/g, "");
+      const porN = new Map(); itens.forEach((x) => { const k = chaveNf(x.nf); porN.set(k, x); porN.set(k.split("-")[0], porN.has(k.split("-")[0]) ? null : x); });
+      const enviar = [], erros = []; let vazias = 0;
+      rows.slice(iCab + 1).forEach((r) => {
+        if (!r || r.every((c) => String(c ?? "").trim() === "")) return;
+        const nf = String(r[cN] ?? "").trim(), raw = r[cR];
+        if (String(raw ?? "").trim() === "") { vazias++; return; }
+        const quem = nf ? "NF " + nf : "linha sem NF";
+        const x = porN.get(chaveNf(nf)) || porN.get(chaveNf(nf).split("-")[0]);
+        if (!x) return erros.push(`${quem}: não está mais na sua lista (pode já ter sido entregue).`);
+        const rd = retornoData(raw);
+        if (rd.erro || !dataOk(rd.d)) return erros.push(`${quem}: ${rd.erro || `"${raw}" não é uma data válida`}. Escreva só a DATA, ex.: 05/12/2026.`);
+        const y = { pedido: x.pedido, nova_data: rd.d, motivo: "Atraso operacional", obs: "Retorno pela planilha", sku: "" };
+        const v = valida(y); if (v) return erros.push(`${quem}: ${v}`);
+        enviar.push(y);
+      });
+      if (!enviar.length) { res.innerHTML = `<b>Nenhuma data para salvar.</b>${vazias ? ` <span class="s">${vazias} linha(s) em branco.</span>` : ""}${erros.length ? `<ul>${erros.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}`; return; }
+      let ok = 0, n = 0; const fila = enviar.slice(), h = () => new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      res.innerHTML = `<span class="s" id="pl-prog">Salvando 0 de ${enviar.length}…</span>`;
+      async function trabalhador() {
+        while (fila.length) {
+          const y = fila.shift(); rasc.set(y.pedido, y); clearTimeout(timers.get(y.pedido));
+          try { const r = await rpc("link_responder", { p_token: token, p_itens: [y] });
+            if (r.gravados) { ok++; retAdd(y); feitos.set(y.pedido, h()); ultimoEnviado.set(y.pedido, JSON.stringify(y)); sel.delete(y.pedido); }
+            else erros.push(`NF ${(itens.find((z) => z.pedido === y.pedido) || {}).nf || ""}: não aceito (pode já ter sido entregue).`);
+          } catch (err) { erros.push(`NF ${(itens.find((z) => z.pedido === y.pedido) || {}).nf || ""}: ${err.message}`); }
+          const pg = $("pl-prog"); if (pg) pg.textContent = `Salvando ${++n} de ${enviar.length}…`;
+        }
+      }
+      await Promise.all([1, 2, 3, 4].map(trabalhador));
+      desenhar();
+      res.innerHTML = `<span class="r-ok">✓ ${ok} data(s) salva(s) pela planilha.</span>${vazias ? ` <span class="s">${vazias} linha(s) em branco ficaram de fora.</span>` : ""}${erros.length ? `<ul class="pl-erros">${erros.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}`;
+    }
     function dataPl(v) {
       if (v instanceof Date && !isNaN(v)) return new Date(v.getTime() - v.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
       if (typeof v === "number" && v > 30000 && v < 80000) return new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10);
@@ -436,8 +476,10 @@
       let rows;
       try { const wb = XLSX.read(await arq.arrayBuffer(), { type: "array", cellDates: true }); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: "" }); }
       catch (err) { res.innerHTML = `<ul><li>Não consegui ler o arquivo. Use a planilha baixada aqui (Excel).</li></ul>`; return; }
+      const iRet = rows.findIndex((r) => r && r.some((c) => /^RETORNO/.test(semAc(c))) && r.some((c) => /^NF$|^NOTA/.test(semAc(c))));
+      if (iRet >= 0) return subirSimples(rows, iRet, res);
       const iCab = rows.findIndex((r) => r && r.some((c) => /^NOVA DATA/.test(semAc(c))));
-      if (iCab < 0) { res.innerHTML = `<ul><li>Não achei a coluna "Nova data". Use a planilha baixada aqui.</li></ul>`; return; }
+      if (iCab < 0) { res.innerHTML = `<ul><li>Não achei as colunas "NF" e "RETORNO". Use a planilha baixada aqui.</li></ul>`; return; }
       const cab = rows[iCab].map(semAc), ci = (re) => cab.findIndex((c) => re.test(c));
       const cP = ci(/^PEDIDO/), cN = ci(/^NF$|^NOTA/), cD = ci(/^NOVA DATA/), cM = ci(/^MOTIVO/), cS = ci(/^SKU/), cO = ci(/^OBSERVA/);
       const porP = new Map(itens.map((x) => [semAc(x.pedido), x])), porN = new Map(itens.map((x) => [semAc(x.nf), x]));
