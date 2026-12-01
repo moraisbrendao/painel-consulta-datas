@@ -1712,3 +1712,7 @@ body.fundo-escuro #pagina-reposicao .titulo-pagina .sub b { color: #fff; }
 .tpa-escala div { display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; color: var(--texto-2); }
 .tpa-perde-topo { margin-top: 16px; margin-bottom: 4px; }
 @media (max-width: 760px) { .tpa-mapa-grade { grid-template-columns: 1fr; } .tpa-barra select { min-width: 0; width: 100%; } }
+
+/* Retorno pelo link (01/12) */
+.col-link { min-width: 170px; max-width: 240px; font-size: 12.5px; }
+.lk-ret b { color: var(--azul); }

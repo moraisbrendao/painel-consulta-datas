@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=504">
+  <link rel="stylesheet" href="styles.css?v=505">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -437,7 +437,7 @@
         </div>
         <div class="tabela-wrap">
           <table class="tabela-pedidos c-tabela-acao">
-            <thead><tr><th>Pedido</th><th>Transportadora</th><th>Micro status</th><th>Prometido ao cliente</th><th>Nova data</th><th>Observação</th><th>Atenção</th><th></th></tr></thead>
+            <thead><tr><th>Pedido</th><th>Transportadora</th><th>Micro status</th><th>Prometido ao cliente</th><th>Nova data (E-loggia)</th><th>Retorno E-loggia</th><th>Retorno pelo link</th><th>Atenção</th><th></th></tr></thead>
             <tbody id="c-linhas"></tbody>
           </table>
           <p id="c-vazio" class="vazio" hidden>Nenhum pedido aqui. 🎉</p>
@@ -546,7 +546,7 @@
         <div class="cartao-topo"><div><h2 id="d-lista-titulo">Pedidos</h2><p class="sub">Os mais graves aparecem primeiro. Ver rastreio abre a transportadora da nota. Ao informar a nova data, o pedido sai do card 1.</p></div></div>
         <div class="tabela-wrap">
           <table class="tabela-pedidos c-tabela-acao">
-            <thead><tr><th>Pedido</th><th>Transportadora</th><th>Micro status</th><th>Prometido ao cliente</th><th>Nova data</th><th>Observação</th><th>Situação</th><th></th></tr></thead>
+            <thead><tr><th>Pedido</th><th>Transportadora</th><th>Micro status</th><th>Prometido ao cliente</th><th>Nova data (E-loggia)</th><th>Retorno E-loggia</th><th>Retorno pelo link</th><th>Situação</th><th></th></tr></thead>
             <tbody id="d-linhas"></tbody>
           </table>
           <p id="d-vazio" class="vazio" hidden>Nenhum pedido aqui. 🎉</p>
@@ -799,7 +799,7 @@
           <table class="tabela-pedidos">
             <thead><tr>
               <th>Pedido</th><th>Transportadora</th><th>Micro status</th><th>Prometido ao cliente</th>
-              <th>Nova data</th><th class="col-obs">Observação</th><th></th>
+              <th>Nova data (E-loggia)</th><th class="col-obs">Retorno E-loggia</th><th class="col-link">Retorno pelo link</th><th></th>
             </tr></thead>
             <tbody id="linhas"></tbody>
           </table>
@@ -1382,7 +1382,7 @@
         </div>
         <div class="tabela-wrap">
           <table class="tabela-pedidos rt-lista">
-            <thead><tr><th>Pedido</th><th>Transportadora</th><th>Micro status</th><th>Prometido ao cliente</th><th>Nova data</th><th>Observação</th><th>Cobrança</th><th></th></tr></thead>
+            <thead><tr><th>Pedido</th><th>Transportadora</th><th>Micro status</th><th>Prometido ao cliente</th><th>Nova data (E-loggia)</th><th>Retorno E-loggia</th><th>Retorno pelo link</th><th>Cobrança</th><th></th></tr></thead>
             <tbody id="rt-linhas"></tbody>
           </table>
           <p id="rt-vazio" class="vazio" hidden>Nada para cobrar aqui. 🎉</p>
@@ -1857,27 +1857,27 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=504"></script>
-  <script src="mapa-brasil.js?v=504"></script>
-  <script src="cidades-br.js?v=504"></script>
-  <script src="transp-analises.js?v=504"></script>
-  <script src="troca-notas.js?v=504"></script>
-  <script src="app.js?v=504"></script>
-  <script src="ordenar.js?v=504"></script>
-  <script src="menu.js?v=504"></script>
-  <script src="ajuda.js?v=504"></script>
-  <script src="documentos.js?v=504"></script>
-  <script src="barrar.js?v=504"></script>
-  <script src="naoloc.js?v=504"></script>
-  <script src="faltas.js?v=504"></script>
-  <script src="repopre.js?v=504"></script>
-  <script src="at.js?v=504"></script>
-  <script src="motor.js?v=504"></script>
-  <script src="retornos-semana.js?v=504"></script>
-  <script src="links.js?v=504"></script>
-  <script src="cobranca-massa.js?v=504"></script>
-  <script src="gargalos.js?v=504"></script>
-  <script src="filas.js?v=504"></script>
-  <script src="filtros.js?v=504"></script>
+  <script src="config.js?v=505"></script>
+  <script src="mapa-brasil.js?v=505"></script>
+  <script src="cidades-br.js?v=505"></script>
+  <script src="transp-analises.js?v=505"></script>
+  <script src="troca-notas.js?v=505"></script>
+  <script src="app.js?v=505"></script>
+  <script src="ordenar.js?v=505"></script>
+  <script src="menu.js?v=505"></script>
+  <script src="ajuda.js?v=505"></script>
+  <script src="documentos.js?v=505"></script>
+  <script src="barrar.js?v=505"></script>
+  <script src="naoloc.js?v=505"></script>
+  <script src="faltas.js?v=505"></script>
+  <script src="repopre.js?v=505"></script>
+  <script src="at.js?v=505"></script>
+  <script src="motor.js?v=505"></script>
+  <script src="retornos-semana.js?v=505"></script>
+  <script src="links.js?v=505"></script>
+  <script src="cobranca-massa.js?v=505"></script>
+  <script src="gargalos.js?v=505"></script>
+  <script src="filas.js?v=505"></script>
+  <script src="filtros.js?v=505"></script>
 </body>
 </html>

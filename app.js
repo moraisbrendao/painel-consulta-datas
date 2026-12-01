@@ -515,7 +515,7 @@
       info = i.data && i.data[0];
       infoFech = fi.data && fi.data[0];
       ocultos = Math.max(0, (tot.count || 0) - base.length);
-      await Promise.all([carregarOcorrencias(), carregarResponsaveis(), carregarFila(), carregarTickets(), carregarSSW()]);
+      await Promise.all([carregarOcorrencias(), carregarResponsaveis(), carregarFila(), carregarTickets(), carregarSSW(), carregarLinkResp()]);
       if (perfil !== "sac") carregarReposicoes();
     } catch (err) {
       $("info-base").textContent = "";
@@ -570,6 +570,7 @@
     if (error || !data || !data.length) return;
     let mudou = false;
     data.forEach((t) => { const a = trat.get(t.pedido); if (!a || a.atualizado_em !== t.atualizado_em) { trat.set(t.pedido, t.observacao ? { ...t, observacao: obsTexto(t.observacao) } : t); mudou = true; } });
+    if (await carregarLinkResp(new Date(Date.now() - 5 * 60000).toISOString())) mudou = true;
     if (mudou) redesenharSemPerderFoco();
   }, 60000);
 
@@ -843,19 +844,39 @@
     $("modal").hidden = false; document.body.classList.add("sem-rolagem");
   }, true);
   // linha da lista do Preventivo (também usada na Análise de canais, com uma coluna a mais)
+  // retornos que a transportadora deu pelo link (link_respostas, últimos 30 dias; o mais recente de cada pedido)
+  let linkResp = new Map();
+  async function carregarLinkResp(desde) {
+    const de0 = desde || new Date(Date.now() - 30 * 864e5).toISOString(), out = [];
+    try { for (let de = 0; ; de += 1000) { const { data, error } = await sb.from("link_respostas").select("pedido,nome,nova_data,motivo,obs,sku,em").gte("em", de0).order("em", { ascending: false }).range(de, de + 999);
+      if (error) return false; out.push(...data); if (data.length < 1000) break; } } catch (_) { return false; }
+    const novo = desde ? linkResp : new Map(); let mudou = !desde;
+    out.slice().reverse().forEach((r) => { const a = novo.get(r.pedido); if (!a || a.em < r.em) { novo.set(r.pedido, { ...r, n: (a ? a.n : 0) + 1 }); mudou = true; } else if (!desde) a.n++; });
+    linkResp = novo; return mudou;
+  }
+  function retornoLink(ped) {
+    const r = linkResp.get(ped); if (!r) return '<span class="s">—</span>';
+    const em = new Date(r.em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+    return `<div class="lk-ret"><b>${r.nova_data ? br(r.nova_data) : "sem nova data"}</b>${r.motivo ? `<div>${esc(r.motivo)}${r.sku ? " · SKU " + esc(r.sku) : ""}</div>` : ""}${r.obs ? `<div class="s">${esc(r.obs)}</div>` : ""}
+      <div class="s">🔗 ${esc(r.nome || "link")} · ${em}${r.n > 1 ? ` · ${r.n} retornos` : ""}</div></div>`;
+  }
   function linhaPreventivo(p, attr = "data-campo", extra = "") {
       const t = p._t || {};
-      const quem = t.atualizado_por ? `${esc(t.atualizado_por.split("@")[0])} · ${new Date(t.atualizado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}` : "";
+      // Brenda 01/12: retorno de dentro do E-loggia e retorno pelo link em campos separados
+      const daLink = /^Transportadora \(link\)/i.test(t.atualizado_por || ""), novaLink = t.nova_data_fonte === "link", obsLink = /^Transportadora: /i.test(t.observacao || "");
+      const novaInt = novaLink ? "" : t.nova_data || "", obsInt = obsLink ? "" : t.observacao || "";
+      const quem = t.atualizado_por && !daLink ? `${esc(t.atualizado_por.split("@")[0])} · ${new Date(t.atualizado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}` : "";
       return `<tr data-pedido="${esc(p.pedido)}" class="clicavel ${t.observacao ? "editado" : ""}" title="Clique para ver o detalhe do pedido">
         <td><div class="p">${esc(p.pedido)}</div><div class="s">NF ${esc(p.nf || "—")} · ${esc(p.canal || "")}</div>
           ${p.entregue_ip ? '<div><span class="chip verde" title="O arquivo da Intelipost já mostra este pedido como entregue/cancelado; a base ainda não.">✓ entregue na Intelipost</span></div>' : ""}${marcaTicket(p)}</td>
         <td>${esc(p.transportadora || "—")}<div class="s">${esc([p.cidade, p.uf].filter(Boolean).join(" / "))}</div></td>
-        <td><span class="ms">${esc(p.micro_status || "—")}</span><div class="s">${p._parado !== null ? `${p._parado} dia${p._parado === 1 ? "" : "s"} sem movimento` : ""}</div><div class="s resp-p">👤 ${nomeResp(p.micro_status)}</div>${marcaOc(p)}</td>
+        <td><span class="ms">${esc(p.micro_status || "—")}</span><div class="s">${p._parado !== null ? `${p._parado} dia${p._parado === 1 ? "" : "s"} sem movimento` : ""}</div>${marcaOc(p)}</td>
         <td>${br(p._venc) || "—"}<div>${chipPrazo(p)}</div><div class="s" title="Data original estimada da entrega (Intelipost), da base">Prazo original: <b>${br(p.prev_original) || "não veio na base"}</b></div>${p.prev_atual && p.prev_atual !== p.prev_original ? `<div class="s">Intelipost atual ${br(p.prev_atual)}</div>` : ""}${p.prev_360 && p.prev_360 !== p.prev_original ? `<div class="s" title="Data estimada da entrega (360) da base">Previsão 360 ${br(p.prev_360)}</div>` : ""}${sswLinha(p)}${celTorre(p.pedido)}</td>
-        <td><input type="date" ${attr}="nova_data" value="${esc(t.nova_data || "")}">${btnMsgCli(p.pedido, t.nova_data, p.nf)}${t.nova_data_fonte === "ssw" ? `<div class="s" title="Gravada sozinha pela previsão do SSW (depois da prometida). Se mudar à mão, o robô não mexe mais.">🤖 data do SSW</div>` : t.nova_data_fonte === "link" ? `<div class="s" title="A própria transportadora informou pelo link de retorno">🔗 pela transportadora</div>` : ""}</td>
-        <td class="col-obs"><input ${attr}="observacao" value="${esc(t.observacao || "")}" placeholder="O que foi feito…" maxlength="1000">
+        <td><input type="date" ${attr}="nova_data" value="${esc(novaInt)}">${btnMsgCli(p.pedido, t.nova_data, p.nf)}${t.nova_data_fonte === "ssw" ? `<div class="s" title="Gravada sozinha pela previsão do SSW (depois da prometida). Se mudar à mão, o robô não mexe mais.">🤖 data do SSW</div>` : t.nova_data_fonte === "link" ? `<div class="s" title="A data que vale hoje é a que a transportadora informou pelo link (coluna ao lado)">vale a do link →</div>` : ""}</td>
+        <td class="col-obs"><input ${attr}="observacao" value="${esc(obsInt)}" placeholder="O que foi feito…" maxlength="1000">
           <div class="s quem">${quem}</div>
           ${p.comentario_360 ? `<div class="c360" title="Comentário 360">360: ${esc(p.comentario_360)}</div>` : ""}</td>
+        <td class="col-link">${retornoLink(p.pedido)}</td>
 ${extra}
         <td>${p.nf ? `<button class="btn mini contorno" data-ssw="${esc(p.nf)}" data-transp="${esc(p.transportadora || "")}" data-pedido="${esc(p.pedido)}" title="Abre o rastreio da transportadora dessa nota agora">${rastreioDe(p.transportadora) ? "Ver na " + esc(rastreioDe(p.transportadora)[1]) : "Ver rastreio"} ↗</button>` : ""}${/^https?:\/\//i.test(p.link_rastreio || "") ? `<div><a class="s" href="${esc(p.link_rastreio)}" target="_blank" rel="noopener noreferrer">Intelipost ↗</a></div>` : ""}</td>
       </tr>`;
