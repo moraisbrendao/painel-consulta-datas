@@ -4459,16 +4459,17 @@ ${extra}
     const box = $("d-rel"); if (!box) return;
     if (!dsLista.length) { box.hidden = true; return; }
     const O = new Map();
-    dsLista.forEach((y) => { const k = dsSemSufixo(y.ordem_compra) || y.chave; const o = O.get(k) || O.set(k, { ordem: y.ordem_compra, peds: new Map(), emissao: y.emissao }).get(k);
+    dsLista.forEach((y) => { const k = dsSemSufixo(y.ordem_compra) || y.chave; const o = O.get(k) || O.set(k, { ordem: y.ordem_compra, peds: new Map(), nfs: new Set(), emissao: y.emissao }).get(k); if (y.nf) o.nfs.add(chaveNF(y.nf));
       const pd = dsPed(y.pedido); if (pd) o.peds.set(pd, (o.peds.get(pd) || []).concat(`${y.qtde ? fmt(+y.qtde) + "× " : ""}${y.descricao || y.item || ""}`)); });
-    const B = dsBaseAny(), porPromob = new Map(); base.forEach((b) => { const pr = dsPed((b.extra || {}).promob); if (pr) porPromob.set(pr, (porPromob.get(pr) || []).concat(b)); });
+    const B = dsBaseAny(), porPromob = new Map(); const porNF = new Map(); base.forEach((b) => { const pr = dsPed((b.extra || {}).promob); if (pr) porPromob.set(pr, (porPromob.get(pr) || []).concat(b)); const c = chaveNF(dsNfSerie(b)); if (c) porNF.set(c, (porNF.get(c) || []).concat(b)); });
     let falta = 0;
     const linhas = [...O.entries()].map(([k, o]) => {
-      const achou = new Map(); [...(B.get(k) || []), ...[...o.peds.keys()].flatMap((pd) => porPromob.get(pd) || [])].forEach((b) => achou.set(b.pedido, b));
+      const achou = new Map(); [...(B.get(k) || []), ...[...o.peds.keys()].flatMap((pd) => porPromob.get(pd) || []), ...[...o.nfs].flatMap((n) => porNF.get(n) || [])].forEach((b) => achou.set(b.pedido, b));
+      [...achou.values()].forEach((b) => { const a = (b.extra || {}).pedido_any; if (a) (B.get(dsSemSufixo(a)) || []).forEach((z) => achou.set(z.pedido, z)); });
       const nfs = [...achou.values()];
       const sit = !nfs.length ? `<span class="chip cinza">nenhuma nota na base</span>` : nfs.length === 1 ? `<span class="chip ambar">só 1 nota na base</span>` : `<span class="chip verde">${nfs.length} notas na base</span>`;
       if (nfs.length < 2) falta++;
-      return `<tr><td>${esc(o.ordem || "")}</td><td>${[...o.peds.keys()].map(esc).join("<br>")}</td><td class="s">${[...o.peds.values()].flat().map(esc).join("<br>")}</td><td>${esc(o.emissao || "")}</td>
+      return `<tr><td>${esc(o.ordem || "")}</td><td>${[...o.peds.keys()].map(esc).join("<br>")}</td><td>${[...o.nfs].map(esc).join("<br>") || "—"}</td><td class="s">${[...o.peds.values()].flat().map(esc).join("<br>")}</td><td>${esc(o.emissao || "")}</td>
         <td>${nfs.map((b) => `NF ${esc(dsNfSerie(b))} · ${esc(b.origem || "")} · ${esc(b.transportadora || "")}${b.status_intelipost ? " · " + esc(b.status_intelipost) : ""}`).join("<br>") || "—"}</td><td>${sit}</td></tr>`;
     });
     $("d-rel-linhas").innerHTML = linhas.join("");
@@ -4483,7 +4484,7 @@ ${extra}
       const i = await sb.from("drop_desmembrados_info").select("*").limit(1);
       const m = new Map(), pp = new Map();
       const poe = (k, x) => { if (k) m.set(k, (m.get(k) || []).concat(x)); };
-      L.forEach((x) => { const k2 = dsSemSufixo(x.ordem_compra); poe(x.chave, x); if (k2 && k2 !== x.chave) poe(k2, x); if (x.pedido) pp.set(dsPed(x.pedido), x.chave); });
+      L.forEach((x) => { const k2 = dsSemSufixo(x.ordem_compra); poe(x.chave, x); if (x.nf) poe("NF:" + chaveNF(x.nf), x); if (k2 && k2 !== x.chave) poe(k2, x); if (x.pedido) pp.set(dsPed(x.pedido), x.chave); });
       dsLista = L; dsMapa = m; dsPorPromob = pp; dsBasePromob = null; dsInfo = (i.data || [])[0] || null;
     } catch (_) { dsMapa = new Map(); dsPorPromob = new Map(); dsInfo = null; }
   }
@@ -4493,9 +4494,11 @@ ${extra}
     base.forEach((b) => { const a = (b.extra || {}).pedido_any; if (!a) return; const k1 = dsChave(a), k2 = dsSemSufixo(a); poe(k1, b); if (k2 !== k1) poe(k2, b); }); } return dsBasePromob; };
   const dsNfSerie = (b) => `${b.nf}${b.serie && !String(b.nf).includes("-") ? "-" + b.serie : ""}`;
   function dDesm(p) {
-    const x = p.extra || {}; if (!x.pedido_any) return null;
-    const k1 = dsChave(x.pedido_any), k2 = dsSemSufixo(x.pedido_any);
-    const L = dsMapa.get(k1) || dsMapa.get(k2); if (!L) return null;   // só pedidos que estão no relatório de desmembrados
+    const x = p.extra || {};
+    let k1 = x.pedido_any ? dsChave(x.pedido_any) : "", k2 = x.pedido_any ? dsSemSufixo(x.pedido_any) : "";
+    // Brenda 01/12: a nota (G) + série (H) do relatório já é a nota do drop → acha o pedido pela NF também
+    const L = (k1 && dsMapa.get(k1)) || (k2 && dsMapa.get(k2)) || dsMapa.get("NF:" + chaveNF(p.nf)); if (!L) return null;   // só pedidos que estão no relatório de desmembrados
+    if (!k1) { k1 = L[0].chave; k2 = dsSemSufixo(L[0].ordem_compra); }
     const nfBase = chaveNF(p.nf), vistas = new Set([nfBase]), outras = [];
     const B = dsBaseAny(); [...(B.get(k1) || []), ...(k2 !== k1 ? B.get(k2) || [] : [])].forEach((b) => {
       const c = chaveNF(b.nf); if (!c || vistas.has(c)) return; vistas.add(c);
@@ -6477,7 +6480,7 @@ ${extra}
       if (!achou) throw new Error('Não achei a coluna "Ordem de Compra" no relatório.');
       const cab = achou.rows[achou.i].map(norm), col = (re, nao) => cab.findIndex((c) => re.test(c) && !(nao && nao.test(c)));
       const cOc = col(/ORDEM DE COMPRA/), cNf = col(/^(NF|NF-?E|NOTA|NOTA FISCAL|N\W*NOTA|NUM(ERO)?\W*(DA )?(NF|NOTA)( FISCAL)?|NOTA FISCAL \(NF\))\b/, /SERIE|CHAVE|DATA|EMISS|VALOR|STATUS/),
-        cSe = col(/SERIE/), cTr = col(/TRANSP/), cSt = col(/STATUS|SITUA/), cEm = col(/EMISS/),
+        cSe = col(/S\W?[EU]RIE|^SR\b/), cTr = col(/TRANSP/), cSt = col(/STATUS|SITUA/), cEm = col(/EMISS/),
         cPd = col(/^PEDIDO\b/, /ANY|COMPRA|MARKET/), cIt = col(/^ITEM\b/), cDs = col(/DESCRI/), cQt = col(/QTD|QUANT/);
       if (cNf < 0 && cPd < 0) throw new Error('Não achei a coluna "Pedido" (Promob) nem a da nota fiscal no relatório.');
       const tx = (r, c) => (c >= 0 && r[c] != null && r[c] !== "" ? String(r[c]).trim().replace(/\.0+$/, "") : null);
