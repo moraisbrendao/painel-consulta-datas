@@ -513,6 +513,39 @@ if (MODO === "diag-cf") {   // Conferência SSW: quando foi a última importaç�
   log(`  fonte: ${conta(DS, (d) => d.detalhe && (d.detalhe.fonte || d.detalhe.origem))} · dias entre entrega e hoje: ${conta(DS, (d) => { const n = Math.floor((Date.now() - Date.parse(String(d.data_entrega) + "T12:00:00Z")) / 864e5); return n <= 1 ? String(d.data_entrega) : n <= 3 ? "2-3" : n <= 7 ? "4-7" : "8+"; })}`);
   log(`  evento (só palavras-chave): ${conta(DS, (d) => (String(d.ultimo_evento || "").toUpperCase().match(/ENTREGUE|ENTREGA REALIZADA|BAIXAD|FINALIZAD|COMPROVANTE|DEVOLV|SEGREGAD/) || ["outro"])[0])}`);
 }
+if (MODO === "diag-desm") {   // 01/12: por que nenhum pedido de drop aparece como desmembrado (só contagens, nenhum número de pedido/NF no log)
+  await entrarSupabase();
+  const ch = (v) => String(v ?? "").normalize("NFD").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  const semSuf = (v) => ch(String(v ?? "").trim().replace(/\.+\s*$/, "").replace(/\.[A-Za-z]{2,6}\s*$/, ""));
+  const raiz = (v) => ch(String(v ?? "").trim().replace(/\.+\s*$/, "").replace(/\.[A-Za-z]{2,6}\s*$/, "").replace(/-\d{1,3}$/, ""));
+  const ped = (v) => String(v ?? "").trim().replace(/\.0+$/, "").replace(/^0+/, "");
+  const info = await chamar("drop_desmembrados_info?select=*").catch((e) => [{ erro: String(e.message || e).slice(0, 80) }]);
+  log(`info: ${JSON.stringify((info || []).map((i) => ({ arquivo: i.arquivo ? "(tem)" : "", linhas: i.linhas ?? i.total, enviado_em: i.enviado_em })))}`);
+  let R = []; for (let de = 0; ; de += 1000) { const x = await chamar(`drop_desmembrados?select=ordem_compra,chave,nf,pedido&order=id&limit=1000&offset=${de}`); R = R.concat(x); if (x.length < 1000) break; }
+  let B = []; for (let de = 0; ; de += 1000) { const x = await chamar(`base_pedidos?select=pedido,nf,origem,status_intelipost,extra&order=pedido&limit=1000&offset=${de}`); B = B.concat(x.map((b) => ({ nf: b.nf, origem: b.origem, st: b.status_intelipost, any: (b.extra || {}).pedido_any, promob: (b.extra || {}).promob }))); if (x.length < 1000) break; }
+  const porAny = new Map(), porRaiz = new Map(), porPromob = new Map();
+  const poe = (m, k, b) => { if (k) m.set(k, (m.get(k) || []).concat(b)); };
+  B.forEach((b) => { poe(porAny, semSuf(b.any), b); poe(porRaiz, raiz(b.any), b); poe(porPromob, ped(b.promob), b); });
+  log(`relatório: ${R.length} linhas · base ${B.length} linhas · base com pedido_any ${B.filter((b) => b.any).length} · com promob ${B.filter((b) => b.promob).length} · drop ${B.filter((b) => /DROP/i.test(b.origem || "")).length}`);
+  const ex = B.find((b) => b.any); if (ex) log(`formato pedido_any da base: ${String(ex.any).replace(/[0-9]/g, "9").replace(/[A-Za-z]/g, "A")}`);
+  const O = new Map(); R.forEach((r) => { const k = r.ordem_compra || r.chave; if (!O.has(k)) O.set(k, { promobs: new Set(), chave: r.chave }); if (r.pedido) O.get(k).promobs.add(ped(r.pedido)); });
+  let i = 0; const resumo = {};
+  for (const [k, o] of O) {
+    i++;
+    const a = porAny.get(semSuf(k)) || [], rz = porRaiz.get(raiz(k)) || [], pr = [...o.promobs].flatMap((p) => porPromob.get(p) || []);
+    const nfs = (L) => new Set(L.map((b) => b.nf).filter(Boolean)).size;
+    const igual = pr.length ? pr.every((b) => semSuf(b.any) === semSuf(k)) : null;
+    const forma = String(k).replace(/[0-9]/g, "9").replace(/[A-Za-z]/g, "A");
+    const tipo = a.length ? (nfs(a) >= 2 ? "ok_2nf_mesmo_any" : "1nf_mesmo_any") : pr.length ? "acha_so_pelo_promob" : "nao_esta_na_base";
+    resumo[tipo] = (resumo[tipo] || 0) + 1;
+    if (i <= 40) log(`ORD${i}|forma ${forma}|promobs no relatório ${o.promobs.size}|base mesmo any ${a.length} (nfs ${nfs(a)})|base mesma raiz sem -NN ${rz.length} (nfs ${nfs(rz)})|base pelo promob ${pr.length} (any igual à ordem: ${igual})|status ${[...new Set([...a, ...pr].map((b) => b.st))].join("/")}|origem ${[...new Set([...a, ...pr].map((b) => b.origem))].join("/")}`);
+  }
+  log(`RESUMO ${O.size} ordens: ${JSON.stringify(resumo)}`);
+  // pedidos da base com o mesmo pedido_any e 2+ NFs (desmembrados pela base, independente do relatório)
+  const dup = [...porAny.values()].filter((L) => new Set(L.map((b) => b.nf)).size >= 2);
+  log(`base: pedido_any com 2+ NFs = ${dup.length} (drop ${dup.filter((L) => L.some((b) => /DROP/i.test(b.origem || ""))).length}) · mesma raiz sem -NN com 2+ NFs = ${[...porRaiz.values()].filter((L) => new Set(L.map((b) => b.nf)).size >= 2).length}`);
+  process.exit(0);
+}
 if (MODO === "diag-motivos") {   // 30/11: motivos informados pelos links (só contagens por motivo × link, para apresentação)
   await entrarSupabase();
   const desde = new Date(Date.now() - Number(process.env.TRANSP || 30) * 864e5).toISOString();
