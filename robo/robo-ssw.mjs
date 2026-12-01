@@ -1383,6 +1383,12 @@ const PAL_FORA = new Set(["TRANSPORTE", "TRANSPORTES", "TRANSPORTADORA", "LTDA",
 function palavrasT(t) { const n = normT(t).replace(/[^A-Z0-9 ]/g, " "); const P = new Set(n.split(/\s+/).filter((w) => w.length >= 3 && !PAL_FORA.has(w)));
   if (/\bVM\b|TEMPO JUSTO/.test(n)) { P.add("VM"); P.add("TEMPOJUSTO"); } return P; }
 function mesmaTransp(emissor, nomes) { if (!emissor) return false; const E = palavrasT(emissor); return nomes.filter(Boolean).some((t) => [...palavrasT(t)].some((w) => E.has(w))); }
+// emissor do CT-e é a própria transportadora do pedido? (01/12: a Transvanio entrega com CT-e dela; só milk run/first mile de outra é que não vale)
+function emissorProprio(em, transp) {
+  const k = (t) => { const w = String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9 ]+/g, " ").split(/\s+/).filter((p) => p && !/^(TRANSPORTES?|TRANSPORTADORA|LTDA|LOGISTICA|LOG|EIRELI|ME|SA|EXPRESS|EXPRESSO|DE|DO|DA|E)$/.test(p));
+    const j = w.join(" "); return /^(VM|TEMPO JUSTO)\b/.test(j) ? "VM" : w.slice(0, w[0] && w[0].length <= 5 ? 2 : 1).join(" "); };
+  const a = k(em), b = k(transp); return !!a && !!b && (a === b || a.startsWith(b + " ") || b.startsWith(a + " "));
+}
 function REGRA_RAJ(transp, nf) { return /dominalog|tempo\s*justo|trans\s*sua|transvanio/i.test(transp || "") && ["25", "34", "35"].includes(String(nf || "").split("-")[1]?.trim()); }
 function pegaLote(m, x) {
   let v = m.get(x.n); if (!v) return null;
@@ -1414,7 +1420,7 @@ async function conferirLote() {
     const tem = new Set(lista.map((l) => l.pedido)); jaEnt.forEach((l) => { if (!tem.has(l.pedido)) lista.push({ ...l, _jaEnt: true }); }); }
   { const L = await chamar(`conferencia_ssw?select=pedido,nf,transportadora,prev_cliente,situacao,detalhe&situacao=eq.entregue&or=(transportadora.ilike.*dominalog*,transportadora.ilike.*tempo*justo*,transportadora.ilike.*trans*sua*,transportadora.ilike.*transvanio*)&limit=5000`).catch(() => []);
     const tem = new Set(lista.map((l) => l.pedido)); let n = 0;
-    L.forEach((l) => { if (REGRA_RAJ(l.transportadora, l.nf) && !tem.has(l.pedido) && !(l.detalhe && /dominalog/i.test(l.detalhe.emissor || ""))) { lista.push(l); n++; } });
+    L.forEach((l) => { if (REGRA_RAJ(l.transportadora, l.nf) && !tem.has(l.pedido) && !(l.detalhe && (/dominalog/i.test(l.detalhe.emissor || "") || emissorProprio(l.detalhe.emissor, l.transportadora)))) { lista.push(l); n++; } });
     if (n) log(`Rajlog (milk run): reconfiro ${n} já marcados como entregues`); }
   { const tsl = lista.filter((l) => /\btsl\b/i.test(l.transportadora || "") && String(l.nf || "").split("-")[1]?.trim() === "35");
     let rj = 0, redesp = 0, semRd = 0; const B = new Map();
@@ -1500,14 +1506,14 @@ async function conferirLote() {
       for (let i = 0; i < itens.length; i += 100) { const parte = itens.slice(i, i + 100), m = await lote(cnpj, chave, [...new Set(parte.map((x) => x.n))]);
         parte.forEach((x) => res.set(x.pedido, { ...(pegaLote(m, x) || { situacao: "sem cte" }), _cnpj: cnpj, _semSenha: !chave && !!chaveDe(x.transportadora) })); } }
     log(`SSW: ${ssw.length - semNf.length} NFs em ${consultas} consultas · ${Math.round((Date.now() - t0) / 1000)} s`);
-    // Dominalog/Tempo Justo/Trans Sua/Transvanio (séries 25, 34, 35): "entregue" só vale se quem emitiu o CT-e é a Dominalog
+    // Dominalog/Tempo Justo/Trans Sua/Transvanio (séries 25, 34, 35): "entregue" só vale se quem emitiu o CT-e é a Dominalog ou a própria transportadora do pedido (01/12)
     // (outras transportadoras nessas notas são milk run / first mile). Confere no detalhe do SSW quem está transportando.
     { let ok = 0, nao = 0; const cache = new Map();
       for (const x of [...grupos.values()].flat()) { const r = res.get(x.pedido); if (!r || r.situacao !== "entregue" || !REGRA_RAJ(x.transportadora, x.nf)) continue;
         let em = cache.get(r.det);
         if (em === undefined && r.det) { const d = await pagina("https://ssw.inf.br" + r.det).catch(() => null); consultas++; await dorme(PAUSA);
           em = d && d.status === 200 ? ((sohTexto(d.txt).join("\n").match(/transportando a sua mercadoria:\s*([^\n]+)/i) || [])[1] || "").trim().slice(0, 60) || null : null; cache.set(r.det, em); }
-        if (em && /dominalog/i.test(em)) { ok++; r.emissor = em; continue; }
+        if (em && (/dominalog/i.test(em) || emissorProprio(em, x.transportadora))) { ok++; r.emissor = em; continue; }
         nao++; res.set(x.pedido, { situacao: "nao entregue", ultimo_evento: `ENTREGUE POR ${(em || r.sigla || "OUTRA").toUpperCase()} (NÃO É A DOMINALOG)`.slice(0, 60), data_evento: r.data_evento || null, previsao: null, sigla: r.sigla, _cnpj: r._cnpj }); }
       if (ok + nao) log(`Dominalog (séries 25/34/35): ${ok} entregues confirmados pela Dominalog · ${nao} eram de outra transportadora (ficam como não entregue)`); }
     // Regra da Brenda (27/11): a mesma NF com CT-e de transportadoras diferentes (ex.: 1ª perna Karavaggio "entregue" ao redespacho + CT-e da Transvanio):
