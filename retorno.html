@@ -125,7 +125,7 @@
       </div>
     </section>
     <div class="planilha" id="planilha">
-      <div><b>📊 Muitos pedidos?</b> Baixe a planilha (só 2 colunas: <b>NF</b> e <b>RETORNO</b>), escreva na coluna RETORNO <b>só a DATA</b> da nova previsão (ex.: 05/12/2026) e suba de volta: salva sozinho. <b>Texto não é aceito</b>, só data.</div>
+      <div><b>📊 Muitos pedidos?</b> Baixe a planilha (colunas <b>NF</b>, <b>RETORNO</b> e <b>MOTIVO</b>). No RETORNO, escreva <b>só a DATA</b> da nova previsão (ex.: 05/12/2026) ou, se for justificativa, <b>só texto</b>. Escolha o motivo na lista e suba de volta: salva sozinho.</div>
       <div class="pl-bts"><button type="button" class="btn-cont" id="pl-baixar">⤓ Baixar planilha dos pedidos</button>
         <label class="btn-am" id="pl-subir-l">⇪ Subir retornos<input type="file" id="pl-subir" accept=".xlsx,.xls,.csv" hidden></label></div>
       <div id="pl-res"></div>
@@ -147,6 +147,7 @@
     <div id="lista"></div>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <script src="config.js"></script>
   <script>
   (function () {
@@ -404,19 +405,30 @@
 
     // planilha (Brenda 26/11): baixa os pedidos em Excel, a transportadora preenche e sobe; cada linha válida salva sozinha
     // Brenda 01/12: planilha simples, só NF + RETORNO (a DATA da nova previsão). Texto não é aceito.
-    const AVISO_PL = "Preencha SÓ a coluna RETORNO com a DATA da nova previsão de entrega (ex.: 05/12/2026). Só DATA é aceita: não escreva texto como \"previsão dia 05\". Não mexa na coluna NF.";
+    const AVISO_PL = "⚠ Quando tiver nova data, preencha a coluna RETORNO SOMENTE com a DATA da nova previsão de entrega (ex.: 05/12/2026). Não escreva texto como \"previsão dia 05\". Quando houver alguma justificativa para o atraso, escreva SOMENTE texto. Escolha o MOTIVO na lista da coluna C. Não mexa na coluna NF.";
     $("pl-baixar").addEventListener("click", () => baixarPl(sel.size ? itens.filter((x) => sel.has(x.pedido)) : null));
     $("m-xl").addEventListener("click", () => baixarPl(itens.filter((x) => sel.has(x.pedido))));
     $("m-subir").addEventListener("click", () => $("pl-subir").click());
-    function baixarPl(sele) {
-      if (!window.XLSX) return alert("Não consegui carregar o Excel. Atualize a página.");
+    // Brenda 01/12: NF + RETORNO (data OU texto de justificativa) + MOTIVO (lista suspensa). Aviso em amarelo. ExcelJS para cor e lista.
+    async function baixarPl(sele) {
+      if (!window.ExcelJS) return alert("Não consegui carregar o Excel. Atualize a página.");
       const L = sele || itens.filter((x) => !feitos.has(x.pedido));
-      const ws = XLSX.utils.aoa_to_sheet([["⚠ " + AVISO_PL], ["NF", "RETORNO (só DATA dd/mm/aaaa)"]].concat(L.map((x) => [x.nf || "", ""])));
-      ws["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 1 } }];
-      ws["!cols"] = [{ wch: 16 }, { wch: 34 }]; ws["!rows"] = [{ hpt: 60 }];
-      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Retornos");
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["COMO PREENCHER"], [""], ["1. Na coluna RETORNO, digite só a DATA da nova previsão de entrega: 05/12/2026"], ["2. Só DATA é aceita. Texto (ex.: \"previsão dia 05\", \"sem previsão\", \"em rota\") é recusado."], ["3. A data tem que ser hoje ou depois (até 90 dias)."], ["4. Deixe em branco as NFs que ainda não têm data."], ["5. Salve e clique em \"Subir retornos\" no link. Cada linha certa é salva na hora."], ["6. Para informar motivo, SKU ou observação, use a tela do link (pedido por pedido ou selecionando vários)."]]), "LEIA ANTES");
-      XLSX.writeFile(wb, `retornos_${(document.title.split("·")[1] || "transportadora").trim().replace(/[^\wÀ-ú]+/g, "_")}${sele ? "_selecionados" : ""}_${hoje}.xlsx`);
+      const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("Retornos", { views: [{ state: "frozen", ySplit: 2 }] }), wm = wb.addWorksheet("Motivos");
+      MOTIVOS.forEach((m, i) => (wm.getCell(i + 1, 1).value = m)); wm.getColumn(1).width = 42;
+      ws.columns = [{ width: 16 }, { width: 38 }, { width: 38 }];
+      ws.mergeCells("A1:C1");
+      const a = ws.getCell("A1"); a.value = AVISO_PL; a.alignment = { wrapText: true, vertical: "middle" }; a.font = { bold: true, size: 11 };
+      a.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFE34D" } }; ws.getRow(1).height = 78;
+      ws.getRow(2).values = ["NF", "RETORNO (DATA ou justificativa)", "MOTIVO (escolha na lista)"];
+      ws.getRow(2).eachCell((c) => { c.font = { bold: true, color: { argb: "FFFFFFFF" } }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF14284B" } }; c.alignment = { vertical: "middle" }; });
+      L.forEach((x, i) => {
+        const r = ws.getRow(i + 3); r.getCell(1).value = x.nf || "";
+        r.getCell(2).numFmt = "dd/mm/yyyy";
+        r.getCell(3).dataValidation = { type: "list", allowBlank: true, formulae: [`Motivos!$A$1:$A$${MOTIVOS.length}`], showErrorMessage: true, errorTitle: "Motivo", error: "Escolha um motivo da lista." };
+      });
+      const buf = await wb.xlsx.writeBuffer(), url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      const el = document.createElement("a"); el.href = url; el.download = `retornos_${(document.title.split("·")[1] || "transportadora").trim().replace(/[^\wÀ-ú]+/g, "_")}${sele ? "_selecionados" : ""}_${hoje}.xlsx`;
+      document.body.appendChild(el); el.click(); document.body.removeChild(el); setTimeout(() => URL.revokeObjectURL(url), 5000);
     }
     const semAc = (t) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
     // planilha simples (Brenda 01/12): NF + RETORNO. Só DATA vale; texto é recusado com explicação.
@@ -428,20 +440,29 @@
       return { erro: `"${t.slice(0, 40)}" é texto, não data` };
     }
     async function subirSimples(rows, iCab, res) {
-      const cab = rows[iCab].map(semAc), cN = cab.findIndex((c) => /^NF$|^NOTA/.test(c)), cR = cab.findIndex((c) => /^RETORNO/.test(c));
+      const cab = rows[iCab].map(semAc), cN = cab.findIndex((c) => /^NF$|^NOTA/.test(c)), cR = cab.findIndex((c) => /^RETORNO/.test(c)), cM = cab.findIndex((c) => /^MOTIVO/.test(c));
+      const MOT = new Map(MOTIVOS.map((m) => [semAc(m), m]));
       const chaveNf = (v) => semAc(v).replace(/\.0+$/, "").replace(/^NF\s*/, "").replace(/\s+/g, "");
       const porN = new Map(); itens.forEach((x) => { const k = chaveNf(x.nf); porN.set(k, x); porN.set(k.split("-")[0], porN.has(k.split("-")[0]) ? null : x); });
       const enviar = [], erros = []; let vazias = 0;
       rows.slice(iCab + 1).forEach((r) => {
         if (!r || r.every((c) => String(c ?? "").trim() === "")) return;
-        const nf = String(r[cN] ?? "").trim(), raw = r[cR];
-        if (String(raw ?? "").trim() === "") { vazias++; return; }
+        const nf = String(r[cN] ?? "").trim(), raw = r[cR], mRaw = cM >= 0 ? String(r[cM] ?? "").trim() : "";
+        if (String(raw ?? "").trim() === "" && !mRaw) { vazias++; return; }
         const quem = nf ? "NF " + nf : "linha sem NF";
         const x = porN.get(chaveNf(nf)) || porN.get(chaveNf(nf).split("-")[0]);
         if (!x) return erros.push(`${quem}: não está mais na sua lista (pode já ter sido entregue).`);
-        const rd = retornoData(raw);
-        if (rd.erro || !dataOk(rd.d)) return erros.push(`${quem}: ${rd.erro || `"${raw}" não é uma data válida`}. Escreva só a DATA, ex.: 05/12/2026.`);
-        const y = { pedido: x.pedido, nova_data: rd.d, motivo: "Atraso operacional", obs: "Retorno pela planilha", sku: "" };
+        // RETORNO: data → nova previsão; texto → justificativa (sem data). Texto misturado com data ("previsão dia 05") é recusado.
+        let nova = "", obs = "";
+        if (String(raw ?? "").trim() !== "") {
+          const rd = retornoData(raw);
+          if (!rd.erro) { if (!dataOk(rd.d)) return erros.push(`${quem}: "${raw}" não é uma data válida. Escreva só a DATA, ex.: 05/12/2026.`); nova = rd.d; }
+          else if (/\d{1,2}\s*[\/.-]\s*\d{1,2}|\bdia\s*\d/i.test(String(raw))) return erros.push(`${quem}: "${String(raw).slice(0, 40)}" mistura texto e data. Se for nova data, escreva só a DATA (ex.: 05/12/2026); se for justificativa, só texto.`);
+          else obs = String(raw).trim().slice(0, 300);
+        }
+        const motivo = MOT.get(semAc(mRaw)) || (mRaw ? "" : nova ? "Atraso operacional" : "Outro");
+        if (!motivo) return erros.push(`${quem}: motivo "${mRaw}" não é um dos da lista.`);
+        const y = { pedido: x.pedido, nova_data: nova, motivo, obs: obs || (nova ? "Retorno pela planilha" : ""), sku: motivo === "Falta de volumes" ? obs.slice(0, 200) : "" };
         const v = valida(y); if (v) return erros.push(`${quem}: ${v}`);
         enviar.push(y);
       });
@@ -452,7 +473,7 @@
         while (fila.length) {
           const y = fila.shift(); rasc.set(y.pedido, y); clearTimeout(timers.get(y.pedido));
           try { const r = await rpc("link_responder", { p_token: token, p_itens: [y] });
-            if (r.gravados) { ok++; retAdd(y); feitos.set(y.pedido, h()); ultimoEnviado.set(y.pedido, JSON.stringify(y)); sel.delete(y.pedido); }
+            if (r.gravados) { ok++; retAdd(y); y.nova_data ? feitos.set(y.pedido, h()) : semDataOk(y); ultimoEnviado.set(y.pedido, JSON.stringify(y)); sel.delete(y.pedido); }
             else erros.push(`NF ${(itens.find((z) => z.pedido === y.pedido) || {}).nf || ""}: não aceito (pode já ter sido entregue).`);
           } catch (err) { erros.push(`NF ${(itens.find((z) => z.pedido === y.pedido) || {}).nf || ""}: ${err.message}`); }
           const pg = $("pl-prog"); if (pg) pg.textContent = `Salvando ${++n} de ${enviar.length}…`;
@@ -460,7 +481,7 @@
       }
       await Promise.all([1, 2, 3, 4].map(trabalhador));
       desenhar();
-      res.innerHTML = `<span class="r-ok">✓ ${ok} data(s) salva(s) pela planilha.</span>${vazias ? ` <span class="s">${vazias} linha(s) em branco ficaram de fora.</span>` : ""}${erros.length ? `<ul class="pl-erros">${erros.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}`;
+      res.innerHTML = `<span class="r-ok">✓ ${ok} retorno(s) salvo(s) pela planilha.</span>${vazias ? ` <span class="s">${vazias} linha(s) em branco ficaram de fora.</span>` : ""}${erros.length ? `<ul class="pl-erros">${erros.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}`;
     }
     function dataPl(v) {
       if (v instanceof Date && !isNaN(v)) return new Date(v.getTime() - v.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
