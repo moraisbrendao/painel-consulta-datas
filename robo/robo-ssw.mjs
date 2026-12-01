@@ -526,6 +526,7 @@ if (MODO === "diag-desm") {   // 01/12: por que nenhum pedido de drop aparece co
   const porAny = new Map(), porRaiz = new Map(), porPromob = new Map();
   const poe = (m, k, b) => { if (k) m.set(k, (m.get(k) || []).concat(b)); };
   B.forEach((b) => { poe(porAny, semSuf(b.any), b); poe(porRaiz, raiz(b.any), b); poe(porPromob, ped(b.promob), b); });
+  log(`relatório com NF: ${R.filter((r) => r.nf).length} · formato NF ${[...new Set(R.filter((r) => r.nf).map((r) => String(r.nf).replace(/[0-9]/g, "9")))].join(",")}`);
   log(`relatório: ${R.length} linhas · base ${B.length} linhas · base com pedido_any ${B.filter((b) => b.any).length} · com promob ${B.filter((b) => b.promob).length} · drop ${B.filter((b) => /DROP/i.test(b.origem || "")).length}`);
   const ex = B.find((b) => b.any); if (ex) log(`formato pedido_any da base: ${String(ex.any).replace(/[0-9]/g, "9").replace(/[A-Za-z]/g, "A")}`);
   const O = new Map(); R.forEach((r) => { const k = r.ordem_compra || r.chave; if (!O.has(k)) O.set(k, { promobs: new Set(), chave: r.chave }); if (r.pedido) O.get(k).promobs.add(ped(r.pedido)); });
