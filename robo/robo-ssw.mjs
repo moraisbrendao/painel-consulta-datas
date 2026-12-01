@@ -530,6 +530,19 @@ if (MODO === "diag-motivos") {   // 30/11: motivos informados pelos links (só c
   log("POR_LINK|" + [...T.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ":" + v).join(", "));
   process.exit(0);
 }
+if (MODO === "diag-conf-lista") {   // 01/12: por que notas não apareceram como entregues na Conferência SSW (TRANSP = "h:" + sha256("num-série")[:16]). Só hash, nomes de transportadora e situação.
+  const { createHash } = await import("node:crypto"); await entrarSupabase();
+  const hs = new Set(String(process.env.TRANSP || "").replace(/^h:/, "").split(",").filter(Boolean));
+  const ch = (nf) => String(nf || "").trim().split("-").map((t) => t.trim().replace(/\.0+$/, "").replace(/^0+(?=\d)/, "")).join("-");
+  const h = (nf) => createHash("sha256").update(ch(nf)).digest("hex").slice(0, 16);
+  const C = new Map(); for (let de = 0; ; de += 1000) { const x = await chamar(`conferencia_ssw?select=pedido,nf,transportadora,status_intelipost,situacao,ultimo_evento,data_evento,data_entrega,consultado_em,emissor:detalhe->>emissor,transp_ok:detalhe->>transp_ok&order=pedido&limit=1000&offset=${de}`); x.forEach((c) => { const k = h(c.nf); if (hs.has(k)) C.set(k, c); }); if (x.length < 1000) break; }
+  const B = new Map(); for (let de = 0; ; de += 1000) { const x = await chamar(`base_pedidos?select=pedido,nf,transportadora,status_intelipost,rd:extra->>redespacho&order=pedido&limit=1000&offset=${de}`); x.forEach((b) => { const k = h(b.nf); if (hs.has(k)) B.set(k, b); }); if (x.length < 1000) break; }
+  const F = new Set(); for (const b of B.values()) { const f = await chamar(`intelipost_fechados?select=status&pedido=eq.${encodeURIComponent(b.pedido)}`).catch(() => []); if (f.length) F.add(b.pedido); }
+  log(`hashes ${hs.size} · na conferência ${C.size} · na base ${B.size}`);
+  for (const k of hs) { const c = C.get(k), b = B.get(k); const ev = c && c.ultimo_evento ? (/ENTREGUE POR|N[ÃA]O [ÉE] A|FIRST MILE|RAJLOG/i.test(c.ultimo_evento) ? c.ultimo_evento : /entreg/i.test(c.ultimo_evento) ? "evento c/ ENTREG" : "outro evento") : "-";
+    log(`CF|${k}|base: ${b ? `${b.transportadora} · rd ${b.rd || "-"} · ${b.status_intelipost}${F.has(b.pedido) ? " · FECHADO na Intelipost" : ""}` : "não está"}|conf: ${c ? `${c.transportadora} · ${c.situacao} · ${ev} · evento ${c.data_evento || "-"} · entrega ${c.data_entrega || "-"} · emissor ${c.emissor || "-"} · consultado ${String(c.consultado_em || "").slice(0, 16)}` : "não está"}`); }
+  process.exit(0);
+}
 if (MODO === "diag-formato-lista") {   // 30/11: notas pedidas pela Brenda (TRANSP = "h:" + sha256("num-série")[:16]) no rastreio da Formato. Log só hash + situação.
   const { createHash } = await import("node:crypto"); await entrarSupabase();
   const hs = new Set(String(process.env.TRANSP || "").replace(/^h:/, "").split(",").filter(Boolean));
