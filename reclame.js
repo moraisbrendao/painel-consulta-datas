@@ -46,7 +46,7 @@
     });
     return [...out.values()];
   }
-  async function importar(linhas, origem) {
+  async function importar(linhas, origem, sincroniza) {
     if (!linhas.length) return toast('Não achei nenhum caso. A planilha precisa do cabeçalho com "ID RA".', true);
     if (!confirm(`${origem}\n\n${fmt(linhas.length)} casos do Reclame Aqui.\nCasos que já existem são atualizados (campos vazios não apagam o que já está no painel).\nNome, CPF, telefone e e-mail não são enviados.\n\nImportar?`)) return;
     // agrupa pelas colunas preenchidas: assim o que veio vazio na planilha não apaga o que já está no painel
@@ -55,7 +55,14 @@
       const { error } = await sb().from("reclame_aqui").upsert(G.slice(i, i + 500), { onConflict: "id_ra" });
       if (error) return toast(/reclame_aqui|relation|schema cache/i.test(error.message || "") ? "Rode a parte 117 no Supabase antes (SQL Editor)." : "Erro ao importar: " + error.message, true);
     }
-    toast(`${fmt(linhas.length)} casos importados.`); carregado = false; carregar();
+    // Brenda 01/12: a aba ATUAR é a lista viva: caso que saiu dela vai para Finalizados (não apaga, fica o histórico)
+    let saiu = 0;
+    if (sincroniza) {
+      const ids = new Set(linhas.map((l) => l.id_ra)), atuais = await tudo("reclame_aqui", "id_ra,finalizado", "id_ra").catch(() => []);
+      const fora = atuais.filter((r) => !ids.has(r.id_ra) && !r.finalizado).map((r) => r.id_ra);
+      for (let i = 0; i < fora.length; i += 200) { const { error } = await sb().from("reclame_aqui").update({ finalizado: true }).in("id_ra", fora.slice(i, i + 200)); if (error) { toast("Erro ao finalizar os que saíram da aba ATUAR: " + error.message, true); break; } saiu += Math.min(200, fora.length - i); }
+    }
+    toast(`${fmt(linhas.length)} casos importados${saiu ? ` · ${fmt(saiu)} que não estão mais na aba ATUAR foram para Finalizados` : ""}.`); carregado = false; carregar();
   }
   $("ra-arq").addEventListener("change", async (e) => {
     const arq = e.target.files[0]; e.target.value = ""; if (!arq) return;
@@ -68,7 +75,7 @@
         const links = rows.map((r, i) => r.map((_, j) => { const c = rg && ws[XLSX.utils.encode_cell({ r: rg.s.r + i, c: rg.s.c + j })]; return c && c.l ? c.l.Target : null; }));
         L = L.concat(lerLinhas(rows, links));
       }
-      importar(L, arq.name);
+      importar(L, arq.name, atuar.length > 0);
     } catch (err) { toast("Não consegui ler a planilha: " + (err.message || err), true); }
   });
   $("ra-colar-btn").addEventListener("click", () => { $("ra-colar").hidden = !$("ra-colar").hidden; if (!$("ra-colar").hidden) $("ra-colar-txt").focus(); });
