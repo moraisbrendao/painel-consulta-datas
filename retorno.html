@@ -139,6 +139,8 @@
       <input id="m-sku" maxlength="200" placeholder="SKU do item que está faltando" hidden>
       <input id="m-obs" class="m-obs" maxlength="300" placeholder="Observação (opcional)">
       <button type="button" class="btn-am" id="m-aplicar">Aplicar nos selecionados</button>
+      <button type="button" class="btn-cont" id="m-xl" title="Baixa a planilha só com os pedidos selecionados">⤓ Excel dos selecionados</button>
+      <button type="button" class="btn-cont" id="m-subir" title="Sobe a planilha preenchida: cada linha salva sozinha">⇪ Subir retornos em massa</button>
       <button type="button" class="btn-cont" id="m-limpar">Limpar seleção</button>
       <div class="err" id="m-err"></div>
     </div>
@@ -286,6 +288,7 @@
       for (const p of [...sel]) if (!itens.some((x) => x.pedido === p)) sel.delete(p);
       $("massa").hidden = !sel.size;
       $("m-qtd").textContent = `${sel.size} selecionado${sel.size === 1 ? "" : "s"}:`;
+      $("pl-baixar").textContent = sel.size ? `⤓ Baixar planilha dos ${sel.size} selecionado${sel.size === 1 ? "" : "s"}` : "⤓ Baixar planilha dos pedidos";
       const vis = V.filter((x) => !feitos.has(x.pedido));
       $("ck-todos").checked = vis.length > 0 && vis.every((x) => sel.has(x.pedido));
     }
@@ -401,9 +404,13 @@
 
     // planilha (Brenda 26/11): baixa os pedidos em Excel, a transportadora preenche e sobe; cada linha válida salva sozinha
     const COLS_PL = ["NF", "Cidade", "UF", "CEP", "Prometido ao cliente", "Situação", "Micro status", "Nova data (dd/mm/aaaa)", "Motivo", "SKU (se falta de volumes)", "Observação", "Pedido (não mexer)"];
-    $("pl-baixar").addEventListener("click", () => {
+    // Brenda 01/12: com pedidos selecionados, a planilha sai só com eles
+    $("pl-baixar").addEventListener("click", () => baixarPl(sel.size ? itens.filter((x) => sel.has(x.pedido)) : null));
+    $("m-xl").addEventListener("click", () => baixarPl(itens.filter((x) => sel.has(x.pedido))));
+    $("m-subir").addEventListener("click", () => $("pl-subir").click());
+    function baixarPl(sele) {
       if (!window.XLSX) return alert("Não consegui carregar o Excel. Atualize a página.");
-      const L = itens.filter((x) => !feitos.has(x.pedido));
+      const L = sele || itens.filter((x) => !feitos.has(x.pedido));
       const linhas = L.map((x) => { const d = x.prometido ? dias(x.prometido, hoje) : null;
         return [x.nf || "", x.cidade || "", x.uf || "", x.cep ? String(x.cep).padStart(8, "0").replace(/^(\d{5})(\d{3})$/, "$1-$2") : "", br(x.prometido),
           [d === null ? "" : d > 0 ? `vencido há ${d} dia(s)` : d === 0 ? "vence hoje" : "vence amanhã", x.barrar ? "EM BARRAR ENTREGA" : "", x.oc_msg ? (x.oc_lado === "transp" ? "OCORRÊNCIA AGUARDANDO MULTIMÓVEIS" : "RETORNO OCORRÊNCIA") : "", x.nf_repo ? "NF reposição " + x.nf_repo : ""].filter(Boolean).join(" · "),
@@ -412,8 +419,8 @@
       ws["!cols"] = [12, 18, 5, 11, 12, 34, 28, 16, 30, 18, 40, 26].map((w) => ({ wch: w }));
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Pedidos");
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Motivos aceitos (escreva igual)"]].concat(MOTIVOS.map((m) => [m]))), "Motivos");
-      XLSX.writeFile(wb, `pedidos_${(document.title.split("·")[1] || "transportadora").trim().replace(/[^\wÀ-ú]+/g, "_")}_${hoje}.xlsx`);
-    });
+      XLSX.writeFile(wb, `pedidos_${(document.title.split("·")[1] || "transportadora").trim().replace(/[^\wÀ-ú]+/g, "_")}${sele ? "_selecionados" : ""}_${hoje}.xlsx`);
+    }
     const semAc = (t) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
     function dataPl(v) {
       if (v instanceof Date && !isNaN(v)) return new Date(v.getTime() - v.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
