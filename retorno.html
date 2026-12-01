@@ -413,7 +413,7 @@
     async function baixarPl(sele) {
       if (!window.ExcelJS) return alert("Não consegui carregar o Excel. Atualize a página.");
       const L = sele || itens.filter((x) => !feitos.has(x.pedido));
-      const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("Retornos", { views: [{ state: "frozen", ySplit: 2 }] }), wm = wb.addWorksheet("Motivos");
+      const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("Retornos", { views: [{ showGridLines: true }] }), wm = wb.addWorksheet("Motivos");
       MOTIVOS.forEach((m, i) => (wm.getCell(i + 1, 1).value = m)); wm.getColumn(1).width = 42;
       ws.columns = [{ width: 16 }, { width: 38 }, { width: 38 }];
       ws.mergeCells("A1:C1");
@@ -426,6 +426,24 @@
         r.getCell(2).numFmt = "dd/mm/yyyy";
         r.getCell(3).dataValidation = { type: "list", allowBlank: true, formulae: [`Motivos!$A$1:$A$${MOTIVOS.length}`], showErrorMessage: true, errorTitle: "Motivo", error: "Escolha um motivo da lista." };
       });
+      // Brenda 01/12: instruções num quadro amarelinho com borda azul, na própria aba Retornos (à direita da lista)
+      const wl = ws; wl.getColumn(4).width = 3; for (let c = 5; c <= 11; c++) wl.getColumn(c).width = 13;
+      wl.mergeCells("E3:K22");
+      const q = wl.getCell("E3"), azul = { style: "thick", color: { argb: "FF1F4FA3" } };
+      const linhas = [["COMO PREENCHER A PLANILHA", true], ["", false],
+        ["1. Coluna NF: não mexa.", false],
+        ["2. Coluna RETORNO: quando tiver nova data, escreva SOMENTE a DATA da nova previsão de entrega. Exemplo: 05/12/2026", false],
+        ["3. Não escreva texto junto com a data (ex.: \"previsão dia 05\"): a linha é recusada.", false],
+        ["4. Quando houver alguma justificativa para o atraso (sem data), escreva SOMENTE o texto no RETORNO.", false],
+        ["5. Coluna MOTIVO: clique na célula e escolha o motivo na setinha da lista.", false],
+        ["6. A data tem que ser hoje ou depois (no máximo 90 dias).", false],
+        ["7. Deixe em branco as NFs que ainda não têm retorno.", false],
+        ["8. Salve o arquivo e clique em \"Subir retornos\" no link. Cada linha certa é salva na hora; as que tiverem erro aparecem na tela com a explicação.", false]];
+      q.value = { richText: linhas.map(([t, tit], i) => ({ text: t + (i < linhas.length - 1 ? "\n" : ""), font: { bold: tit, size: tit ? 14 : 11, color: { argb: "FF14284B" } } })) };
+      q.alignment = { wrapText: true, vertical: "top", horizontal: "left", indent: 1 };
+      q.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF3B0" } };
+      q.border = { top: azul, left: azul, bottom: azul, right: azul };
+      for (let r = 3; r <= 22; r++) for (let c = 5; c <= 11; c++) { const cel = wl.getCell(r, c); cel.border = { top: r === 3 ? azul : undefined, bottom: r === 22 ? azul : undefined, left: c === 5 ? azul : undefined, right: c === 11 ? azul : undefined }; }
       const buf = await wb.xlsx.writeBuffer(), url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
       const el = document.createElement("a"); el.href = url; el.download = `retornos_${(document.title.split("·")[1] || "transportadora").trim().replace(/[^\wÀ-ú]+/g, "_")}${sele ? "_selecionados" : ""}_${hoje}.xlsx`;
       document.body.appendChild(el); el.click(); document.body.removeChild(el); setTimeout(() => URL.revokeObjectURL(url), 5000);
