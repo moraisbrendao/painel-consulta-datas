@@ -604,7 +604,7 @@
     amanha: (p) => p._diasEf === 1,
     vencem: (p) => p._diasEf !== null && p._diasEf >= 0 && p._diasEf <= 5,
     parados: (p) => p._parado !== null && p._parado > DIAS_PARADO,
-    ssw: (p) => !!(p._t && p._t.nova_data && p._t.nova_data_fonte === "ssw"),
+    ssw: (p) => !!(p._t && p._t.nova_data && p._t.nova_data_fonte === "ssw" && String(p._t.nova_data).slice(0, 10) >= hojeISO()),   // só nova data que ainda não venceu (Brenda 01/12)
     todos: () => true,
   };  const filtroVisao = (v) => { const ks = v.split("+"); return (p) => ks.some((k) => naVisao[k](p)); };
   const NOMES_VISAO = { vencem: "Vencem em até 5 dias", parados: "Parados no rastreio", vencidos: "Atrasados", hoje: "Vencem hoje", amanha: "Vencem amanhã", ssw: "Nova data do SSW", todos: "Pedidos em aberto" };
