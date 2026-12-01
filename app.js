@@ -885,7 +885,7 @@
       const novaInt = novaLink ? "" : t.nova_data || "", obsInt = obsLink ? "" : t.observacao || "";
       const quem = t.atualizado_por && !daLink ? `${esc(t.atualizado_por.split("@")[0])} · ${new Date(t.atualizado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}` : "";
       return `<tr data-pedido="${esc(p.pedido)}" class="clicavel ${t.observacao ? "editado" : ""}" title="Clique para ver o detalhe do pedido">
-        <td><div class="p">${esc(p.pedido)}</div><div class="s">NF <b class="nf-neg">${esc(p.nf || "—")}</b> · ${esc(p.canal || "")}</div>
+        <td><div class="p">NF ${esc(p.nf || "—")}</div><div class="s">${esc(p.canal || "")}</div>
           ${p.entregue_ip ? '<div><span class="chip verde" title="O arquivo da Intelipost já mostra este pedido como entregue/cancelado; a base ainda não.">✓ entregue na Intelipost</span></div>' : ""}${marcaTicket(p)}</td>
         <td>${esc(p.transportadora || "—")}<div class="s">${esc([p.cidade, p.uf].filter(Boolean).join(" / "))}</div></td>
         <td><span class="ms">${esc(p.micro_status || "—")}</span><div class="s">${p._parado !== null ? `${p._parado} dia${p._parado === 1 ? "" : "s"} sem movimento` : ""}</div>${marcaOc(p)}</td>
