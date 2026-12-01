@@ -1723,3 +1723,11 @@ body.fundo-escuro #pagina-reposicao .titulo-pagina .sub b { color: #fff; }
 .prom-atual::before { content: "↳ "; color: var(--muted, #888); }
 td.col-rast { width: 1%; white-space: nowrap; }
 td.col-rast .btn { display: block; width: 100%; margin: 2px 0; text-align: center; padding: 3px 8px; }
+/* colunas ajustáveis (colunas.js) */
+table.col-ajust thead th:not([style*="sticky"]) { position: relative; }
+.col-alca { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 2; touch-action: none; }
+.col-alca:hover, body.col-arrastando .col-alca:active { background: rgba(240, 180, 0, .55); }
+body.col-arrastando { cursor: col-resize; user-select: none; }
+table.col-fixa { table-layout: fixed; }
+table.col-fixa td, table.col-fixa th { overflow: hidden; overflow-wrap: anywhere; }
+table.col-fixa td input { max-width: 100%; box-sizing: border-box; }
