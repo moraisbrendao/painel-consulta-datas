@@ -5457,3 +5457,7 @@ end $$;
 revoke all on function public.rodar_robo_debitos(text) from public, anon;
 grant execute on function public.rodar_robo_debitos(text) to authenticated;
 notify pgrst, 'reload schema';
+
+-- parte 122 (Brenda 02/12): aba Débitos — NF de cobrança já anexada no ticket de reposição (série 4 em nome da TP), lida pelo robô
+alter table public.debitos add column if not exists nf_cob text;
+notify pgrst, 'reload schema';

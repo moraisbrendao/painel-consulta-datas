@@ -98,13 +98,13 @@ async function apiMulti360(ctx, log) {
     if (st !== 200) throw new Error("API " + st);
     return r.json();
   };
-  return { p, get };
+  return { p, get, auth: () => auth };
 }
 export async function listarDebitos({ chamar, log, ctx }) {
   const rep = [];
   for (let de = 0; ; de += 1000) { const b = await chamar(`tk360?select=ticket_id,nf,transp,fila,status,criado&tipo=ilike.Reposi*&na_lista=eq.true&order=ticket_id&offset=${de}&limit=1000`); rep.push(...b); if (b.length < 1000) break; }
   log(`debitos: ${rep.length} tickets de Reposição em aberto (tk360)`);
-  const { get } = await apiMulti360(ctx, log);
+  const { get, auth } = await apiMulti360(ctx, log);
   const linhas = [], agora = new Date().toISOString(); let erros = 0;
   const cont = { portal: 0, parcial: 0, foraEquipe: 0, comDebito: 0 }; const vias = {};
   let i = 0;
@@ -126,6 +126,20 @@ export async function listarDebitos({ chamar, log, ctx }) {
   const debs = [...new Set(linhas.map((r) => r.ticket_deb).filter(Boolean))], fila = new Map();
   for (let k = 0; k < debs.length; k += 150) (await chamar(`tk360?select=ticket_id,fila,status,na_lista&ticket_id=in.(${debs.slice(k, k + 150).join(",")})`).catch(() => [])).forEach((x) => fila.set(Number(x.ticket_id), x));
   linhas.forEach((r) => { const f = r.ticket_deb ? fila.get(r.ticket_deb) : null; r.fila_deb = f ? f.fila : null; r.status_deb = f ? (f.na_lista ? f.status : "fechado") : (r.ticket_deb ? "não lido" : null); });
+  // NF de cobrança já anexada? (só nos que entram na regra; quem já tem fica com a guardada)
+  const ant = new Map((await chamar("debitos?select=ticket_rep,nf_cob,acao_status,acao_msg&limit=5000").catch(() => [])).map((x) => [Number(x.ticket_rep), x]));
+  const APEL = await chamar("apelidos_transp?select=apelido,chave").catch(() => []);
+  const cand = linhas.filter((r) => { const a = ant.get(r.ticket_rep) || {}; r.nf_cob = a.nf_cob || null;
+    return !r.nf_cob && r.via === "ccp" && /parcial/i.test(r.tipo_rep || "") && r.solicitante && !EQUIPE.test(r.solicitante) && r.ticket_deb && !(a.acao_status === "feito" && !/^SIM com/.test(a.acao_msg || "")); });
+  let j2 = 0, comNF = 0;
+  await Promise.all(Array.from({ length: 4 }, async () => { while (j2 < cand.length) { const r = cand[j2++];
+    try { const [cm, ev] = await Promise.all([get(`/tickets/${r.ticket_rep}/comments`).catch(() => []), get(`/tickets/${r.ticket_rep}/events`).catch(() => [])]);
+      const arr = (x) => Array.isArray(x) ? x : x && (x.comments || x.data || x.items) || [];
+      const { achados } = await escolherNF(ctx, [...urlsDe(arr(cm)), ...urlsDe(arr(ev))], r.nf, auth(), APEL);
+      if (achados.size === 1) { r.nf_cob = String([...achados.keys()][0]); comNF++; }
+    } catch (_) {} } }));
+  log(`debitos: NF de cobrança (série 4 em nome da TP) — conferidos ${cand.length}, com NF ${comNF}`);
+  try { await chamar("debitos?select=nf_cob&limit=1"); } catch (_) { log("debitos: falta a coluna nf_cob (parte 122) — gravo sem ela"); linhas.forEach((r) => delete r.nf_cob); }
   for (let k = 0; k < linhas.length; k += 200) await chamar("debitos", "POST", linhas.slice(k, k + 200), { Prefer: "resolution=merge-duplicates,return=minimal" });
   // o que saiu da lista do 360 (fechado) fica guardado, marcado fora da lista
   const ids = new Set(linhas.map((r) => r.ticket_rep));
@@ -183,12 +197,21 @@ async function pdfCobranca(p, nfOriginal) {
     for (const c of arr) { junta(c.file); junta(c.files); junta(c.attachments); if (c.event) { junta(c.event.files); junta(c.event.file); } }
     hrefs.push(...urls.filter((u) => /^https?:/.test(u) && /\.pdf(\?|#|$)/i.test(u.split("?")[0] + (u.includes("?") ? "?" : ""))));
   }
-  // NF de cobrança (Brenda 02/12): série 4 (na chave: posições 23-25), número ≠ NF original e destinatário = uma transportadora (CNPJ)
-  const { qualTransp } = await import("./repo-itens.mjs");
+  const { achados, fora } = await escolherNF(p.context(), hrefs, nfOriginal, api && api.auth, pdfCobranca.apel);
+  if (achados.size === 1) return { buf: [...achados.values()][0], num: [...achados.keys()][0] };
+  if (!achados.size && pdfCobranca.diag) pdfCobranca.diag(`links de PDF no ticket: ${new Set(hrefs).size} · NFs de outra série: ${fora.serie} · série 4 sem transportadora no destinatário: ${fora.destinatario}`);
+  return { buf: null, motivo: achados.size ? `${achados.size} NFs série 4 em nome de transportadora no ticket (conferir qual é a de cobrança)`
+    : fora.serie || fora.destinatario ? `nenhuma NF série 4 em nome de transportadora no ticket (${fora.serie} de outra série, ${fora.destinatario} série 4 com outro destinatário)` : "sem PDF de NF no ticket de reposição" };
+}
+
+// NF de cobrança a partir de uma lista de links (baixa com/sem a autorização da API): série 4, número ≠ NF original, destinatário transportadora
+export async function escolherNF(ctx, urls, nfOriginal, auth, apel) {
+  const { textoPdf, qualTransp } = await import("./repo-itens.mjs");
+  const orig = Number(String(nfOriginal || "").split("-")[0].replace(/\D/g, "")) || -1;
   const achados = new Map(), fora = { serie: 0, destinatario: 0 };
-  for (const h of [...new Set(hrefs)].reverse()) {
-    try { let r = await p.context().request.get(h, { timeout: 30000 }).catch(() => null);
-      if ((!r || !r.ok()) && api && api.auth) r = await p.context().request.get(h, { headers: { authorization: api.auth }, timeout: 30000 }).catch(() => null);
+  for (const h of [...new Set(urls)].reverse()) {
+    try { let r = await ctx.request.get(h, { timeout: 30000 }).catch(() => null);
+      if ((!r || !r.ok()) && auth) r = await ctx.request.get(h, { headers: { authorization: auth }, timeout: 30000 }).catch(() => null);
       if (!r || !r.ok()) continue;
       const buf = await r.body(); if (buf.slice(0, 4).toString() !== "%PDF") continue;
       const t = ((await textoPdf(buf)).txt || "").replace(/[ .]/g, "");
@@ -197,16 +220,16 @@ async function pdfCobranca(p, nfOriginal) {
         if (!num || num === orig || achados.has(num)) continue;
         if (serie !== 4) { fora.serie++; continue; }
         const nfd = await dadosNF(buf).catch(() => ({}));
-        if (nfd.doc !== "cnpj" || !qualTransp(nfd.razao, pdfCobranca.apel || [])) { fora.destinatario++; continue; }
+        if (nfd.doc !== "cnpj" || !qualTransp(nfd.razao, apel || [])) { fora.destinatario++; continue; }
         achados.set(num, buf);
       }
     } catch (_) {}
   }
-  if (achados.size === 1) return { buf: [...achados.values()][0], num: [...achados.keys()][0] };
-  if (!achados.size && pdfCobranca.diag) pdfCobranca.diag(`links de PDF no ticket: ${new Set(hrefs).size} · NFs de outra série: ${fora.serie} · série 4 sem transportadora no destinatário: ${fora.destinatario}`);
-  return { buf: null, motivo: achados.size ? `${achados.size} NFs série 4 em nome de transportadora no ticket (conferir qual é a de cobrança)`
-    : fora.serie || fora.destinatario ? `nenhuma NF série 4 em nome de transportadora no ticket (${fora.serie} de outra série, ${fora.destinatario} série 4 com outro destinatário)` : "sem PDF de NF no ticket de reposição" };
+  return { achados, fora };
 }
+const urlsDe = (arr) => { const urls = []; const junta = (f) => { if (!f) return; if (Array.isArray(f)) return f.forEach(junta); if (typeof f === "string") return urls.push(f); for (const k of ["url", "link", "path", "location", "file"]) if (typeof f[k] === "string") return urls.push(f[k]); };
+  for (const c of Array.isArray(arr) ? arr : []) { junta(c.file); junta(c.files); junta(c.attachments); if (c.event) { junta(c.event.files); junta(c.event.file); } }
+  return urls.filter((u) => /^https?:/.test(u) && /\.pdf$/i.test(u.split("?")[0])); };
 
 // valor total e destinatário (a transportadora) da DANFE da NF de cobrança
 export async function dadosNF(buf) {
@@ -242,7 +265,7 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
     const d = um[0]; log(`debitos-acao: caso pedido · via ${d.via} · tipo ${d.tipo_rep} · solicitante ${d.solicitante ? (EQUIPE.test(d.solicitante) ? "equipe" : "fora da equipe") : "vazio"} · tem débito ${!!d.ticket_deb} · fila do débito ${m(d.fila_deb)} · elegível ${elegivel(d)}`);
     L = teste ? um.filter((d) => d.ticket_deb) : um.filter(elegivel);
   }
-  L = L.sort((a, b) => (a.acao_status === "erro") - (b.acao_status === "erro")).slice(0, limite);
+  L = L.sort((a, b) => (!a.nf_cob) - (!b.nf_cob) || (a.acao_status === "erro") - (b.acao_status === "erro")).slice(0, limite);
   log(`debitos-acao${teste ? " (TESTE: clica em Cancelar)" : ""}: ${L.length} caso(s)`);
   if (!L.length) return;
   const APEL = await chamar("apelidos_transp?select=apelido,chave").catch(() => []);
@@ -260,6 +283,7 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
       const pdf = await pdfCobranca(p, d.nf);
       if (!pdf.buf) { cont.espera = (cont.espera || 0) + 1; log(`${tag}: ainda sem NF de cobrança · ${pdf.motivo}`); await marca(/NFs série 4/.test(pdf.motivo) ? "erro" : "sem_nf", pdf.motivo); continue; }
       const arq = join(pasta, `NF_cobranca_${n + 1}.pdf`); writeFileSync(arq, pdf.buf);
+      if (!diag && String(d.nf_cob || "") !== String(pdf.num)) await chamar(`debitos?ticket_rep=eq.${d.ticket_rep}`, "PATCH", { nf_cob: String(pdf.num) }).catch(() => {});
       const nfd = await dadosNF(pdf.buf).catch((e) => ({ erro: m(e.message) }));
       if (diag || nfd.erro) log(`${tag}: NF de cobrança · destinatário ${nfd.razao ? (nfd.doc === "cnpj" ? m(nfd.razao) : "(não é CNPJ)") : "não li"} · valor total ${nfd.valor || "não confere"} (lido ${nfd.valorLido} · maior do quadro ${nfd.maior} · rótulo "${nfd.rotulo}" · candidatos ${JSON.stringify(nfd.cand)}) ${nfd.erro || ""}`);
       await abrirTicket(p, d.ticket_deb);

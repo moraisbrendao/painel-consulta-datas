@@ -16,6 +16,8 @@
   // 1ª ação (SIM + PDF) feita; "feito" = as duas (SIM e depois Valor + Transportadora)
   const sim1 = (d) => d.acao_status === "sim_feito" || (d.acao_status === "feito" && /^SIM com/.test(d.acao_msg || ""));
   const fim = (d) => d.acao_status === "feito" && !sim1(d);
+  // Brenda 02/12: só entra no "A fazer" quem já tem a NF de cobrança anexada (série 4 em nome da TP) ou a reposição está em Aguardando entrega / Ajuste Intelipost
+  const temNF = (d) => !!d.nf_cob || sim1(d) || /aguardando\s+entrega|ajuste\s+intelipost/i.test(d.fila_rep || "");
 
   // por que entra (ou não) na ação automática
   const regra = (d) => {
@@ -27,7 +29,8 @@
     return fora;
   };
   const CARDS = {
-    elegivel: (d) => d.na_lista && !regra(d).length && !fim(d),
+    elegivel: (d) => d.na_lista && !regra(d).length && !fim(d) && temNF(d),
+    pendnf: (d) => d.na_lista && !regra(d).length && !fim(d) && !temNF(d),
     feito: (d) => fim(d),
     erro: (d) => d.acao_status === "erro",
     semdeb: (d) => d.na_lista && !d.ticket_deb,
@@ -64,7 +67,7 @@
     $("db-vazio").hidden = F.length > 0;
     $("db-linhas").innerHTML = F.slice(0, 500).map((d) => { const r = regra(d);
       const st = sim1(d) ? `<span class="chip azul">1ª ação feita (SIM)</span><div class="s">falta Valor + Transportadora</div>` : fim(d) ? `<span class="chip verde">✓ feito ${esc(dh(d.acao_em))}</span>` : d.acao_status === "erro" ? `<span class="chip vermelho" title="${esc(d.acao_msg || "")}">⚠ erro</span><div class="s">${esc((d.acao_msg || "").slice(0, 90))}</div>`
-        : d.acao_status === "sem_nf" ? `<span class="chip cinza">aguardando NF série 4 em nome da TP</span><div class="s">${esc((d.acao_msg || "").slice(0, 90))}</div>` : d.acao_status === "teste_ok" ? `<span class="chip azul">teste ok</span>` : !r.length ? `<span class="chip ambar">a fazer: ${/dados\s+de\s+cobran/i.test(d.fila_deb || "") ? "Valor + Transportadora" : "SIM + PDF"}</span>` : `<span class="s">${esc(r.join(" · "))}</span>`;
+        : d.acao_status === "sem_nf" ? `<span class="chip cinza">aguardando NF série 4 em nome da TP</span><div class="s">${esc((d.acao_msg || "").slice(0, 90))}</div>` : d.acao_status === "teste_ok" ? `<span class="chip azul">teste ok</span>` : !r.length && !temNF(d) ? `<span class="chip cinza">pendente nota de cobrança</span>` : !r.length ? `<span class="chip ambar">a fazer: ${/dados\s+de\s+cobran/i.test(d.fila_deb || "") ? "Valor + Transportadora" : "SIM + PDF"}</span>` : `<span class="s">${esc(r.join(" · "))}</span>`;
       return `<tr><td>${TK(d.ticket_rep)}<div class="s">${esc(d.fila_rep || "")}</div></td><td><b>${esc(d.nf || "—")}</b></td><td>${esc(d.transportadora || "—")}</td>
         <td>${d.via === "ccp" ? "Portal" : esc(d.via || "—")}</td><td>${esc(d.tipo_rep || "—")}</td><td>${d.solicitante ? esc(d.solicitante) + (EQUIPE.test(d.solicitante) ? ' <span class="chip cinza">equipe</span>' : "") : "—"}</td>
         <td>${TK(d.ticket_deb)}${d.fila_deb || d.status_deb ? `<div class="s">${esc(d.fila_deb || d.status_deb)}</div>` : ""}</td><td>${st}</td></tr>`; }).join("")
