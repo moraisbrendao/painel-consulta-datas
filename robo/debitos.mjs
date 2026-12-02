@@ -180,11 +180,11 @@ export async function listarDebitos({ chamar, log, ctx }) {
     try { const [cm, ev] = await Promise.all([get(`/tickets/${r.ticket_rep}/comments`).catch(() => []), get(`/tickets/${r.ticket_rep}/events`).catch(() => [])]);
       const arr = (x) => Array.isArray(x) ? x : x && (x.comments || x.data || x.items) || [];
       const us = [...urlsDe(arr(cm)), ...urlsDe(arr(ev))]; nUrls += us.length;
-      for (const c of arr(cm)) if (c.file && typeof c.file === "object") Object.keys(c.file).forEach((k) => { chavesFile[k] = (chavesFile[k] || 0) + 1; }); else if (typeof c.file === "string") chavesFile["(texto)"] = (chavesFile["(texto)"] || 0) + 1;
+      for (const c of arr(cm)) if (c.file && typeof c.file === "object") Object.keys(c.file).forEach((k) => { chavesFile[k] = (chavesFile[k] || 0) + 1; }); else if (typeof c.file === "string") { const f = c.file; const k = (/^https?:\/\//.test(f) ? new URL(f).host.replace(/^[^.]+\./, "*.") : "relativo:" + f.split("/")[0].slice(0, 12)) + " ." + (f.split("?")[0].split(".").pop() || "").toLowerCase().slice(0, 5); chavesFile[k] = (chavesFile[k] || 0) + 1; }
       const { achados } = await escolherNF(ctx, us, r.nf, auth(), APEL);
       if (achados.size === 1) { r.nf_cob = String([...achados.keys()][0]); comNF++; }
     } catch (_) {} } }));
-  log(`debitos: NF de cobrança (em nome da TP) — conferidos ${cand.length}, com NF ${comNF} · anexos (não foto) pela API ${nUrls} · formato do campo file ${JSON.stringify(chavesFile)}`);
+  log(`debitos: NF de cobrança (em nome da TP) — conferidos ${cand.length}, com NF ${comNF} · anexos (não foto) pela API ${nUrls} · formato do campo file ${JSON.stringify(chavesFile)} · downloads ${JSON.stringify(escolherNF.st)}`);
   try { await chamar("debitos?select=nf_cob&limit=1"); } catch (_) { log("debitos: falta a coluna nf_cob (parte 122) — gravo sem ela"); linhas.forEach((r) => delete r.nf_cob); }
   for (let k = 0; k < linhas.length; k += 200) await chamar("debitos", "POST", linhas.slice(k, k + 200), { Prefer: "resolution=merge-duplicates,return=minimal" });
   // o que saiu da lista do 360 (fechado) fica guardado, marcado fora da lista
@@ -253,14 +253,16 @@ async function pdfCobranca(p, nfOriginal, tk, avisa) {
 
 // NF de cobrança a partir de uma lista de links (baixa com/sem a autorização da API): qualquer série, número ≠ NF original, destinatário transportadora
 export async function escolherNF(ctx, urls, nfOriginal, auth, apel) {
+  escolherNF.st = escolherNF.st || {};
   const { textoPdf, qualTransp } = await import("./repo-itens.mjs");
   const orig = Number(String(nfOriginal || "").split("-")[0].replace(/\D/g, "")) || -1;
   const achados = new Map(), fora = { serie: 0, destinatario: 0 };
   for (const h of [...new Set(urls)].reverse()) {
     try { let r = await ctx.request.get(h, { timeout: 30000 }).catch(() => null);
       if ((!r || !r.ok()) && auth) r = await ctx.request.get(h, { headers: { authorization: auth }, timeout: 30000 }).catch(() => null);
-      if (!r || !r.ok()) continue;
-      const buf = await r.body(); if (buf.slice(0, 4).toString() !== "%PDF") continue;
+      if (!r || !r.ok()) { escolherNF.st[`http ${r ? r.status() : 0}`] = (escolherNF.st[`http ${r ? r.status() : 0}`] || 0) + 1; continue; }
+      const buf = await r.body(); if (buf.slice(0, 4).toString() !== "%PDF") { escolherNF.st["não é PDF"] = (escolherNF.st["não é PDF"] || 0) + 1; continue; }
+      escolherNF.st.pdf = (escolherNF.st.pdf || 0) + 1;
       const t = ((await textoPdf(buf)).txt || "").replace(/[ .]/g, "");
       for (const c of new Set(t.match(/\d{44}/g) || [])) {
         const num = Number(c.slice(25, 34)), serie = Number(c.slice(22, 25));
