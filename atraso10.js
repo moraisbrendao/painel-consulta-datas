@@ -148,21 +148,19 @@
       const SF = S.filter(passaG).sort((a, z) => z.ent - a.ent);
       $("a10-lista-tit").textContent = `${tit} (${fmt(SF.length)})`; $("a10-pag").innerHTML = "";
       $("a10-vazio").hidden = SF.length > 0;
-      $("a10-linhas").innerHTML = SF.slice(0, 300).map((x) => `<tr><td><b>NF ${esc(x.r.nf)}${x.r.serie ? "-" + esc(x.r.serie) : ""}</b><div class="s">${esc(x.r.pedido)}</div></td><td>${esc(x.transp)}</td><td>${esc([x.r.cidade, x.uf].filter(Boolean).join(" / "))}</td><td>${br(diso(x.pn))}</td><td class="num">${x.ent - x.pn} d</td><td>${esc(x.r.micro || "")}</td><td>—</td><td><span class="chip verde">Entregue ${brc(diso(x.ent))}</span></td><td></td></tr>`).join("");
+      $("a10-linhas").innerHTML = SF.slice(0, 300).map((x) => `<tr><td><b>NF ${esc(x.r.nf)}${x.r.serie ? "-" + esc(x.r.serie) : ""}</b><div class="s">${esc(x.r.canal || "")}</div></td><td>${esc(x.transp)}<div class="s">${esc([x.r.cidade, x.uf].filter(Boolean).join(" / "))}</div></td><td>${esc(x.r.micro || "")}</td><td>${br(diso(x.pn))}</td><td>—</td><td></td><td></td><td class="num">${x.ent - x.pn} d</td><td><span class="chip verde">Entregue ${brc(diso(x.ent))}</span></td><td></td></tr>`).join("");
       return;
     }
     const pags = Math.max(1, Math.ceil(L.length / POR_PAG)); pag = Math.min(pag, pags);
     $("a10-lista-tit").textContent = `${tit} (${fmt(L.length)})`;
     $("a10-vazio").hidden = L.length > 0;
     const hoje = diso(H);
-    $("a10-linhas").innerHTML = L.slice((pag - 1) * POR_PAG, pag * POR_PAG).map((x) => { const [, nome, cor] = card === "vai" ? ["", `Entra em ${11 - x.atr} dia${11 - x.atr === 1 ? "" : "s"}`, "azul"] : sitDe(x);
-      return `<tr class="clicavel" data-ped="${esc(x.pedido)}" title="Clique para abrir o detalhe do pedido"><td><b>NF ${esc(x.nf || "—")}</b><div class="s">${esc(x.pedido)} · ${esc(x.canal)}</div></td><td>${esc(x.transp)}</td><td>${esc([x.cidade, x.uf].filter(Boolean).join(" / "))}</td><td>${br(x.prom)}</td>
-        <td class="num"><b class="${x.atr > 30 ? "verm-t" : ""}">${x.atr} d</b></td><td>${esc(x.micro)}${x.parado != null ? `<div class="s">${x.parado} d sem movimento</div>` : ""}</td>
-        <td>${x.nova ? `<b class="${x.nova < hoje ? "verm-t" : ""}">${br(x.nova)}</b>` : "—"}${x.obs ? `<div class="s a10-obs" title="${esc(x.obs)}">${esc(x.obs.slice(0, 90))}</div>` : ""}</td>
-        <td><span class="chip ${cor}">${esc(nome)}</span></td>
-        <td class="col-rast">${x.nf ? `<button class="btn mini contorno" data-ssw="${esc(x.nf)}" data-transp="${esc(x.p.transportadora || "")}" data-pedido="${esc(x.pedido)}">Rastreio</button>` : ""}</td></tr>`; }).join("");
+    // Brenda 02/12: mesma linha do Preventivo (nova data e retorno editáveis; grava na tratativa do pedido, vale em todas as abas)
+    $("a10-linhas").innerHTML = L.slice((pag - 1) * POR_PAG, pag * POR_PAG).map((x) => window.__linhaPreventivo(x.p, "data-a10-campo",
+      `<td class="num"><b class="${x.atr > 30 ? "verm-t" : ""}">${x.atr} d</b></td><td class="a10-sit">${chipSit(x)}</td>`)).join("");
     $("a10-pag").innerHTML = pags > 1 ? `<button class="btn" data-p="-1" ${pag === 1 ? "disabled" : ""}>‹ Anterior</button><span>Página ${pag} de ${pags}</span><button class="btn" data-p="1" ${pag === pags ? "disabled" : ""}>Próxima ›</button>` : "";
   }
+  const chipSit = (x) => { const [, nome, cor] = card === "vai" ? ["", `Entra em ${11 - x.atr} dia${11 - x.atr === 1 ? "" : "s"}`, "azul"] : sitDe(x); return `<span class="chip ${cor}">${esc(nome)}</span>`; };
   const linhasExcel = (L) => [["NF", "Pedido", "Canal", "Transportadora", "Cidade", "UF", "Prometido", "Dias de atraso", "Micro status", "Dias sem movimento", "Nova data", "Observação", "Situação"]]
     .concat(L.map((x) => [x.nf || "", x.pedido, x.canal, x.transp, x.cidade, x.uf, br(x.prom), x.atr, x.micro, x.parado ?? "", br(x.nova), x.obs, sitDe(x)[1]]));
   const excelDe = (nome, L) => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(linhasExcel(L)), "Pedidos"); XLSX.writeFile(wb, `${nome} ${diso(H).split("-").reverse().join("-")}.xlsx`); };
@@ -184,8 +182,17 @@
   $("a10-transp-linhas").addEventListener("click", (e) => { const b = e.target.closest("[data-a10t]"); if (!b) return; $("a10-transp").value = $("a10-transp").value === b.dataset.a10t ? "" : b.dataset.a10t; pag = 1; desenhar(); });
   $("a10-linhas").addEventListener("click", (e) => {
     const r = e.target.closest("[data-ssw]"); if (r) { e.stopPropagation(); if (window.__abrirSSW) window.__abrirSSW(r.dataset.ssw, r.dataset.transp, r.dataset.pedido); return; }
-    const tr = e.target.closest("tr[data-ped]"); if (tr && window.__abrirDetalhe) window.__abrirDetalhe(tr.dataset.ped);
+    if (e.target.closest("input, select, textarea, a, button")) return;
+    const tr = e.target.closest("tr[data-pedido]"); if (tr && window.__abrirDetalhe) window.__abrirDetalhe(tr.dataset.pedido);
   });
+  // gravar nova data / retorno na hora (mesma tratativa do Preventivo)
+  $("a10-linhas").addEventListener("change", async (e) => {
+    const inp = e.target.closest("[data-a10-campo]"); if (!inp) return; const tr = inp.closest("tr[data-pedido]");
+    const d = await window.__gravarTrat(tr.dataset.pedido, inp.dataset.a10Campo, inp.value, tr.querySelector(".quem")); if (!d) return;
+    const x = A.concat(A.vai || []).find((y) => y.pedido === tr.dataset.pedido);
+    if (x) { x.nova = d.nova_data ? String(d.nova_data).slice(0, 10) : null; x.obs = d.observacao || ""; const c = tr.querySelector(".a10-sit"); if (c) c.innerHTML = chipSit(x); }
+  });
+  $("a10-linhas").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.a10Campo === "observacao") e.target.blur(); });
   $("a10-pag").addEventListener("click", (e) => { const b = e.target.closest("button[data-p]"); if (!b) return; pag += +b.dataset.p; lista(); $("a10-lista-tit").scrollIntoView({ block: "start" }); });
   let espera; $("a10-busca").addEventListener("input", () => { clearTimeout(espera); espera = setTimeout(() => { pag = 1; desenhar(); }, 200); });
   ["a10-transp", "a10-canal", "a10-uf"].forEach((id) => $(id).addEventListener("change", () => { pag = 1; desenhar(); }));

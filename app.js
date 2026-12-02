@@ -977,6 +977,9 @@ ${extra}
 
   // ---------------- detalhe do pedido ----------------
   window.__abrirDetalhe = (ped) => abrirDetalhe(ped);
+  // Brenda 02/12: Atrasos +10 dias usa a mesma linha do Preventivo (nova data / retorno gravam na mesma tratativa)
+  window.__linhaPreventivo = (p, attr, extra) => linhaPreventivo(p, attr, extra);
+  window.__gravarTrat = (ped, campo, valor, elQuem) => gravar(ped, campo, valor, elQuem);
   function abrirDetalhe(ped) {
     const p = base.find((x) => x.pedido === ped); if (!p) return;
     const t = p._t || {};
