@@ -172,10 +172,22 @@ async function pdfCobranca(p, nfOriginal) {
   const orig = Number(String(nfOriginal || "").split("-")[0].replace(/\D/g, "")) || -1;
   const pega = () => p.evaluate(() => [...document.querySelectorAll("a[href]")].filter((a) => /\.pdf(\?|#|$)/i.test(a.getAttribute("href") || "") || /baixar anexo/i.test(a.textContent || "")).map((a) => a.href));
   let hrefs = await pega();
-  for (let k = 0; k < 3 && !hrefs.length; k++) { await p.waitForTimeout(4000); hrefs = await pega(); }
+  for (let k = 0; k < 2 && !hrefs.length; k++) { await p.waitForTimeout(4000); hrefs = await pega(); }
+  // também pela API do 360: arquivos dos comentários e dos eventos do ticket
+  const api = pdfCobranca.api;
+  if (api && api.auth && api.tk) for (const suf of ["/comments", "/events"]) {
+    const r = await p.context().request.get(`${api.raiz}/tickets/${api.tk}${suf}`, { headers: { authorization: api.auth, accept: "application/json" }, timeout: 45000 }).catch(() => null);
+    let j = null; try { j = r && r.ok() ? await r.json() : null; } catch (_) {}
+    const arr = Array.isArray(j) ? j : j && (j.comments || j.data || j.items) || [];
+    const urls = []; const junta = (f) => { if (!f) return; if (Array.isArray(f)) return f.forEach(junta); if (typeof f === "string") return urls.push(f); for (const k of ["url", "link", "path", "location", "file"]) if (typeof f[k] === "string") return urls.push(f[k]); };
+    for (const c of arr) { junta(c.file); junta(c.files); junta(c.attachments); if (c.event) { junta(c.event.files); junta(c.event.file); } }
+    hrefs.push(...urls.filter((u) => /^https?:/.test(u) && /\.pdf(\?|#|$)/i.test(u.split("?")[0] + (u.includes("?") ? "?" : ""))));
+  }
   const achados = new Map();
   for (const h of [...new Set(hrefs)].reverse()) {
-    try { const r = await p.context().request.get(h, { timeout: 30000 }); if (!r.ok()) continue;
+    try { let r = await p.context().request.get(h, { timeout: 30000 }).catch(() => null);
+      if ((!r || !r.ok()) && api && api.auth) r = await p.context().request.get(h, { headers: { authorization: api.auth }, timeout: 30000 }).catch(() => null);
+      if (!r || !r.ok()) continue;
       const buf = await r.body(); if (buf.slice(0, 4).toString() !== "%PDF") continue;
       const t = ((await textoPdf(buf)).txt || "").replace(/[ .]/g, "");
       for (const c of new Set(t.match(/\d{44}/g) || [])) { const num = Number(c.slice(25, 34)); if (num && num !== orig && !achados.has(num)) achados.set(num, buf); }
@@ -224,6 +236,8 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
   log(`debitos-acao${teste ? " (TESTE: clica em Cancelar)" : ""}: ${L.length} caso(s)`);
   if (!L.length) return;
   const APEL = await chamar("apelidos_transp?select=apelido,chave").catch(() => []);
+  const api = { auth: null, raiz: null, tk: null }; pdfCobranca.api = api;
+  ctx.on("request", (q) => { const h = q.headers(); if (/backend\./.test(q.url()) && /\/tickets/.test(q.url()) && h.authorization) { api.auth = h.authorization; const u = new URL(q.url()); api.raiz = u.origin + u.pathname.replace(/\/tickets.*$/, ""); } });
   const p = await entrarMulti360(ctx, log, CRED_REPO());
   const pasta = mkdtempSync(join(tmpdir(), "deb-"));
   const cont = { ok: 0, erro: 0 };
@@ -232,6 +246,7 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
     try {
       await abrirTicket(p, d.ticket_rep);
       pdfCobranca.diag = (x) => log(`${tag}: ${x}`);
+      pdfCobranca.api.tk = d.ticket_rep;
       const pdf = await pdfCobranca(p, d.nf);
       if (!pdf.buf) { cont.erro++; log(`${tag}: ${pdf.motivo}`); await marca("erro", pdf.motivo); continue; }
       const arq = join(pasta, `NF_cobranca_${n + 1}.pdf`); writeFileSync(arq, pdf.buf);
