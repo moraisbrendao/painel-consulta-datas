@@ -169,7 +169,7 @@ export async function listarDebitos({ chamar, log, ctx }) {
       const { achados } = await escolherNF(ctx, [...urlsDe(arr(cm)), ...urlsDe(arr(ev))], r.nf, auth(), APEL);
       if (achados.size === 1) { r.nf_cob = String([...achados.keys()][0]); comNF++; }
     } catch (_) {} } }));
-  log(`debitos: NF de cobrança (série 4 em nome da TP) — conferidos ${cand.length}, com NF ${comNF}`);
+  log(`debitos: NF de cobrança (em nome da TP) — conferidos ${cand.length}, com NF ${comNF}`);
   try { await chamar("debitos?select=nf_cob&limit=1"); } catch (_) { log("debitos: falta a coluna nf_cob (parte 122) — gravo sem ela"); linhas.forEach((r) => delete r.nf_cob); }
   for (let k = 0; k < linhas.length; k += 200) await chamar("debitos", "POST", linhas.slice(k, k + 200), { Prefer: "resolution=merge-duplicates,return=minimal" });
   // o que saiu da lista do 360 (fechado) fica guardado, marcado fora da lista
@@ -231,9 +231,9 @@ async function pdfCobranca(p, nfOriginal, tk, avisa) {
   }
   const { achados, fora } = await escolherNF(p.context(), hrefs, nfOriginal, api && api.auth, pdfCobranca.apel);
   if (achados.size === 1) return { buf: [...achados.values()][0], num: [...achados.keys()][0] };
-  if (!achados.size && avisa) avisa(`links de PDF no ticket: ${new Set(hrefs).size} · NFs de outra série: ${fora.serie} · série 4 sem transportadora no destinatário: ${fora.destinatario}`);
-  return { buf: null, motivo: achados.size ? `${achados.size} NFs série 4 em nome de transportadora no ticket (conferir qual é a de cobrança)`
-    : fora.serie || fora.destinatario ? `nenhuma NF série 4 em nome de transportadora no ticket (${fora.serie} de outra série, ${fora.destinatario} série 4 com outro destinatário)` : "sem PDF de NF no ticket de reposição" };
+  if (!achados.size && avisa) avisa(`links de PDF no ticket: ${new Set(hrefs).size} · sem transportadora no destinatário: ${fora.destinatario}`);
+  return { buf: null, motivo: achados.size ? `${achados.size} NFs em nome de transportadora no ticket (conferir qual é a de cobrança)`
+    : fora.serie || fora.destinatario ? `nenhuma NF em nome de transportadora no ticket (${fora.destinatario} com outro destinatário)` : "sem PDF de NF no ticket de reposição" };
 }
 
 // NF de cobrança a partir de uma lista de links (baixa com/sem a autorização da API): série 4, número ≠ NF original, destinatário transportadora
@@ -250,7 +250,7 @@ export async function escolherNF(ctx, urls, nfOriginal, auth, apel) {
       for (const c of new Set(t.match(/\d{44}/g) || [])) {
         const num = Number(c.slice(25, 34)), serie = Number(c.slice(22, 25));
         if (!num || num === orig || achados.has(num)) continue;
-        if (serie !== 4) { fora.serie++; continue; }
+        // Brenda 02/12 15:53: a NF de cobrança pode sair em qualquer série; vale a que está em nome da transportadora
         const nfd = await dadosNF(buf).catch(() => ({}));
         if (nfd.doc !== "cnpj" || !qualTransp(nfd.razao, apel || [])) { fora.destinatario++; continue; }
         achados.set(num, buf);
@@ -315,7 +315,7 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
     try {
       await abrirTicket(p, d.ticket_rep);
       const pdf = await pdfCobranca(p, d.nf, d.ticket_rep, (x) => log(`${tag}: ${x}`));
-      if (!pdf.buf) { cont.espera = (cont.espera || 0) + 1; log(`${tag}: ainda sem NF de cobrança · ${pdf.motivo}`); await marca(/NFs série 4/.test(pdf.motivo) ? "erro" : "sem_nf", pdf.motivo); continue; }
+      if (!pdf.buf) { cont.espera = (cont.espera || 0) + 1; log(`${tag}: ainda sem NF de cobrança · ${pdf.motivo}`); await marca(/NFs em nome/.test(pdf.motivo) ? "erro" : "sem_nf", pdf.motivo); continue; }
       const arq = join(pasta, `NF_cobranca_${n + 1}.pdf`); writeFileSync(arq, pdf.buf);
       if (!diag && String(d.nf_cob || "") !== String(pdf.num)) await chamar(`debitos?ticket_rep=eq.${d.ticket_rep}`, "PATCH", { nf_cob: String(pdf.num) }).catch(() => {});
       const nfd = await dadosNF(pdf.buf).catch((e) => ({ erro: m(e.message) }));
@@ -383,5 +383,5 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
       await chamar(`debitos?ticket_rep=eq.${d.ticket_rep}`, "PATCH", { acao_status: etapa === 1 ? "sim_feito" : "feito", acao_msg: `${resumo} · fila agora: ${depois}`.slice(0, 300), acao_em: new Date().toISOString(), acao_por: "robô", fila_deb: depois || d.fila_deb }).catch(() => {});
     } catch (e) { cont.erro++; const m2 = String(e.message || e).split("\n")[0].slice(0, 200); log(`${tag}: erro ${m(m2)}`); await marca("erro", m2); }
   } }));
-  log(`debitos-acao: ${cont.ok} ok · ${cont.espera || 0} esperando a NF série 4 · ${cont.erro} com problema`);
+  log(`debitos-acao: ${cont.ok} ok · ${cont.espera || 0} esperando a NF de cobrança · ${cont.erro} com problema`);
 }
