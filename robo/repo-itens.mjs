@@ -75,7 +75,7 @@ export async function textoPdf(buf) {
   const itens = []; let txt = "";
   for (let i = 1; i <= doc.numPages; i++) {
     const pg = await doc.getPage(i); const c = await pg.getTextContent();
-    const its = c.items.filter((it) => (it.str || "").trim()).map((it) => ({ s: it.str.trim(), x: it.transform[4], y: it.transform[5], p: i }));
+    const its = c.items.filter((it) => (it.str || "").trim()).map((it) => ({ s: it.str.trim(), x: it.transform[4], y: it.transform[5], w: it.width || 0, p: i }));
     itens.push(...its);
     // linhas na ordem de leitura: de cima para baixo, da esquerda para a direita
     its.sort((a, b) => b.y - a.y || a.x - b.x);

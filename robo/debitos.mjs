@@ -187,10 +187,22 @@ async function pdfCobranca(p, nfOriginal) {
 export async function dadosNF(buf) {
   const { textoPdf, lerDanfe } = await import("./repo-itens.mjs");
   const tp = await textoPdf(buf); const dn = lerDanfe(tp); const it = tp.itens;
-  const rot = it.find((t) => /^V(ALOR|\.)\s*TOTAL\s+DA\s+NOTA/i.test(t.s));
-  let valor = null;
-  if (rot) { const v = it.filter((t) => t.p === rot.p && t.y < rot.y - 1 && t.y > rot.y - 16 && t.x > rot.x - 30 && t.x < rot.x + 120 && /^[\d.]+,\d{2}$/.test(t.s)).sort((a, b) => b.y - a.y)[0]; if (v) valor = v.s; }
-  return { razao: dn.razao, doc: dn.doc, cnpj: dn.cnpj, valor };
+  // rótulo "VALOR TOTAL DA NOTA" (às vezes quebrado em 2 itens) → número logo abaixo, na MESMA célula (mais perto do centro do rótulo)
+  const num = (t) => /^[\d.]+,\d{2}$/.test(t.s);
+  const rot = it.find((t) => /V(ALOR|\.|L\.?)\s*TOTAL\s+DA\s+NOTA/i.test(t.s)) || it.find((t) => /TOTAL\s+DA\s+NOTA/i.test(t.s));
+  let valor = null, cand = [];
+  if (rot) {
+    const cx = rot.x + (rot.w || 0) / 2;
+    cand = it.filter((t) => t.p === rot.p && num(t) && t.y < rot.y - 1 && t.y > rot.y - 18).map((t) => ({ s: t.s, d: Math.abs(t.x + (t.w || 0) / 2 - cx), dentro: t.x + (t.w || 0) >= rot.x - 2 && t.x <= rot.x + (rot.w || 0) + 40 }));
+    cand.sort((a, b) => b.dentro - a.dentro || a.d - b.d);
+    if (cand[0] && cand[0].dentro) valor = cand[0].s;
+  }
+  // conferência: o total da nota é o maior valor do quadro de totais (linha do rótulo e a de cima)
+  const v2n = (x) => Number(String(x).replace(/\./g, "").replace(",", "."));
+  const bloco = rot ? it.filter((t) => t.p === rot.p && num(t) && t.y < rot.y + 30 && t.y > rot.y - 18) : [];
+  const maior = bloco.reduce((m, t) => Math.max(m, v2n(t.s)), 0);
+  const confere = valor != null && v2n(valor) >= maior - 0.005;
+  return { razao: dn.razao, doc: dn.doc, cnpj: dn.cnpj, valor: confere ? valor : null, valorLido: valor, maior, rotulo: rot ? rot.s.slice(0, 40) : null, cand: cand.slice(0, 4) };
 }
 
 export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20 }) {
@@ -220,14 +232,14 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
       if (!pdf.buf) { cont.erro++; log(`${tag}: ${pdf.motivo}`); await marca("erro", pdf.motivo); continue; }
       const arq = join(pasta, `NF_cobranca_${n + 1}.pdf`); writeFileSync(arq, pdf.buf);
       const nfd = await dadosNF(pdf.buf).catch((e) => ({ erro: m(e.message) }));
-      if (diag || nfd.erro) log(`${tag}: NF de cobrança · destinatário ${nfd.razao ? (nfd.doc === "cnpj" ? m(nfd.razao) : "(não é CNPJ)") : "não li"} · valor total ${nfd.valor ? "lido" : "não li"} ${nfd.erro || ""}`);
+      if (diag || nfd.erro) log(`${tag}: NF de cobrança · destinatário ${nfd.razao ? (nfd.doc === "cnpj" ? m(nfd.razao) : "(não é CNPJ)") : "não li"} · valor total ${nfd.valor || "não confere"} (lido ${nfd.valorLido} · maior do quadro ${nfd.maior} · rótulo "${nfd.rotulo}" · candidatos ${JSON.stringify(nfd.cand)}) ${nfd.erro || ""}`);
       await abrirTicket(p, d.ticket_deb);
       const fila = await filaDe(p);
       // etapa pela fila em que o débito está AGORA: Análise de débitos → SIM + PDF; Débitos - Dados de cobrança → valor total + transportadora da NF
       const etapa = FILA_DEB.test(fila) ? 1 : FILA_DADOS.test(fila) ? 2 : 0;
       if (!etapa) { cont.erro++; const m2 = `o débito está na fila "${fila}", não em Análise de débitos nem em Débitos - Dados de cobrança`; log(`${tag}: ${m(m2)}`); await marca("erro", m2); continue; }
       if (etapa === 1 && passou1(d) && !diag) { log(`${tag}: a 1ª ação já foi feita, mas o débito ainda está em Análise de débitos (pulo)`); continue; }
-      if (etapa === 2 && !nfd.valor) { cont.erro++; const m2 = "não consegui ler o valor total da NF de cobrança"; log(`${tag}: ${m2}`); await marca("erro", m2); continue; }
+      if (etapa === 2 && !nfd.valor) { cont.erro++; const m2 = `não consegui ler o valor total da NF de cobrança com segurança (lido ${nfd.valorLido}, maior valor do quadro ${nfd.maior})`; log(`${tag}: ${m2}`); await marca("erro", m2); continue; }
       // o que a tela mostra (só textos curtos de botões/rótulos, sem números e sem nomes)
       const estrutura = (onde) => p.evaluate((onde) => { const raiz = onde ? (document.querySelector("[role=dialog], .modal.show, .modal-dialog, .v-dialog--active, .el-dialog") || document.body) : document.body;
         const vis = (e) => e.getBoundingClientRect().width > 0;
