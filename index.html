@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=521">
+  <link rel="stylesheet" href="styles.css?v=522">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -47,6 +47,7 @@
       <button class="menu-item so-log" data-pagina="cobmassa" hidden><span class="menu-icone">📣</span>Cobrança em massa</button>
       <button class="menu-item so-log" data-pagina="retornos" hidden style="display:none"><span class="menu-icone">📣</span>Cobrança do dia <span id="menu-rt" class="menu-cont" hidden></span></button>
       <button class="menu-item so-log" data-pagina="reposicao"><span class="menu-icone">↻</span>Reposição</button>
+      <button class="menu-item so-log" data-pagina="debitos"><span class="menu-icone">💸</span>Débitos</button>
       <button class="menu-item so-log" data-pagina="at" hidden><span class="menu-icone">🛠</span>Assistência Técnica</button>
       <button class="menu-item so-log" data-pagina="alterar"><span class="menu-icone">✎</span>Severino</button>
       <button class="menu-item so-log" data-pagina="conferencia"><span class="menu-icone">☑</span>Conferência SSW</button>
@@ -849,6 +850,39 @@
     </main>
 
     <!-- ============ OCORRÊNCIAS ============ -->
+    <main class="conteudo" id="pagina-debitos" hidden>
+      <section class="filtros-cartao filtros-ger" aria-label="Filtros">
+        <span class="filtros-rot">⛉ Filtros</span>
+        <label>Busca<input id="db-busca" type="search" placeholder="Ticket, NF, transportadora ou solicitante"></label>
+        <label>Transportadora<select id="db-transp"><option value="">Todas</option></select></label>
+      </section>
+      <div class="titulo-pagina com-acoes">
+        <div>
+          <h1>Débitos</h1>
+          <p class="sub">Reposições do 360 e o ticket de débito vinculado. Entram na ação automática as reposições <b>criadas pelo Portal do Transportador</b>, <b>parciais</b> e com <b>solicitante fora da equipe</b> (Leonardo Casagrande, Eduardo Paulino, Gleciane e Brenda de Morais): no débito, "Será debitado da transportadora?" = <b>Não</b>, com o PDF da NF anexado.</p>
+          <p id="db-info" class="info-base">Abra a página para carregar.</p>
+        </div>
+        <div class="acoes-robo">
+          <button id="db-atualizar" class="btn amarelo" type="button" title="O robô lê as reposições em aberto no 360 (só leitura)">↻ Atualizar lista</button>
+          <button id="db-xl" class="btn contorno" type="button">⬇ Excel</button>
+        </div>
+      </div>
+      <section class="kpis" id="db-cards">
+        <button class="kpi ativa ambar" data-db="elegivel"><span class="kpi-rot">A fazer (entra na regra)</span><b class="kpi-num">0</b><small>portal · parcial · solicitante de fora</small></button>
+        <button class="kpi verde" data-db="feito"><span class="kpi-rot">Feitos</span><b class="kpi-num">0</b><small>débito respondido NÃO + PDF</small></button>
+        <button class="kpi vermelho" data-db="erro"><span class="kpi-rot">Erro na ação</span><b class="kpi-num">0</b><small>conferir à mão</small></button>
+        <button class="kpi roxo" data-db="semdeb"><span class="kpi-rot">Sem ticket de débito</span><b class="kpi-num">0</b><small>toda reposição precisa de um</small></button>
+        <button class="kpi azul" data-db="fora"><span class="kpi-rot">Fora da regra</span><b class="kpi-num">0</b><small>total, da equipe ou fora do portal</small></button>
+        <button class="kpi" data-db="todas"><span class="kpi-rot">Todas em aberto</span><b class="kpi-num">0</b><small>reposições abertas no 360</small></button>
+      </section>
+      <section class="cartao">
+        <h2 id="db-titulo">Reposições</h2>
+        <div class="tabela-wrap">
+          <table class="tabela-pedidos"><thead><tr><th>Reposição</th><th>NF</th><th>Transportadora</th><th>Criado via</th><th>Tipo</th><th>Solicitante</th><th>Débito</th><th>Situação</th></tr></thead><tbody id="db-linhas"></tbody></table>
+          <p id="db-vazio" class="vazio" hidden>Nada aqui.</p>
+        </div>
+      </section>
+    </main>
     <main class="conteudo" id="pagina-reclame" hidden>
       <section class="filtros-cartao filtros-ger ra-filtros" aria-label="Filtros">
         <span class="filtros-rot">⛉ Filtros</span>
@@ -1961,30 +1995,31 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=521"></script>
-  <script src="mapa-brasil.js?v=521"></script>
-  <script src="cidades-br.js?v=521"></script>
-  <script src="transp-analises.js?v=521"></script>
-  <script src="colunas.js?v=521"></script>
-  <script src="reclame.js?v=521"></script>
-  <script src="atraso10.js?v=521"></script>
-  <script src="troca-notas.js?v=521"></script>
-  <script src="app.js?v=521"></script>
-  <script src="ordenar.js?v=521"></script>
-  <script src="menu.js?v=521"></script>
-  <script src="ajuda.js?v=521"></script>
-  <script src="documentos.js?v=521"></script>
-  <script src="barrar.js?v=521"></script>
-  <script src="naoloc.js?v=521"></script>
-  <script src="faltas.js?v=521"></script>
-  <script src="repopre.js?v=521"></script>
-  <script src="at.js?v=521"></script>
-  <script src="motor.js?v=521"></script>
-  <script src="retornos-semana.js?v=521"></script>
-  <script src="links.js?v=521"></script>
-  <script src="cobranca-massa.js?v=521"></script>
-  <script src="gargalos.js?v=521"></script>
-  <script src="filas.js?v=521"></script>
-  <script src="filtros.js?v=521"></script>
+  <script src="config.js?v=522"></script>
+  <script src="mapa-brasil.js?v=522"></script>
+  <script src="cidades-br.js?v=522"></script>
+  <script src="transp-analises.js?v=522"></script>
+  <script src="colunas.js?v=522"></script>
+  <script src="reclame.js?v=522"></script>
+  <script src="debitos.js?v=522"></script>
+  <script src="atraso10.js?v=522"></script>
+  <script src="troca-notas.js?v=522"></script>
+  <script src="app.js?v=522"></script>
+  <script src="ordenar.js?v=522"></script>
+  <script src="menu.js?v=522"></script>
+  <script src="ajuda.js?v=522"></script>
+  <script src="documentos.js?v=522"></script>
+  <script src="barrar.js?v=522"></script>
+  <script src="naoloc.js?v=522"></script>
+  <script src="faltas.js?v=522"></script>
+  <script src="repopre.js?v=522"></script>
+  <script src="at.js?v=522"></script>
+  <script src="motor.js?v=522"></script>
+  <script src="retornos-semana.js?v=522"></script>
+  <script src="links.js?v=522"></script>
+  <script src="cobranca-massa.js?v=522"></script>
+  <script src="gargalos.js?v=522"></script>
+  <script src="filas.js?v=522"></script>
+  <script src="filtros.js?v=522"></script>
 </body>
 </html>

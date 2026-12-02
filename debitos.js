@@ -1,0 +1,86 @@
+// Débitos (Brenda 02/12): reposições do 360 e o ticket de débito vinculado.
+// Regra da ação automática: reposição criada pelo Portal do Transportador (via "ccp"), PARCIAL, solicitante fora da equipe
+// (Leonardo Casagrande, Eduardo Paulino, Gleciane, Brenda de Morais) → no débito: "Será debitado da transportadora?" = NÃO + PDF da NF.
+// A lista vem do robô "debitos-lista" (API do 360, só leitura) na tabela debitos (parte 120).
+(function () {
+  const $ = (id) => document.getElementById(id);
+  if (!$("pagina-debitos")) return;
+  const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (n) => Number(n || 0).toLocaleString("pt-BR");
+  const dh = (v) => (v ? new Date(v).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "");
+  const toast = (msg, erro) => { const t = $("toast"); if (!t) return alert(msg); t.textContent = msg; t.classList.toggle("erro", !!erro); t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 5000); };
+  const sb = () => { const c = window.__sb; if (!c) throw new Error("Entre no painel de novo (sessão expirada)."); return c; };
+  const EQUIPE = /leonardo\s+casagrande|eduardo\s+paulino|gleciane|brenda\s+de\s+morais/i;
+  const TK = (id) => id ? `<a href="https://appv2.360multi.com/tickets/${encodeURIComponent(id)}" target="_blank" rel="noopener noreferrer">#${esc(id)} ↗</a>` : "—";
+  let L = [], carregado = false, card = "elegivel";
+
+  // por que entra (ou não) na ação automática
+  const regra = (d) => {
+    const fora = [];
+    if (d.via !== "ccp") fora.push(d.via ? "não foi criada pelo portal" : "sem informação de origem");
+    if (!/parcial/i.test(d.tipo_rep || "")) fora.push(d.tipo_rep ? "reposição " + String(d.tipo_rep).toLowerCase() : "sem tipo (parcial/total)");
+    if (!d.solicitante) fora.push("sem solicitante"); else if (EQUIPE.test(d.solicitante)) fora.push("solicitante da equipe");
+    if (!d.ticket_deb) fora.push("sem ticket de débito");
+    return fora;
+  };
+  const CARDS = {
+    elegivel: (d) => d.na_lista && !regra(d).length && d.acao_status !== "feito",
+    feito: (d) => d.acao_status === "feito",
+    erro: (d) => d.acao_status === "erro",
+    semdeb: (d) => d.na_lista && !d.ticket_deb,
+    fora: (d) => d.na_lista && regra(d).length > 0,
+    todas: (d) => d.na_lista,
+  };
+  const passa = (d) => {
+    if (!CARDS[card](d)) return false;
+    const t = $("db-transp").value; if (t && d.transportadora !== t) return false;
+    const b = $("db-busca").value.trim().toLowerCase();
+    if (b && ![d.ticket_rep, d.ticket_deb, d.nf, d.transportadora, d.solicitante].some((x) => String(x ?? "").toLowerCase().includes(b))) return false;
+    return true;
+  };
+
+  async function carregar() {
+    $("db-info").textContent = "Carregando…";
+    const out = [];
+    for (let de = 0; ; de += 1000) {
+      const { data, error } = await sb().from("debitos").select("*").order("ticket_rep", { ascending: false }).range(de, de + 999);
+      if (error) { $("db-info").innerHTML = /debitos|PGRST205|schema cache/i.test(error.message) ? "Para usar esta aba, rode a <b>parte 120</b> no Supabase." : esc(error.message); return; }
+      out.push(...data); if (data.length < 1000) break;
+    }
+    L = out; carregado = true;
+    const ult = L.reduce((m, d) => (d.visto_em > m ? d.visto_em : m), "");
+    $("db-info").textContent = L.length ? `${fmt(L.filter((d) => d.na_lista).length)} reposições em aberto no 360 · lista atualizada pelo robô em ${dh(ult)}` : "Ainda sem lista. Clique em ↻ Atualizar lista (o robô lê as reposições no 360; leva uns minutos).";
+    const sel = $("db-transp"), atual = sel.value, ts = [...new Set(L.map((d) => d.transportadora).filter(Boolean))].sort();
+    sel.innerHTML = `<option value="">Todas</option>` + ts.map((t) => `<option${t === atual ? " selected" : ""}>${esc(t)}</option>`).join("");
+    desenhar();
+  }
+  function desenhar() {
+    document.querySelectorAll("#db-cards [data-db]").forEach((b) => { b.querySelector(".kpi-num").textContent = fmt(L.filter(CARDS[b.dataset.db]).length); b.classList.toggle("ativa", b.dataset.db === card); });
+    const F = L.filter(passa);
+    $("db-titulo").textContent = `${document.querySelector(`#db-cards [data-db="${card}"] .kpi-rot`).textContent} (${fmt(F.length)})`;
+    $("db-vazio").hidden = F.length > 0;
+    $("db-linhas").innerHTML = F.slice(0, 500).map((d) => { const r = regra(d);
+      const st = d.acao_status === "feito" ? `<span class="chip verde">✓ feito ${esc(dh(d.acao_em))}</span>` : d.acao_status === "erro" ? `<span class="chip vermelho" title="${esc(d.acao_msg || "")}">⚠ erro</span><div class="s">${esc((d.acao_msg || "").slice(0, 90))}</div>`
+        : d.acao_status === "teste_ok" ? `<span class="chip azul">teste ok</span>` : !r.length ? `<span class="chip ambar">a fazer: débito = NÃO + PDF</span>` : `<span class="s">${esc(r.join(" · "))}</span>`;
+      return `<tr><td>${TK(d.ticket_rep)}<div class="s">${esc(d.fila_rep || "")}</div></td><td><b>${esc(d.nf || "—")}</b></td><td>${esc(d.transportadora || "—")}</td>
+        <td>${d.via === "ccp" ? "Portal" : esc(d.via || "—")}</td><td>${esc(d.tipo_rep || "—")}</td><td>${d.solicitante ? esc(d.solicitante) + (EQUIPE.test(d.solicitante) ? ' <span class="chip cinza">equipe</span>' : "") : "—"}</td>
+        <td>${TK(d.ticket_deb)}${d.fila_deb || d.status_deb ? `<div class="s">${esc(d.fila_deb || d.status_deb)}</div>` : ""}</td><td>${st}</td></tr>`; }).join("")
+      + (F.length > 500 ? `<tr><td colspan="8" class="s">Mostrando 500 de ${fmt(F.length)}. Use os filtros.</td></tr>` : "");
+  }
+  $("db-cards").addEventListener("click", (e) => { const b = e.target.closest("[data-db]"); if (!b) return; card = b.dataset.db; desenhar(); });
+  $("db-transp").addEventListener("change", desenhar);
+  let espera; $("db-busca").addEventListener("input", () => { clearTimeout(espera); espera = setTimeout(desenhar, 200); });
+  $("db-atualizar").addEventListener("click", async () => {
+    const { error } = await sb().rpc("rodar_robo_debitos", { p_modo: "debitos-lista" });
+    if (error) return toast(/rodar_robo_debitos|PGRST202/i.test(error.message) ? "Rode a parte 120 no Supabase." : "Não foi: " + error.message, true);
+    toast("Robô chamado. Ele lê as reposições no 360 e a lista atualiza em alguns minutos.");
+    let n = 0; const t = setInterval(async () => { if (++n > 20 || $("pagina-debitos").hidden) return clearInterval(t); await carregar(); }, 60000);
+  });
+  $("db-xl").addEventListener("click", () => {
+    const F = L.filter(passa);
+    const ws = XLSX.utils.aoa_to_sheet([["Ticket reposição", "Fila reposição", "NF", "Transportadora", "Criado via", "Tipo", "Solicitante", "Ticket débito", "Fila débito", "Regra", "Ação", "Ação em", "Mensagem"]]
+      .concat(F.map((d) => [d.ticket_rep, d.fila_rep, d.nf, d.transportadora, d.via === "ccp" ? "Portal do Transportador" : d.via, d.tipo_rep, d.solicitante, d.ticket_deb, d.fila_deb || d.status_deb, regra(d).join(" · ") || "entra na ação automática", d.acao_status, dh(d.acao_em), d.acao_msg])));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Débitos"); XLSX.writeFile(wb, `Debitos ${new Date().toISOString().slice(0, 10)}.xlsx`);
+  });
+  new MutationObserver(() => { if (!$("pagina-debitos").hidden && window.__sb) carregar(); }).observe($("pagina-debitos"), { attributes: true, attributeFilter: ["hidden"] });
+})();

@@ -82,3 +82,55 @@ export async function diagDebito({ chamar, log, ctx }) {
   }
   log("diag-debito: fim (nada foi gravado nem clicado em Sim/Não)");
 }
+
+// ---------- lista (só leitura no 360; grava na tabela debitos, parte 120) ----------
+async function apiMulti360(ctx, log) {
+  let auth = null, raiz = null;
+  ctx.on("request", (q) => { const h = q.headers(); if (/backend\./.test(q.url()) && /\/tickets/.test(q.url()) && h.authorization) { auth = h.authorization; const u = new URL(q.url()); raiz = u.origin + u.pathname.replace(/\/tickets.*$/, ""); } });
+  const p = await entrarMulti360(ctx, log); await p.waitForTimeout(6000);
+  if (!auth) { await p.reload().catch(() => {}); await p.waitForTimeout(6000); }
+  if (!auth) throw new Error("não peguei o acesso da API do 360");
+  const get = async (cam, t = 0) => {
+    const r = await ctx.request.get(raiz + cam, { headers: { authorization: auth, accept: "application/json" }, timeout: 45000 }).catch(() => null);
+    const st = r ? r.status() : 0;
+    if (st === 401 && t < 2) { const a = auth; await p.reload().catch(() => {}); for (let k = 0; k < 30 && auth === a; k++) await p.waitForTimeout(500); return get(cam, t + 1); }
+    if ((st === 0 || st === 429 || st >= 500) && t < 3) { await new Promise((ok) => setTimeout(ok, 2500 * (t + 1))); return get(cam, t + 1); }
+    if (st !== 200) throw new Error("API " + st);
+    return r.json();
+  };
+  return { p, get };
+}
+export async function listarDebitos({ chamar, log, ctx }) {
+  const rep = [];
+  for (let de = 0; ; de += 1000) { const b = await chamar(`tk360?select=ticket_id,nf,transp,fila,status,criado&tipo=ilike.Reposi*&na_lista=eq.true&order=ticket_id&offset=${de}&limit=1000`); rep.push(...b); if (b.length < 1000) break; }
+  log(`debitos: ${rep.length} tickets de Reposição em aberto (tk360)`);
+  const { get } = await apiMulti360(ctx, log);
+  const linhas = [], agora = new Date().toISOString(); let erros = 0;
+  const cont = { portal: 0, parcial: 0, foraEquipe: 0, comDebito: 0 };
+  let i = 0;
+  await Promise.all(Array.from({ length: 6 }, async () => { while (i < rep.length) { const t = rep[i++];
+    const r = { ticket_rep: Number(t.ticket_id), nf: t.nf || null, transportadora: t.transp || null, fila_rep: t.fila || null, status_rep: t.status || null, criado: t.criado || null, visto_em: agora, na_lista: true,
+      via: null, tipo_rep: null, motivo_rep: null, solicitante: null, criado_por: null, ticket_deb: null };
+    try {
+      const [tl, ev] = await Promise.all([get(`/tickets/${t.ticket_id}/timeline`).catch(() => []), get(`/tickets/${t.ticket_id}/events`).catch(() => [])]);
+      const v0 = (Array.isArray(tl) ? tl : []).slice().sort((a, b) => String(a.ticket_created_date || "").localeCompare(String(b.ticket_created_date || "")))[0] || {};
+      r.via = v0.via || null; r.criado_por = v0.ticket_created_by && (v0.ticket_created_by.name || v0.ticket_created_by) || null;
+      for (const e of Array.isArray(ev) ? ev : []) { const x = e.event || {};
+        if (e.type === "reposition" && !r.tipo_rep) { r.tipo_rep = x.type || null; r.motivo_rep = x.reason != null ? String(x.reason) : null; r.solicitante = e.user && (e.user.name || e.user) || null; }
+        if (e.type === "create_side_ticket" && x.side_ticket && !r.ticket_deb) r.ticket_deb = Number(x.side_ticket); }
+      if (typeof r.criado_por === "object") r.criado_por = null; if (typeof r.solicitante === "object") r.solicitante = null;
+      if (r.via === "ccp") cont.portal++; if (/parcial/i.test(r.tipo_rep || "")) cont.parcial++; if (r.solicitante && !EQUIPE.test(r.solicitante)) cont.foraEquipe++; if (r.ticket_deb) cont.comDebito++;
+    } catch (e) { erros++; }
+    linhas.push(r); } }));
+  // fila do ticket de débito (pela tk360; fora dela = fechado ou ainda não lido)
+  const debs = [...new Set(linhas.map((r) => r.ticket_deb).filter(Boolean))], fila = new Map();
+  for (let k = 0; k < debs.length; k += 150) (await chamar(`tk360?select=ticket_id,fila,status,na_lista&ticket_id=in.(${debs.slice(k, k + 150).join(",")})`).catch(() => [])).forEach((x) => fila.set(Number(x.ticket_id), x));
+  linhas.forEach((r) => { const f = r.ticket_deb ? fila.get(r.ticket_deb) : null; r.fila_deb = f ? f.fila : null; r.status_deb = f ? (f.na_lista ? f.status : "fechado") : (r.ticket_deb ? "não lido" : null); });
+  for (let k = 0; k < linhas.length; k += 200) await chamar("debitos", "POST", linhas.slice(k, k + 200), { Prefer: "resolution=merge-duplicates,return=minimal" });
+  // o que saiu da lista do 360 (fechado) fica guardado, marcado fora da lista
+  const ids = new Set(linhas.map((r) => r.ticket_rep));
+  const antigos = await chamar("debitos?select=ticket_rep&na_lista=eq.true&limit=5000").catch(() => []);
+  const sair = antigos.map((x) => x.ticket_rep).filter((x) => !ids.has(Number(x)));
+  for (let k = 0; k < sair.length; k += 150) await chamar(`debitos?ticket_rep=in.(${sair.slice(k, k + 150).join(",")})`, "PATCH", { na_lista: false });
+  log(`debitos: ${linhas.length} lidos · via portal ${cont.portal} · parcial ${cont.parcial} · solicitante fora da equipe ${cont.foraEquipe} · com débito ${cont.comDebito} · erros ${erros} · saíram ${sair.length}`);
+}

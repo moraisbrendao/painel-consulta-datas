@@ -5387,3 +5387,52 @@ end $$;
 revoke all on function public.link_chaves(text, text[]) from public;
 grant execute on function public.link_chaves(text, text[]) to anon, authenticated;
 notify pgrst, 'reload schema';
+
+-- parte 120 (Brenda 02/12): aba Débitos — reposições do 360 (lidas pela API pelo robô "debitos-lista") e o ticket de débito vinculado
+create table if not exists public.debitos (
+  ticket_rep      bigint primary key,           -- ticket de Reposição
+  nf              text,
+  transportadora  text,
+  fila_rep        text,
+  status_rep      text,
+  criado          timestamptz,
+  via             text,                         -- 'ccp' = Portal do Transportador
+  tipo_rep        text,                         -- Parcial / Total (evento da reposição)
+  motivo_rep      text,
+  solicitante     text,                         -- quem fez a reposição no portal (usuário do evento)
+  criado_por      text,                         -- "Criado por" da linha do tempo
+  ticket_deb      bigint,                       -- ticket de débito (ticket paralelo)
+  fila_deb        text,
+  status_deb      text,
+  acao_status     text,                         -- null | pendente | teste_ok | feito | erro
+  acao_msg        text,
+  acao_em         timestamptz,
+  acao_por        text,
+  visto_em        timestamptz default now(),
+  na_lista        boolean default true
+);
+alter table public.debitos enable row level security;
+revoke all on public.debitos from anon;
+grant select, insert, update on public.debitos to authenticated;
+drop policy if exists "logistica cuida" on public.debitos;
+create policy "logistica cuida" on public.debitos for all to authenticated using ((select not public.e_sac())) with check ((select not public.e_sac()));
+
+-- botão "Atualizar lista" na aba Débitos
+create or replace function public.rodar_robo_debitos(p_modo text default 'debitos-lista')
+returns void language plpgsql security definer set search_path = public as $$
+declare tk text;
+begin
+  if auth.uid() is null or public.e_sac() then raise exception 'Sem permissão.'; end if;
+  if p_modo not in ('debitos-lista') then raise exception 'Modo inválido.'; end if;
+  begin select decrypted_secret into tk from vault.decrypted_secrets where name = 'github_robo_token' limit 1;
+  exception when others then tk := null; end;
+  if tk is null then raise exception 'Falta o token do robô no Supabase (github_robo_token).'; end if;
+  perform net.http_post(
+    url := 'https://api.github.com/repos/moraisbrendao/painel-consulta-datas/actions/workflows/robo-ssw.yml/dispatches',
+    headers := jsonb_build_object('Authorization', 'Bearer ' || tk, 'Accept', 'application/vnd.github+json',
+                                  'User-Agent', 'painel-preventivo', 'Content-Type', 'application/json'),
+    body := jsonb_build_object('ref', 'main', 'inputs', jsonb_build_object('modo', p_modo)));
+end $$;
+revoke all on function public.rodar_robo_debitos(text) from public, anon;
+grant execute on function public.rodar_robo_debitos(text) to authenticated;
+notify pgrst, 'reload schema';
