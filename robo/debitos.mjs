@@ -163,7 +163,8 @@ async function pdfCobranca(p, nfOriginal) {
 
 export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20 }) {
   const { writeFileSync, mkdtempSync } = await import("node:fs"); const { tmpdir } = await import("node:os"); const { join } = await import("node:path");
-  const alvo = String(process.env.TRANSP || "").replace(/^(teste|real):?/, "").replace(/^h:/, "");
+  const diag = /^diag/i.test(String(process.env.TRANSP || "")); if (diag) teste = true;
+  const alvo = String(process.env.TRANSP || "").replace(/^diag:?/i, "").replace(/^(teste|real):?/, "").replace(/^h:/, "");
   let L = (await chamar("debitos?select=*&na_lista=eq.true&order=ticket_rep&limit=5000")).filter(elegivel);
   if (/^[0-9a-f]{16}$/.test(alvo)) L = L.filter((d) => h16(d.ticket_rep) === alvo);
   L = L.sort((a, b) => (a.acao_status === "erro") - (b.acao_status === "erro")).slice(0, limite);
@@ -182,13 +183,21 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
       await abrirTicket(p, d.ticket_deb);
       const fila = await filaDe(p);
       if (!FILA_DEB.test(fila)) { cont.erro++; const m2 = `o débito está na fila "${fila}", não em Emissão - Nota de cobrança`; log(`${tag}: ${m2.replace(/\d{3,}/g, "#")}`); await marca("erro", m2); continue; }
-      await p.getByRole("button", { name: /executar a[cç][aã]o no ticket/i }).first().click();
+      // o que a tela mostra (só textos curtos de botões/rótulos, sem números e sem nomes)
+      const estrutura = (onde) => p.evaluate((onde) => { const raiz = onde ? (document.querySelector("[role=dialog], .modal.show, .modal-dialog, .v-dialog--active, .el-dialog") || document.body) : document.body;
+        const vis = (e) => e.getBoundingClientRect().width > 0;
+        const tx = (sel) => [...new Set([...raiz.querySelectorAll(sel)].filter(vis).map((e) => (e.innerText || e.value || "").trim().replace(/\s+/g, " ")).filter((t) => t && t.length <= 45 && !/\bpor\s+[A-ZÁÉÍÓÚ]/.test(t)))].slice(0, 40);
+        return { dialogo: raiz !== document.body, botoes: tx("button, [role=button], a.btn"), rotulos: tx("label, legend, h1, h2, h3, h4, h5, .modal-title, [role=radio]") }; }, onde).then((o) => JSON.stringify(o).replace(/\d{3,}/g, "#")).catch((e) => "erro " + m(e.message));
+      const botao = p.getByRole("button", { name: /executar a[cç][aã]o/i }).first();
+      if (!(await botao.count()) || !(await botao.isVisible().catch(() => false))) { log(`${tag}: sem botão "Executar ação" · tela ${await estrutura(false)}`); cont.erro++; await marca("erro", "o débito não tem o botão Executar ação (ação já feita?)"); continue; }
+      await botao.click(); await p.waitForTimeout(2500);
+      if (diag) log(`${tag}: depois de clicar em Executar ação · ${await estrutura(true)}`);
       const t = p.getByText(PERGUNTA).last();
       try { await t.waitFor({ timeout: 20000 }); }
       catch {
-        const outra = await p.evaluate(() => { const h = [...document.querySelectorAll("body *")].find((e) => e.children.length === 0 && /\?\s*$/.test((e.textContent || "").trim()) && e.getBoundingClientRect().width > 0); return h ? h.textContent.trim().slice(0, 80) : ""; }).catch(() => "");
+        log(`${tag}: não achei a pergunta · ${await estrutura(true)}`);
         const c = p.getByRole("button", { name: /^\s*cancelar\s*$/i }).last(); if (await c.count()) await c.click().catch(() => {}); else await p.keyboard.press("Escape").catch(() => {});
-        cont.erro++; const m2 = `a pergunta da ação é "${outra || "outra"}", não "Será debitado da transportadora?"`; log(`${tag}: ${m(m2)}`); await marca("erro", m2); continue;
+        cont.erro++; const m2 = `não apareceu a pergunta "Será debitado da transportadora?" depois de Executar ação`; await marca("erro", m2); continue;
       }
       const caixa = t.locator("xpath=ancestor::*[.//textarea and count(.//button) >= 2][1]");
       await caixa.locator("input[type=file]").first().setInputFiles(arq); await p.waitForTimeout(3000);
