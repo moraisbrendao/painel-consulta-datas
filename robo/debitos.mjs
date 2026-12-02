@@ -212,7 +212,7 @@ function bateTransp(op, razao, termo) {
   if (k.length && k.every((w) => new RegExp(`\\b${w}\\b`).test(o))) return true;
   const t = semAc(termo); return t.length >= 2 && new RegExp(`(^|\\s)${t}(\\s|$)`).test(o);
 }
-const filaDe = (p) => p.evaluate(() => (document.body.innerText.match(/Atribu[ií]do Fila:\s*([^\n]+)/i) || [])[1] || "").then((x) => x.trim());
+const filaDe = async (p) => { for (let k = 0; k < 6; k++) { const f = await p.evaluate(() => (document.body.innerText.match(/Atribu[ií]do Fila:\s*([^\n]+)/i) || [])[1] || "").then((x) => x.trim()).catch(() => ""); if (f) return f; await p.waitForTimeout(2500); } return ""; };
 
 // PDF da NF de cobrança no ticket de reposição: um PDF de NF-e cuja nota é diferente da NF original. Mais de uma diferente → conferir à mão.
 async function pdfCobranca(p, nfOriginal, tk, avisa) {
