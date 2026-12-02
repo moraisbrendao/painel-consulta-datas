@@ -106,15 +106,15 @@ export async function listarDebitos({ chamar, log, ctx }) {
   log(`debitos: ${rep.length} tickets de Reposição em aberto (tk360)`);
   const { get } = await apiMulti360(ctx, log);
   const linhas = [], agora = new Date().toISOString(); let erros = 0;
-  const cont = { portal: 0, parcial: 0, foraEquipe: 0, comDebito: 0 };
+  const cont = { portal: 0, parcial: 0, foraEquipe: 0, comDebito: 0 }; const vias = {};
   let i = 0;
   await Promise.all(Array.from({ length: 6 }, async () => { while (i < rep.length) { const t = rep[i++];
     const r = { ticket_rep: Number(t.ticket_id), nf: t.nf || null, transportadora: t.transp || null, fila_rep: t.fila || null, status_rep: t.status || null, criado: t.criado || null, visto_em: agora, na_lista: true,
       via: null, tipo_rep: null, motivo_rep: null, solicitante: null, criado_por: null, ticket_deb: null };
     try {
       const [tl, ev] = await Promise.all([get(`/tickets/${t.ticket_id}/timeline`).catch(() => []), get(`/tickets/${t.ticket_id}/events`).catch(() => [])]);
-      const v0 = (Array.isArray(tl) ? tl : []).slice().sort((a, b) => String(a.ticket_created_date || "").localeCompare(String(b.ticket_created_date || "")))[0] || {};
-      r.via = v0.via || null; r.criado_por = v0.ticket_created_by && (v0.ticket_created_by.name || v0.ticket_created_by) || null;
+      const tla = Array.isArray(tl) ? tl : [], v0 = tla[0] || {};
+      r.via = (tla.find((v) => v.via) || {}).via || null; vias[String(r.via)] = (vias[String(r.via)] || 0) + 1; r.criado_por = v0.ticket_created_by && (v0.ticket_created_by.name || v0.ticket_created_by) || null;
       for (const e of Array.isArray(ev) ? ev : []) { const x = e.event || {};
         if (e.type === "reposition" && !r.tipo_rep) { r.tipo_rep = x.type || null; r.motivo_rep = x.reason != null ? String(x.reason) : null; r.solicitante = e.user && (e.user.name || e.user) || null; }
         if (e.type === "create_side_ticket" && x.side_ticket && !r.ticket_deb) r.ticket_deb = Number(x.side_ticket); }
@@ -132,6 +132,7 @@ export async function listarDebitos({ chamar, log, ctx }) {
   const antigos = await chamar("debitos?select=ticket_rep&na_lista=eq.true&limit=5000").catch(() => []);
   const sair = antigos.map((x) => x.ticket_rep).filter((x) => !ids.has(Number(x)));
   for (let k = 0; k < sair.length; k += 150) await chamar(`debitos?ticket_rep=in.(${sair.slice(k, k + 150).join(",")})`, "PATCH", { na_lista: false });
+  log(`debitos: valores de "via" ${JSON.stringify(vias)}`);
   log(`debitos: ${linhas.length} lidos · via portal ${cont.portal} · parcial ${cont.parcial} · solicitante fora da equipe ${cont.foraEquipe} · com débito ${cont.comDebito} · erros ${erros} · saíram ${sair.length}`);
 }
 
