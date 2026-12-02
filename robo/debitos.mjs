@@ -175,14 +175,16 @@ export async function listarDebitos({ chamar, log, ctx }) {
   const APEL = await chamar("apelidos_transp?select=apelido,chave").catch(() => []);
   const cand = linhas.filter((r) => { const a = ant.get(r.ticket_rep) || {}; r.nf_cob = a.nf_cob || null;
     return !r.nf_cob && r.via === "ccp" && /parcial/i.test(r.tipo_rep || "") && r.solicitante && !EQUIPE.test(r.solicitante) && r.ticket_deb && !(a.acao_status === "feito" && !/^SIM com/.test(a.acao_msg || "")); });
-  let j2 = 0, comNF = 0;
+  let j2 = 0, comNF = 0, nUrls = 0; const chavesFile = {};
   await Promise.all(Array.from({ length: 4 }, async () => { while (j2 < cand.length) { const r = cand[j2++];
     try { const [cm, ev] = await Promise.all([get(`/tickets/${r.ticket_rep}/comments`).catch(() => []), get(`/tickets/${r.ticket_rep}/events`).catch(() => [])]);
       const arr = (x) => Array.isArray(x) ? x : x && (x.comments || x.data || x.items) || [];
-      const { achados } = await escolherNF(ctx, [...urlsDe(arr(cm)), ...urlsDe(arr(ev))], r.nf, auth(), APEL);
+      const us = [...urlsDe(arr(cm)), ...urlsDe(arr(ev))]; nUrls += us.length;
+      for (const c of arr(cm)) if (c.file && typeof c.file === "object") Object.keys(c.file).forEach((k) => { chavesFile[k] = (chavesFile[k] || 0) + 1; }); else if (typeof c.file === "string") chavesFile["(texto)"] = (chavesFile["(texto)"] || 0) + 1;
+      const { achados } = await escolherNF(ctx, us, r.nf, auth(), APEL);
       if (achados.size === 1) { r.nf_cob = String([...achados.keys()][0]); comNF++; }
     } catch (_) {} } }));
-  log(`debitos: NF de cobrança (em nome da TP) — conferidos ${cand.length}, com NF ${comNF}`);
+  log(`debitos: NF de cobrança (em nome da TP) — conferidos ${cand.length}, com NF ${comNF} · anexos (não foto) pela API ${nUrls} · formato do campo file ${JSON.stringify(chavesFile)}`);
   try { await chamar("debitos?select=nf_cob&limit=1"); } catch (_) { log("debitos: falta a coluna nf_cob (parte 122) — gravo sem ela"); linhas.forEach((r) => delete r.nf_cob); }
   for (let k = 0; k < linhas.length; k += 200) await chamar("debitos", "POST", linhas.slice(k, k + 200), { Prefer: "resolution=merge-duplicates,return=minimal" });
   // o que saiu da lista do 360 (fechado) fica guardado, marcado fora da lista
