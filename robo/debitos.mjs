@@ -265,6 +265,7 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
     const d = um[0]; log(`debitos-acao: caso pedido · via ${d.via} · tipo ${d.tipo_rep} · solicitante ${d.solicitante ? (EQUIPE.test(d.solicitante) ? "equipe" : "fora da equipe") : "vazio"} · tem débito ${!!d.ticket_deb} · fila do débito ${m(d.fila_deb)} · elegível ${elegivel(d)}`);
     L = teste ? um.filter((d) => d.ticket_deb) : um.filter(elegivel);
   }
+  if (!/^[0-9a-f]{16}$/.test(alvo)) L = L.filter((d) => d.nf_cob || passou1(d));   // rodada normal: só quem já tem a NF de cobrança (card A fazer)
   L = L.sort((a, b) => (!a.nf_cob) - (!b.nf_cob) || (a.acao_status === "erro") - (b.acao_status === "erro")).slice(0, limite);
   log(`debitos-acao${teste ? " (TESTE: clica em Cancelar)" : ""}: ${L.length} caso(s)`);
   if (!L.length) return;
@@ -328,7 +329,8 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
           const ok = ops.filter((o) => bateTransp(o, nfd.razao, tm));
           // mesma transportadora com MATRIZ e Filial: o CNPJ do destinatário decide (…/0001-.. = matriz; outro = filial)
           let ok2 = ok;
-          if (ok.length > 1 && nfd.cnpj && nfd.cnpj.length === 14) { const matriz = nfd.cnpj.slice(8, 12) === "0001"; ok2 = ok.filter((o) => matriz ? /\bMATRIZ\b/i.test(semAc(o)) : /\bFILIAL\b/i.test(semAc(o))); if (diag) log(`${tag}: CNPJ da NF é de ${matriz ? "MATRIZ" : "FILIAL"} → ${ok2.length} opção(ões)`); }
+          if (ok.length > 1 && nfd.cnpj && nfd.cnpj.length === 14) { const matriz = nfd.cnpj.slice(8, 12) === "0001"; ok2 = ok.filter((o) => matriz ? /\bMATRIZ\b/i.test(semAc(o)) : /\bFILIAL\b/i.test(semAc(o)));
+            if (matriz && !ok2.length) ok2 = ok.filter((o) => !/\bFILIAL\b/i.test(semAc(o)));   /* sem "MATRIZ" na lista: a que não é filial (ex.: "… Standard") */ if (diag) log(`${tag}: CNPJ da NF é de ${matriz ? "MATRIZ" : "FILIAL"} → ${ok2.length} opção(ões)`); }
           if (ok2.length === 1 || (ok2.length > 1 && ok2.every((o) => semAc(o) === semAc(ok2[0])))) { escolha = ok2[0]; break; }
         }
         if (diag || !escolha) log(`${tag}: transportadora da NF "${m(nfd.razao)}" · opções ${m(vistas.join(" ; ")).slice(0, 80)}${vistas.join(" ; ").length > 80 ? "…" : ""}`);
