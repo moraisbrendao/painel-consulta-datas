@@ -137,10 +137,10 @@ export async function listarDebitos({ chamar, log, ctx }) {
 }
 
 // ---------- ação no débito (Brenda 02/12): "Será debitado da transportadora?" → PDF da NF de cobrança → SIM ----------
-// teste = faz tudo e clica em Cancelar. Só pega: na lista, via portal, parcial, solicitante fora da equipe, débito na fila "Emissão - Nota de cobrança".
+// teste = faz tudo e clica em Cancelar. Só pega: na lista, via portal, parcial, solicitante fora da equipe, débito na fila "Análise de débitos".
 const CRED_REPO = () => (process.env.MULTI360_EMAIL_EDUARDO && process.env.MULTI360_SENHA_EDUARDO ? { email: process.env.MULTI360_EMAIL_EDUARDO, senha: process.env.MULTI360_SENHA_EDUARDO, nome: "Eduardo (reposições)" } : undefined);
 export const PERGUNTA = /ser[aá]\s+debitado\s+da\s+transportadora\s*\?/i;
-const FILA_DEB = /emiss[aã]o\s*-?\s*nota\s+de\s+cobran/i;
+const FILA_DEB = /an[aá]lise\s+de\s+d[eé]bitos/i;
 export const elegivel = (d) => d.na_lista && d.via === "ccp" && /parcial/i.test(d.tipo_rep || "") && d.solicitante && !EQUIPE.test(d.solicitante) && d.ticket_deb && FILA_DEB.test(d.fila_deb || "") && d.acao_status !== "feito";
 const filaDe = (p) => p.evaluate(() => (document.body.innerText.match(/Atribu[ií]do Fila:\s*([^\n]+)/i) || [])[1] || "").then((x) => x.trim());
 
@@ -189,7 +189,7 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
       await abrirTicket(p, d.ticket_deb);
       const fila = await filaDe(p);
       if (!FILA_DEB.test(fila) && diag) log(`${tag}: fila do débito "${m(fila)}" (diag: sigo mesmo assim, só até Cancelar)`);
-      else if (!FILA_DEB.test(fila)) { cont.erro++; const m2 = `o débito está na fila "${fila}", não em Emissão - Nota de cobrança`; log(`${tag}: ${m2.replace(/\d{3,}/g, "#")}`); await marca("erro", m2); continue; }
+      else if (!FILA_DEB.test(fila)) { cont.erro++; const m2 = `o débito está na fila "${fila}", não em Análise de débitos`; log(`${tag}: ${m2.replace(/\d{3,}/g, "#")}`); await marca("erro", m2); continue; }
       // o que a tela mostra (só textos curtos de botões/rótulos, sem números e sem nomes)
       const estrutura = (onde) => p.evaluate((onde) => { const raiz = onde ? (document.querySelector("[role=dialog], .modal.show, .modal-dialog, .v-dialog--active, .el-dialog") || document.body) : document.body;
         const vis = (e) => e.getBoundingClientRect().width > 0;

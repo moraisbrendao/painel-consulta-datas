@@ -20,7 +20,7 @@
     if (d.via !== "ccp") fora.push(d.via ? "não foi criada pelo portal" : "sem informação de origem");
     if (!/parcial/i.test(d.tipo_rep || "")) fora.push(d.tipo_rep ? "reposição " + String(d.tipo_rep).toLowerCase() : "sem tipo (parcial/total)");
     if (!d.solicitante) fora.push("sem solicitante"); else if (EQUIPE.test(d.solicitante)) fora.push("solicitante da equipe");
-    if (!d.ticket_deb) fora.push("sem ticket de débito");
+    if (!d.ticket_deb) fora.push("sem ticket de débito"); else if (d.acao_status !== "feito" && !/an[aá]lise\s+de\s+d[eé]bitos/i.test(d.fila_deb || "")) fora.push("débito fora da fila Análise de débitos");
     return fora;
   };
   const CARDS = {
