@@ -3854,7 +3854,7 @@ ${extra}
       const quem = t.responsavel ? `<span class="chip ${t.responsavel === eu ? "ambar" : "cinza"}">${esc(t.responsavel.split("@")[0])}</span> <button class="btn mini contorno" data-voltar="${esc(t.ticket)}" title="Tira o ticket de Em andamento e volta para A fazer (o erro do robô continua aparecendo)">↩ A fazer</button>` : `<button class="btn mini" data-pegar="${esc(t.ticket)}">Pegar</button>`;
       const errRobo = t.robo_status === "erro" ? `<div class="tn-err-linha txt-vermelho">⚠ ${esc(String(t.robo_msg || "O robô não conseguiu.").slice(0, 140))}</div>` : "";
       return `<tr class="clicavel${aberto ? " aberta" : ""}" data-tn-abrir="${esc(t.ticket)}"><td><a class="tn-tk" href="https://appv2.360multi.com/tickets/${encodeURIComponent(t.ticket)}" target="_blank" rel="noopener noreferrer" title="Abrir o ticket no Multi360">${esc(t.ticket)} ↗</a></td><td><span class="chip ${tnParcial(t) ? "azul" : "cinza"}">${tnParcial(t) ? "Parcial" : "Total"}</span></td><td class="mono">${esc(t.pedido)}</td><td>${esc(t.nf_nova || "—")}${t.portal_anot_status ? `<div class="s">orig. ${esc(t.nf_ticket || "")} · <span class="chip ${t.portal_anot_status === "nao_achou" ? "roxo" : t.portal_anot_status === "erro" ? "vermelho" : t.portal_anot_status === "fechado" ? "cinza" : "verde"}">${t.portal_anot_status === "nao_achou" ? "não localizado no portal" : t.portal_anot_status === "erro" ? "erro no portal" : t.portal_anot_status === "fechado" ? "ticket fechado: sem ação" : "✓ portal ok"}</span></div>` : ""}</td><td>${esc(String(t.transp_promob || "").replace(/^!.*/, "—"))}</td><td>${met}</td>
-        <td><span class="chip ${feitas === tnTam(t) ? "verde" : feitas ? "ambar" : "cinza"}">${feitas}/${tnTam(t)}</span>${errRobo}</td><td class="tn-quem">${quem}</td><td class="s" data-ord="${esc(tnQuando(t))}">${tnQuandoTxt(t)}</td></tr>`
+        <td><span class="chip ${feitas === tnTam(t) ? "verde" : feitas ? "ambar" : "cinza"}">${feitas}/${tnTam(t)}</span>${errRobo}</td><td class="tn-quem">${quem}</td><td class="s" data-ord="${esc(tnQuando(t))}">${tnQuandoTxt(t)}${feitas < tnTam(t) ? `<div><button class="btn mini verde" data-concluir="${esc(t.ticket)}" title="Marca todas as etapas como feitas (à mão) e manda o ticket para Concluídos">✓ Concluir</button></div>` : ""}</td></tr>`
         + (aberto ? `<tr class="tn-detalhe"><td colspan="9">${detalheTroca(t, m)}</td></tr>` : "");
       })();
     }).join("");
@@ -3928,6 +3928,11 @@ ${extra}
     const pg = e.target.closest("[data-pegar]"); if (pg) { e.stopPropagation(); const t = tnLista.find((x) => x.ticket === pg.dataset.pegar);
       if (t && t.responsavel && t.responsavel !== meuEmail()) return toast(`${t.responsavel} já pegou este ticket.`, true);
       await salvarTroca(pg.dataset.pegar, { responsavel: meuEmail(), pego_em: new Date().toISOString() }); return; }
+    const cc = e.target.closest("[data-concluir]"); if (cc) { e.stopPropagation(); const t = tnLista.find((x) => x.ticket === cc.dataset.concluir); if (!t) return;
+      if (!confirm(`Concluir à mão o ticket ${t.ticket} (pedido ${t.pedido || "—"})?\n\nTodas as etapas que faltam ficam marcadas como feitas por você e o ticket vai para Concluídos.`)) return;
+      const agora = new Date().toISOString(), et = { ...(t.etapas || {}) };
+      TN_ETAPAS.forEach((_, i) => { if (!tnPula(t, i + 1) && !et[i + 1]) et[i + 1] = { por: meuEmail(), em: agora, manual: true }; });
+      if (await salvarTroca(t.ticket, { etapas: et, concluido_em: agora, responsavel: t.responsavel || meuEmail(), pego_em: t.pego_em || agora })) toast(`Ticket ${t.ticket} concluído à mão.`); return; }
     const vt = e.target.closest("[data-voltar]"); if (vt) { e.stopPropagation(); const t = tnLista.find((x) => x.ticket === vt.dataset.voltar); if (!t) return;
       if (!confirm(`Tirar o ticket ${t.ticket} de Em andamento (com ${String(t.responsavel || "").split("@")[0]}) e voltar para A fazer?\n\nAs etapas marcadas e o aviso do robô continuam.`)) return;
       if (await salvarTroca(t.ticket, { responsavel: null, pego_em: null })) toast(`Ticket ${t.ticket} voltou para A fazer.`); return; }

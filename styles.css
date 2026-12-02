@@ -1771,3 +1771,4 @@ table.col-fixa td input { max-width: 100%; box-sizing: border-box; }
 .a10-tab .forte { font-weight: 700; } .verde-t { color: #1d7a4c; } .verm-t { color: #c0392b; } .azul-t { color: #1f5fbf; }
 .a10-obs { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #btn-pv-a10 { margin-left: 4px; }
+.btn.verde { background: #16a34a; color: #fff; border-color: #16a34a; margin-top: 4px; }
