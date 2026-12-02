@@ -260,7 +260,10 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
           const ops = (await p.locator(".react-select__option, [id*='react-select'][id*='-option-']").allInnerTexts().catch(() => [])).map((x) => x.trim()).filter(Boolean);
           vistas.push(`${tm} → ${ops.slice(0, 6).join(" | ") || "nada"}`);
           const ok = ops.filter((o) => bateTransp(o, nfd.razao, tm));
-          if (ok.length === 1 || (ok.length > 1 && ok.every((o) => semAc(o) === semAc(ok[0])))) { escolha = ok[0]; break; }
+          // mesma transportadora com MATRIZ e Filial: o CNPJ do destinatário decide (…/0001-.. = matriz; outro = filial)
+          let ok2 = ok;
+          if (ok.length > 1 && nfd.cnpj && nfd.cnpj.length === 14) { const matriz = nfd.cnpj.slice(8, 12) === "0001"; ok2 = ok.filter((o) => matriz ? /\bMATRIZ\b/i.test(semAc(o)) : /\bFILIAL\b/i.test(semAc(o))); if (diag) log(`${tag}: CNPJ da NF é de ${matriz ? "MATRIZ" : "FILIAL"} → ${ok2.length} opção(ões)`); }
+          if (ok2.length === 1 || (ok2.length > 1 && ok2.every((o) => semAc(o) === semAc(ok2[0])))) { escolha = ok2[0]; break; }
         }
         if (diag || !escolha) log(`${tag}: transportadora da NF "${m(nfd.razao)}" · opções ${m(vistas.join(" ; ")).slice(0, 80)}${vistas.join(" ; ").length > 80 ? "…" : ""}`);
         if (diag) log(`${tag}: opções vistas: ${vistas.map((v) => v.replace(/\d{3,}/g, "#").slice(0, 160)).join(" ; ")}`);
