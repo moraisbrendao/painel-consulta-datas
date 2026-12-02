@@ -48,7 +48,8 @@ export async function diagDebito({ chamar, log, ctx }) {
   for (const [n, id] of ids.entries()) {
     const tag = `ticket ${n + 1}`;
     const [st, d0] = await get(`/tickets/${id}`); const d = d0 && (d0.ticket || d0);
-    if (st !== 200 || !d) { log(`${tag}: API ${st}`); continue; }
+    if (st !== 200 || !d) { log(`${tag}: API ${st} ${m(JSON.stringify(d0 || {}).slice(0, 160))}`); }
+    else {
     log(`${tag}: tipo "${m(d.type && d.type.name)}" · motivo "${m(d.reason && d.reason.name)}" · fila "${m(d.queue && (d.queue.name || d.queue.label))}" · status "${m(d.status && (d.status.label || d.status.value || d.status))}"`);
     log(`${tag}: chaves ${JSON.stringify(chavesDe(d).slice(0, 120))}`);
     const via = achar(d, /via|origin|origem|source|channel|portal|created_by|creator|requester|solicit|user|author|owner/i);
@@ -61,9 +62,12 @@ export async function diagDebito({ chamar, log, ctx }) {
       const um = Array.isArray(arr) ? arr[0] : j;
       let extra = "";
       if (suf === "/timeline" && Array.isArray(arr) && arr.length) { const v0 = arr[0]; extra = ` · 1ª versão via/quem ${JSON.stringify(achar(v0, /via|origin|source|channel|portal|created_by|creator|requester|solicit|user|author/i).map(([k, v]) => [k, /name|nome|user|author|creator|created_by|requester|solicit/i.test(k) && !/id$/i.test(k) ? quem(v) : m(v)]))}`; }
-      if (suf === "/events" && Array.isArray(arr)) extra = ` · tipos ${JSON.stringify([...new Set(arr.map((e) => e.type))].slice(0, 30))}`;
-      if (suf === "/comments" && Array.isArray(arr)) { const anex = arr.flatMap((c) => c.attachments || c.files || []); extra = ` · ${arr.length} comentários · ${anex.length} anexos · tipos ${JSON.stringify([...new Set(anex.map((a) => String(a.name || a.file_name || a.url || "").split(".").pop().toLowerCase().slice(0, 5)))])} · chaves anexo ${JSON.stringify(anex[0] ? Object.keys(anex[0]) : [])}`; }
+      if (suf === "/events" && Array.isArray(arr)) { extra = ` · tipos ${JSON.stringify([...new Set(arr.map((e) => e.type))].slice(0, 30))}`;
+        for (const e of arr) { const x = e.event || {}; log(`${tag} evento ${e.type}: user ${quem(e.user && (e.user.name || e.user))} · chaves ${JSON.stringify(chavesDe(x).slice(0, 30))} · valores ${JSON.stringify(Object.entries(x).filter(([k, v]) => v == null || typeof v !== "object").map(([k, v]) => [k, /ticket/i.test(k) ? (String(v) === id ? "o próprio" : ids.includes(String(v)) ? "o outro ticket do exemplo" : "outro") : /name|user/i.test(k) ? quem(v) : m(v)]))} · volumes ${Array.isArray(x.volumes) ? x.volumes.length : typeof x.volumes} · arquivos ${Array.isArray(x.files) ? x.files.map((f) => String(f.name || f.url || f).split(".").pop().slice(0, 5)).join(",") : "-"}`); } }
+      if (suf === "/comments" && Array.isArray(arr)) { const anex = arr.flatMap((c) => c.attachments || c.files || (c.file ? [typeof c.file === "string" ? { name: c.file } : c.file] : []));
+        log(`${tag} comentários: ${JSON.stringify(arr.map((c) => [c.event_type || "", quem(c.user && c.user.name), c.file ? String(typeof c.file === "string" ? c.file : c.file.name || c.file.url || "").split("?")[0].split(".").pop().slice(0, 5) : ""]))}`); extra = ` · ${arr.length} comentários · ${anex.length} anexos · tipos ${JSON.stringify([...new Set(anex.map((a) => String(a.name || a.file_name || a.url || "").split(".").pop().toLowerCase().slice(0, 5)))])} · chaves anexo ${JSON.stringify(anex[0] ? Object.keys(anex[0]) : [])}`; }
       log(`${tag} ${suf}: ${s}${Array.isArray(arr) ? ` · ${arr.length} itens` : ""} · chaves ${JSON.stringify(um && typeof um === "object" ? chavesDe(um).slice(0, 40) : [])}${extra}`);
+    }
     }
     // tela: botões, anexos e a caixinha "Executar ação" (abre e CANCELA)
     try { await diagTicketBarrar(p, id, (...a) => log(`${tag} tela:`, ...a.map((x) => String(x).replace(/\d{3,}/g, "#")))); }
