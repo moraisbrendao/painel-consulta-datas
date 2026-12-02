@@ -229,7 +229,7 @@ async function pdfCobranca(p, nfOriginal, tk, avisa) {
     const arr = Array.isArray(j) ? j : j && (j.comments || j.data || j.items) || [];
     const urls = []; const junta = (f) => { if (!f) return; if (Array.isArray(f)) return f.forEach(junta); if (typeof f === "string") return urls.push(f); for (const k of ["url", "link", "path", "location", "file"]) if (typeof f[k] === "string") return urls.push(f[k]); };
     for (const c of arr) { junta(c.file); junta(c.files); junta(c.attachments); if (c.event) { junta(c.event.files); junta(c.event.file); } }
-    hrefs.push(...urls.filter((u) => /^https?:/.test(u) && /\.pdf(\?|#|$)/i.test(u.split("?")[0] + (u.includes("?") ? "?" : ""))));
+    hrefs.push(...urls.filter((u) => /^https?:/.test(u) && !/\.(jpe?g|png|gif|webp|heic|heif|bmp|mp4|mov|avi|3gp|xml|txt|zip)$/i.test(u.split("?")[0])));
   }
   const { achados, fora } = await escolherNF(p.context(), hrefs, nfOriginal, api && api.auth, pdfCobranca.apel);
   if (achados.size === 1) return { buf: [...achados.values()][0], num: [...achados.keys()][0] };
@@ -263,7 +263,8 @@ export async function escolherNF(ctx, urls, nfOriginal, auth, apel) {
 }
 const urlsDe = (arr) => { const urls = []; const junta = (f) => { if (!f) return; if (Array.isArray(f)) return f.forEach(junta); if (typeof f === "string") return urls.push(f); for (const k of ["url", "link", "path", "location", "file"]) if (typeof f[k] === "string") return urls.push(f[k]); };
   for (const c of Array.isArray(arr) ? arr : []) { junta(c.file); junta(c.files); junta(c.attachments); if (c.event) { junta(c.event.files); junta(c.event.file); } }
-  return urls.filter((u) => /^https?:/.test(u) && /\.pdf$/i.test(u.split("?")[0])); };
+  // qualquer anexo que não seja foto/vídeo (o "Baixar anexo" pode vir sem extensão .pdf); quem decide é o começo "%PDF" do arquivo
+  return urls.filter((u) => /^https?:/.test(u) && !/\.(jpe?g|png|gif|webp|heic|heif|bmp|mp4|mov|avi|3gp|xml|txt|zip)$/i.test(u.split("?")[0])); };
 
 // valor total e destinatário (a transportadora) da DANFE da NF de cobrança
 export async function dadosNF(buf) {
