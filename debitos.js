@@ -91,7 +91,7 @@
   $("db-atualizar").addEventListener("click", async () => {
     const { error } = await sb().rpc("rodar_robo_debitos", { p_modo: "debitos-lista" });
     if (error) return toast(/rodar_robo_debitos|PGRST202/i.test(error.message) ? "Rode a parte 120 no Supabase." : "Não foi: " + error.message, true);
-    toast("Robô chamado. Ele lê as reposições no 360 e a lista atualiza em alguns minutos.");
+    toast("Robô chamado. Ele lê os tickets no 360 e a lista atualiza em alguns minutos. Acompanhe pelo aviso no canto da tela.");
     let n = 0; const t = setInterval(async () => { if (++n > 20 || $("pagina-debitos").hidden) return clearInterval(t); await carregar(); }, 60000);
   });
   $("db-executar").addEventListener("click", async () => {
@@ -99,7 +99,7 @@
     if (!confirm(`Executar o robô agora?\n\nEle atualiza a lista e age nos débitos que entram na regra (${n} hoje na lista): Análise de débitos → SIM + PDF da NF de cobrança; Dados de cobrança → valor total + transportadora.\nNo máximo 20 por vez.`)) return;
     const { error } = await sb().rpc("rodar_robo_debitos", { p_modo: "debitos-acao" });
     if (error) return toast(/Modo inválido|rodar_robo_debitos|PGRST202/i.test(error.message) ? "Rode a parte 121 no Supabase." : "Não foi: " + error.message, true);
-    toast("Robô chamado. Leva uns 5 a 15 minutos; a lista atualiza sozinha.");
+    toast("Robô chamado. Leva uns 5 a 15 minutos; acompanhe pelo aviso no canto da tela. A lista atualiza sozinha.");
     let k = 0; const t = setInterval(async () => { if (++k > 25 || $("pagina-debitos").hidden) return clearInterval(t); await carregar(); }, 60000);
   });
   $("db-xl").addEventListener("click", () => {
