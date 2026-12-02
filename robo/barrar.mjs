@@ -139,6 +139,18 @@ const PAL_SEGREGADO_DOM = /DEVOLUCAO\s+SOLICITADA\W+PEDIDO\s+SEGREGADO/;
 // = BARRADO e o robô aprova sozinho. Frases negativas ("não foi possível barrar", "não cancelado"...) não contam.
 const PAL_BARRADA_FLOG = /(MERCADORIA|ENTREGA|PEDIDO|CARGA|NOTA|NF|VOLUME|MATERIAL)S?\s+(FOI\s+|FORAM\s+|ESTA\s+|ESTAO\s+|JA\s+)*(BARRAD|CANCELAD|BLOQUEAD|SEGREGAD)|\bBARRAD[OA]S?\b|\bCANCELAD[OA]S?\b|DEVOLUCAO\s+SOLICITADA|PEDIDO\s+SEGREGADO/;
 const NEG_BARRADA = /N[AÃ]O\s+(FOI\s+|FORAM\s+|SERA\s+|SERAO\s+|ESTA\s+|CONSEGUIMOS\s+|CONSEGUIU\s+|E\s+)*(POSSIVEL\s+)?(BARR|CANCEL|BLOQUE|SEGREG|RET[EI])|SEM\s+(BARRA|CANCELA)|DESCANCEL|DESBLOQUE/;
+// regra (Brenda, 02/12): tudo da Flog pode ser automático — anotação "ENTREGA BARRADA" = barrado; "MERCADORIA ENTREGUE" = entregue.
+// Se tiver as duas, vale a anotação mais recente.
+const PAL_ENTREGUE_FLOG = /MERCADORIAS?\s+(FOI\s+|FORAM\s+|JA\s+)*ENTREGUES?\b/;
+const NEG_ENTREGUE = /N[AÃ]O\s+(FOI\s+|FORAM\s+|SERA\s+|ESTA\s+)*ENTREGUE/;
+const dataAnot = (a) => { const m = String(a.quando || "").match(/(\d{2})\/(\d{2})\/(\d{4}),?\s*(\d{2}):(\d{2})/); return m ? `${m[3]}${m[2]}${m[1]}${m[4]}${m[5]}` : ""; };
+export const anotFlogUltima = (r, pt) => {
+  if (!/\bFLOG\b/.test(sa((r || {}).alvo || (pt || {}).transp))) return null;
+  const L = ((pt || {}).anotacoes || []).map((a) => ({ a, t: sa(a.texto) }))
+    .map((x) => ({ ...x, tipo: PAL_BARRADA_FLOG.test(x.t) && !NEG_BARRADA.test(x.t) ? "barrada" : PAL_ENTREGUE_FLOG.test(x.t) && !NEG_ENTREGUE.test(x.t) ? "entregue" : null }))
+    .filter((x) => x.tipo).sort((x, y) => dataAnot(y.a).localeCompare(dataAnot(x.a)));
+  return L[0] ? { tipo: L[0].tipo, texto: L[0].a.texto } : null;
+};
 export const anotFlogBarrada = (r, pt) => /\bFLOG\b/.test(sa((r || {}).alvo || (pt || {}).transp)) && (((pt || {}).anotacoes || []).find((a) => PAL_BARRADA_FLOG.test(sa(a.texto)) && !NEG_BARRADA.test(sa(a.texto))) || null);
 export const segregadoDominalog = (r, pt) => EH_DOMINALOG((r || {}).alvo || (pt || {}).transp) && (((pt || {}).anotacoes || []).some((a) => PAL_SEGREGADO_DOM.test(sa(a.texto)) || /PEDIDO\s+SEGREGADO/.test(sa(a.texto))) || /SEGREGAD/.test(sa((r || {}).evento)));
 const sa = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
@@ -219,7 +231,9 @@ async function lerPortal(p, nf, R) {
 function sugerir(x) {
   const r = x.rastreio || {}, pt = x.portal || {}, an = sa(pt.anotacao);
   if (r.sem_transp) return { sugestao: "manual", opcao: null, motivo: "Erro: o ticket do 360 não tem transportadora nem redespacho." };
-  const fb = anotFlogBarrada(r, pt);
+  const fu = anotFlogUltima(r, pt);
+  if (fu && fu.tipo === "entregue") return { sugestao: "nao_barrar", opcao: "Entregue", motivo: `Anotação da Flog no portal: ${String(fu.texto || "").replace(/\s+/g, " ").trim().slice(0, 120)}`, flogEntregue: true };
+  const fb = fu && fu.tipo === "barrada" ? fu : null;
   if (fb) return { sugestao: "barrar", opcao: null, motivo: `Anotação da Flog no portal: ${String(fb.texto || "").replace(/\s+/g, " ").trim().slice(0, 120)}`, dominalog: true, flogAuto: true };
   if (segregadoDominalog(r, pt)) return { sugestao: "barrar", opcao: null, motivo: /SEGREGAD/.test(sa(r.evento)) ? `${nomeSeg(r, pt)}: pedido segregado (status atual do rastreio: ${String(r.evento).toLowerCase().slice(0, 80)}).` : `Anotação da ${nomeSeg(r, pt)} no portal: pedido segregado.`, dominalog: true };
   // regra (Brenda, 18/11): barrado SÓ quando o status atual (último evento) do rastreio é devolução; segregado ou devolução no histórico não contam
@@ -308,13 +322,13 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
       const mesma = mesmaTransp(rastreio.alvo || "", pt.transp || x.transp_pedido);   // transportadora do ticket (redespacho, se tiver) × a do portal
       const s = sugerir({ rastreio, portal: pt });
       // regra (Brenda, 18/11): entregue no rastreio o robô aprova sozinho (não barrado · Entregue) e aplica no fim da rodada
-      const auto = ENTREGUE_AUTO && s.sugestao === "nao_barrar" && s.opcao === "Entregue" && !x.decisao && print_rastreio;
+      const auto = ENTREGUE_AUTO && s.sugestao === "nao_barrar" && s.opcao === "Entregue" && !x.decisao && (print_rastreio || (s.flogEntregue && print_path));
       // regra (Brenda, 24/11): Dominalog com anotação "Devolução solicitada, pedido segregado." → o robô marca BARRADO sozinho, com o print da anotação no ticket
       // Flog: por enquanto só sugere barrar (a Brenda aprova) até termos exemplos para testar (Brenda, 24/11 15:52)
       // 26/11 (Brenda): Flog com anotação de mercadoria barrada/cancelada/segregada → o robô aprova sozinho (flogAuto); segregado só no rastreio da Flog continua sugestão
       const autoDom = s.dominalog && (s.flogAuto || nomeSeg(rastreio, pt) !== "Flog") && !x.decisao && !!(print_path || print_rastreio);
       await chamar(`barrar_entrega?nf=eq.${encodeURIComponent(x.nf)}`, "PATCH", { rastreio, portal: pt, mesma_transp: mesma, sugestao: s.sugestao, sugestao_opcao: s.opcao, sugestao_motivo: s.motivo, conferido_em: new Date().toISOString(), print_path, print_rastreio,
-        ...(auto ? { decisao: "nao_barrar", decisao_opcao: "Entregue", decisao_motivo: s.motivo, decisao_por: "robô (entregue automático)", decisao_em: new Date().toISOString() } : {}),
+        ...(auto ? { decisao: "nao_barrar", decisao_opcao: "Entregue", decisao_motivo: s.motivo, decisao_por: s.flogEntregue ? "robô (Flog: mercadoria entregue)" : "robô (entregue automático)", decisao_em: new Date().toISOString() } : {}),
         ...(autoDom ? { decisao: "barrar", decisao_opcao: null, decisao_motivo: s.motivo, decisao_por: s.flogAuto ? "robô (Flog: mercadoria barrada)" : `robô (${nomeSeg(rastreio, pt)}: pedido segregado)`, decisao_em: new Date().toISOString() } : {}) });
       if (auto) { soma("entregue aprovado pelo robô"); autoN++; }
       if (autoDom) { soma("segregado (Dominalog/Flog) aprovado pelo robô"); autoN++; }
@@ -348,7 +362,7 @@ export async function aplicarBarrar({ chamar, log, ctx, soTicket = false, soAuto
   const deNovo = await chamar(`barrar_entrega?select=${COLS_AP}&na_planilha=eq.true&portal_status=eq.erro&or=(${encodeURIComponent('portal_msg.like."Nota não está mais*"')},portal_msg.like.*Timeout*,${encodeURIComponent('portal_msg.like."O portal não respondeu*"')})&decisao=in.(barrar,nao_barrar)&limit=500` + (soAuto ? "&decisao_por=like.rob*" : "")).catch(() => []);
   if (deNovo.length) { log(`barrar-portal: ${deNovo.length} nota(s) com "não está na lista" ou tempo esgotado vão ser tentadas de novo`); L.push(...deNovo); }
   // regra (Brenda, 18/11): sozinho o robô só atua em devolução, entregue ou "não recebeu"; o que uma pessoa escolheu e aprovou no painel ele sempre aplica
-  const pode = (x) => !/^rob/i.test(x.decisao_por || "") ? true : x.decisao === "barrar" ? (PAL_DEVOLUCAO.test(sa((x.rastreio || {}).evento)) || /segregado|barrada/i.test(x.decisao_por || "")) : (x.decisao_opcao || OP_NAO_RECEBEU) === OP_NAO_RECEBEU || (ENTREGUE_ATUA && x.decisao_opcao === "Entregue" && (x.rastreio || {}).situacao === "entregue");
+  const pode = (x) => !/^rob/i.test(x.decisao_por || "") ? true : x.decisao === "barrar" ? (PAL_DEVOLUCAO.test(sa((x.rastreio || {}).evento)) || /segregado|barrada/i.test(x.decisao_por || "")) : (x.decisao_opcao || OP_NAO_RECEBEU) === OP_NAO_RECEBEU || (ENTREGUE_ATUA && x.decisao_opcao === "Entregue" && ((x.rastreio || {}).situacao === "entregue" || /Flog: mercadoria entregue/.test(x.decisao_por || "")));
   const fora = L.filter((x) => !pode(x)); if (fora.length) log(`barrar-portal: ${fora.length} aprovada(s) fora da regra do robô (ficam para a Brenda)`);
   for (const x of fora) await chamar(`barrar_entrega?nf=eq.${encodeURIComponent(x.nf)}`, "PATCH", { portal_status: null, portal_msg: "O robô não atua neste caso (só devolução, entregue ou \"não recebeu\"): verificar à mão.", portal_em: new Date().toISOString() }).catch(() => {});
   L.splice(0, L.length, ...L.filter(pode));
