@@ -1,6 +1,6 @@
 // Débitos (Brenda 02/12): reposições do 360 e o ticket de débito vinculado.
 // Regra da ação automática: reposição criada pelo Portal do Transportador (via "ccp"), PARCIAL, solicitante fora da equipe
-// (Leonardo Casagrande, Eduardo Paulino, Gleciane, Brenda de Morais) → no débito: "Será debitado da transportadora?" = NÃO + PDF da NF.
+// (Leonardo Casagrande, Eduardo Paulino, Gleciane, Brenda de Morais) → no débito: "Será debitado da transportadora?" = SIM + PDF da NF (série 4 em nome da transportadora); depois, em Dados de cobrança: valor total + transportadora.
 // A lista vem do robô "debitos-lista" (API do 360, só leitura) na tabela debitos (parte 120).
 (function () {
   const $ = (id) => document.getElementById(id);
