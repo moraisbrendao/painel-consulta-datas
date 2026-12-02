@@ -171,11 +171,12 @@ export async function listarDebitos({ chamar, log, ctx }) {
     } catch (_) {} } }));
   log(`debitos: fila do débito lida agora no 360 — ${cFila.lidas} de ${daRegra.length} (diferente da cópia de 2 h: ${cFila.mudou}; não achada pelo pedido: ${cFila.semPedido})`);
   // NF de cobrança já anexada? (só nos que entram na regra; quem já tem fica com a guardada)
-  const ant = new Map((await chamar("debitos?select=ticket_rep,nf_cob,acao_status,acao_msg&limit=5000").catch(() => [])).map((x) => [Number(x.ticket_rep), x]));
+  let temCli = true; await chamar("debitos?select=nf_cli&limit=1").catch(() => { temCli = false; });
+  const ant = new Map((await chamar(`debitos?select=ticket_rep,nf_cob,acao_status,acao_msg${temCli ? ",nf_cli" : ""}&limit=5000`).catch(() => [])).map((x) => [Number(x.ticket_rep), x]));
   const APEL = await chamar("apelidos_transp?select=apelido,chave").catch(() => []);
-  const cand = linhas.filter((r) => { const a = ant.get(r.ticket_rep) || {}; r.nf_cob = a.nf_cob || null;
+  const cand = linhas.filter((r) => { const a = ant.get(r.ticket_rep) || {}; r.nf_cob = a.nf_cob || null; if (temCli) r.nf_cli = a.nf_cli || null;
     return !r.nf_cob && r.via === "ccp" && /parcial/i.test(r.tipo_rep || "") && r.solicitante && !EQUIPE.test(r.solicitante) && r.ticket_deb && !(a.acao_status === "feito" && !/^SIM com/.test(a.acao_msg || "")); });
-  let j2 = 0, comNF = 0, nUrls = 0, formaCm = ""; const chavesFile = {};
+  let j2 = 0, comNF = 0, comCli = 0, nUrls = 0, formaCm = ""; const chavesFile = {};
   // sem NF pela API → abre o ticket na tela (o "Baixar anexo" às vezes não vem nos comentários da API, ex. 99835)
   const pgs = [pg0]; for (let k = 1; k < 3; k++) pgs.push(await ctx.newPage()); let pelaTela = 0;
   const linksTela = (pg) => pg.evaluate(() => [...document.querySelectorAll("a[href]")].filter((a) => /\.pdf(\?|#|$)/i.test(a.getAttribute("href") || "") || /baixar anexo/i.test(a.textContent || "")).map((a) => a.href));
@@ -185,12 +186,13 @@ export async function listarDebitos({ chamar, log, ctx }) {
       const us = [...urlsDe(arr(cm)), ...urlsDe(arr(ev))]; nUrls += us.length;
       if (!formaCm) formaCm = `${Array.isArray(cm) ? "lista" : JSON.stringify(Object.keys(cm || {}).slice(0, 15))} · itens ${arr(cm).length} · chaves item ${JSON.stringify(Object.keys(arr(cm)[0] || {}).slice(0, 20))} · ${JSON.stringify(Object.entries(cm && !Array.isArray(cm) ? cm : {}).filter(([k, v]) => typeof v === "number" || typeof v === "boolean" || v === null).slice(0, 8))}`;
       for (const c of arr(cm)) if (c.file && typeof c.file === "object") Object.keys(c.file).forEach((k) => { chavesFile[k] = (chavesFile[k] || 0) + 1; }); else if (typeof c.file === "string") { const f = c.file; const k = (/^https?:\/\//.test(f) ? new URL(f).host.replace(/^[^.]+\./, "*.") : "relativo:" + f.split("/")[0].slice(0, 12)) + " ." + (f.split("?")[0].split(".").pop() || "").toLowerCase().slice(0, 5); chavesFile[k] = (chavesFile[k] || 0) + 1; }
-      let { achados } = await escolherNF(ctx, us, r.nf, auth(), APEL);
+      let { achados, clientes } = await escolherNF(ctx, us, r.nf, auth(), APEL);
       if (!achados.size) { await abrirTicket(pg, r.ticket_rep); let hs = await linksTela(pg); for (let k = 0; k < 2 && !hs.length; k++) { await pg.waitForTimeout(3000); hs = await linksTela(pg); }
-        const t2 = await escolherNF(ctx, hs.filter((h) => !us.includes(h)), r.nf, auth(), APEL); if (t2.achados.size) { achados = t2.achados; pelaTela++; } }
+        const t2 = await escolherNF(ctx, hs.filter((h) => !us.includes(h)), r.nf, auth(), APEL); if (t2.achados.size) { achados = t2.achados; pelaTela++; } t2.clientes.forEach((n) => clientes.add(n)); }
+      if (temCli) r.nf_cli = !achados.size && clientes.size ? [...clientes].join(",") : null; if (r.nf_cli) comCli++;
       if (achados.size === 1) { r.nf_cob = String([...achados.keys()][0]); comNF++; }
     } catch (_) {} } }));
-  log(`debitos: NF de cobrança (em nome da TP) — conferidos ${cand.length}, com NF ${comNF} (pela tela ${pelaTela}) · anexos (não foto) pela API ${nUrls} · formato do campo file ${JSON.stringify(chavesFile)} · downloads ${JSON.stringify(escolherNF.st)}`); log(`debitos: forma de /comments: ${formaCm}`);
+  log(`debitos: NF de cobrança (em nome da TP) — conferidos ${cand.length}, com NF ${comNF} (pela tela ${pelaTela}) · NF de reposição em nome do cliente ${comCli}${temCli ? "" : " (falta a parte 123)"} · anexos (não foto) pela API ${nUrls} · formato do campo file ${JSON.stringify(chavesFile)} · downloads ${JSON.stringify(escolherNF.st)}`); log(`debitos: forma de /comments: ${formaCm}`);
   try { await chamar("debitos?select=nf_cob&limit=1"); } catch (_) { log("debitos: falta a coluna nf_cob (parte 122) — gravo sem ela"); linhas.forEach((r) => delete r.nf_cob); }
   for (let k = 0; k < linhas.length; k += 200) await chamar("debitos", "POST", linhas.slice(k, k + 200), { Prefer: "resolution=merge-duplicates,return=minimal" });
   // o que saiu da lista do 360 (fechado) fica guardado, marcado fora da lista
@@ -264,7 +266,7 @@ export async function escolherNF(ctx, urls, nfOriginal, auth, apel) {
   escolherNF.st = escolherNF.st || {};
   const { textoPdf, qualTransp } = await import("./repo-itens.mjs");
   const orig = Number(String(nfOriginal || "").split("-")[0].replace(/\D/g, "")) || -1;
-  const achados = new Map(), fora = { serie: 0, destinatario: 0 };
+  const achados = new Map(), fora = { serie: 0, destinatario: 0 }, clientes = new Set();   // clientes: NFs (≠ original) com destinatário que não é transportadora
   for (const h of [...new Set(urls)].reverse()) {
     try { let r = await ctx.request.get(h, { timeout: 30000 }).catch(() => null);
       if ((!r || !r.ok()) && auth) r = await ctx.request.get(h, { headers: { authorization: auth }, timeout: 30000 }).catch(() => null);
@@ -277,12 +279,12 @@ export async function escolherNF(ctx, urls, nfOriginal, auth, apel) {
         if (!num || num === orig || achados.has(num)) continue;
         // Brenda 02/12 15:53: a NF de cobrança pode sair em qualquer série; vale a que está em nome da transportadora
         const nfd = await dadosNF(buf).catch(() => ({}));
-        if (nfd.doc !== "cnpj" || !qualTransp(nfd.razao, apel || [])) { fora.destinatario++; continue; }
+        if (nfd.doc !== "cnpj" || !qualTransp(nfd.razao, apel || [])) { fora.destinatario++; clientes.add(num); continue; }
         achados.set(num, buf);
       }
     } catch (_) {}
   }
-  return { achados, fora };
+  return { achados, fora, clientes };
 }
 const urlsDe = (arr) => { const urls = []; const junta = (f) => { if (!f) return; if (Array.isArray(f)) return f.forEach(junta); if (typeof f === "string") return urls.push(f); for (const k of ["url", "link", "path", "location", "file"]) if (typeof f[k] === "string") return urls.push(f[k]); };
   for (const c of Array.isArray(arr) ? arr : []) { junta(c.file); junta(c.files); junta(c.attachments); if (c.event) { junta(c.event.files); junta(c.event.file); } }

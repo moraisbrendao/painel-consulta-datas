@@ -5461,3 +5461,7 @@ notify pgrst, 'reload schema';
 -- parte 122 (Brenda 02/12): aba Débitos — NF de cobrança já anexada no ticket de reposição (série 4 em nome da TP), lida pelo robô
 alter table public.debitos add column if not exists nf_cob text;
 notify pgrst, 'reload schema';
+
+-- parte 123 (Brenda 02/12): aba Débitos — card "Reposição parcial em nome do cliente" (NF de reposição anexada com destinatário que não é transportadora)
+alter table public.debitos add column if not exists nf_cli text;
+notify pgrst, 'reload schema';
