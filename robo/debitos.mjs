@@ -258,7 +258,7 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
       pdfCobranca.diag = (x) => log(`${tag}: ${x}`);
       pdfCobranca.api.tk = d.ticket_rep;
       const pdf = await pdfCobranca(p, d.nf);
-      if (!pdf.buf) { cont.erro++; log(`${tag}: ${pdf.motivo}`); await marca("erro", pdf.motivo); continue; }
+      if (!pdf.buf) { cont.espera = (cont.espera || 0) + 1; log(`${tag}: ainda sem NF de cobrança · ${pdf.motivo}`); await marca(/NFs série 4/.test(pdf.motivo) ? "erro" : "sem_nf", pdf.motivo); continue; }
       const arq = join(pasta, `NF_cobranca_${n + 1}.pdf`); writeFileSync(arq, pdf.buf);
       const nfd = await dadosNF(pdf.buf).catch((e) => ({ erro: m(e.message) }));
       if (diag || nfd.erro) log(`${tag}: NF de cobrança · destinatário ${nfd.razao ? (nfd.doc === "cnpj" ? m(nfd.razao) : "(não é CNPJ)") : "não li"} · valor total ${nfd.valor || "não confere"} (lido ${nfd.valorLido} · maior do quadro ${nfd.maior} · rótulo "${nfd.rotulo}" · candidatos ${JSON.stringify(nfd.cand)}) ${nfd.erro || ""}`);
@@ -324,5 +324,5 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
       await chamar(`debitos?ticket_rep=eq.${d.ticket_rep}`, "PATCH", { acao_status: etapa === 1 ? "sim_feito" : "feito", acao_msg: `${resumo} · fila agora: ${depois}`.slice(0, 300), acao_em: new Date().toISOString(), acao_por: "robô", fila_deb: depois || d.fila_deb }).catch(() => {});
     } catch (e) { cont.erro++; const m2 = String(e.message || e).split("\n")[0].slice(0, 200); log(`${tag}: erro ${m(m2)}`); await marca("erro", m2); }
   }
-  log(`debitos-acao: ${cont.ok} ok · ${cont.erro} com problema`);
+  log(`debitos-acao: ${cont.ok} ok · ${cont.espera || 0} esperando a NF série 4 · ${cont.erro} com problema`);
 }
