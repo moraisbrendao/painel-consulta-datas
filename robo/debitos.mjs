@@ -188,7 +188,8 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
       const arq = join(pasta, `NF_cobranca_${n + 1}.pdf`); writeFileSync(arq, pdf.buf);
       await abrirTicket(p, d.ticket_deb);
       const fila = await filaDe(p);
-      if (!FILA_DEB.test(fila)) { cont.erro++; const m2 = `o débito está na fila "${fila}", não em Emissão - Nota de cobrança`; log(`${tag}: ${m2.replace(/\d{3,}/g, "#")}`); await marca("erro", m2); continue; }
+      if (!FILA_DEB.test(fila) && diag) log(`${tag}: fila do débito "${m(fila)}" (diag: sigo mesmo assim, só até Cancelar)`);
+      else if (!FILA_DEB.test(fila)) { cont.erro++; const m2 = `o débito está na fila "${fila}", não em Emissão - Nota de cobrança`; log(`${tag}: ${m2.replace(/\d{3,}/g, "#")}`); await marca("erro", m2); continue; }
       // o que a tela mostra (só textos curtos de botões/rótulos, sem números e sem nomes)
       const estrutura = (onde) => p.evaluate((onde) => { const raiz = onde ? (document.querySelector("[role=dialog], .modal.show, .modal-dialog, .v-dialog--active, .el-dialog") || document.body) : document.body;
         const vis = (e) => e.getBoundingClientRect().width > 0;
