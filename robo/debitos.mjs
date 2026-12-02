@@ -161,6 +161,16 @@ async function pdfCobranca(p, nfOriginal) {
   return { buf: null, motivo: achados.size ? `${achados.size} NFs diferentes nos PDFs do ticket (conferir qual é a de cobrança)` : "sem PDF de NF no ticket de reposição" };
 }
 
+// valor total e destinatário (a transportadora) da DANFE da NF de cobrança
+export async function dadosNF(buf) {
+  const { textoPdf, lerDanfe } = await import("./repo-itens.mjs");
+  const tp = await textoPdf(buf); const dn = lerDanfe(tp); const it = tp.itens;
+  const rot = it.find((t) => /^V(ALOR|\.)\s*TOTAL\s+DA\s+NOTA/i.test(t.s));
+  let valor = null;
+  if (rot) { const v = it.filter((t) => t.p === rot.p && t.y < rot.y - 1 && t.y > rot.y - 16 && t.x > rot.x - 30 && t.x < rot.x + 120 && /^[\d.]+,\d{2}$/.test(t.s)).sort((a, b) => b.y - a.y)[0]; if (v) valor = v.s; }
+  return { razao: dn.razao, doc: dn.doc, cnpj: dn.cnpj, valor };
+}
+
 export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20 }) {
   const { writeFileSync, mkdtempSync } = await import("node:fs"); const { tmpdir } = await import("node:os"); const { join } = await import("node:path");
   const diag = /^diag/i.test(String(process.env.TRANSP || "")); if (diag) teste = true;
@@ -180,12 +190,14 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
   const pasta = mkdtempSync(join(tmpdir(), "deb-"));
   const cont = { ok: 0, erro: 0 };
   for (const [n, d] of L.entries()) {
-    const tag = `caso ${n + 1}`, marca = async (st, msg) => { await chamar(`debitos?ticket_rep=eq.${d.ticket_rep}`, "PATCH", { acao_status: st, acao_msg: String(msg || "").slice(0, 300), acao_em: new Date().toISOString(), acao_por: "robô" }).catch(() => {}); };
+    const tag = `caso ${n + 1}`, marca = async (st, msg) => { if (diag) return; await chamar(`debitos?ticket_rep=eq.${d.ticket_rep}`, "PATCH", { acao_status: st, acao_msg: String(msg || "").slice(0, 300), acao_em: new Date().toISOString(), acao_por: "robô" }).catch(() => {}); };
     try {
       await abrirTicket(p, d.ticket_rep);
       const pdf = await pdfCobranca(p, d.nf);
       if (!pdf.buf) { cont.erro++; log(`${tag}: ${pdf.motivo}`); await marca("erro", pdf.motivo); continue; }
       const arq = join(pasta, `NF_cobranca_${n + 1}.pdf`); writeFileSync(arq, pdf.buf);
+      const nfd = await dadosNF(pdf.buf).catch((e) => ({ erro: m(e.message) }));
+      if (diag) log(`${tag}: NF de cobrança · destinatário ${nfd.razao ? (nfd.doc === "cnpj" ? m(nfd.razao) : "(não é CNPJ)") : "não li"} · valor total ${nfd.valor ? "lido" : "não li"} ${nfd.erro || ""}`);
       await abrirTicket(p, d.ticket_deb);
       const fila = await filaDe(p);
       if (!FILA_DEB.test(fila) && diag) log(`${tag}: fila do débito "${m(fila)}" (diag: sigo mesmo assim, só até Cancelar)`);
@@ -194,7 +206,8 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
       const estrutura = (onde) => p.evaluate((onde) => { const raiz = onde ? (document.querySelector("[role=dialog], .modal.show, .modal-dialog, .v-dialog--active, .el-dialog") || document.body) : document.body;
         const vis = (e) => e.getBoundingClientRect().width > 0;
         const tx = (sel) => [...new Set([...raiz.querySelectorAll(sel)].filter(vis).map((e) => (e.innerText || e.value || "").trim().replace(/\s+/g, " ")).filter((t) => t && t.length <= 45 && !/\bpor\s+[A-ZÁÉÍÓÚ]/.test(t)))].slice(0, 40);
-        return { dialogo: raiz !== document.body, botoes: tx("button, [role=button], a.btn"), rotulos: tx("label, legend, h1, h2, h3, h4, h5, .modal-title, [role=radio]") }; }, onde).then((o) => JSON.stringify(o).replace(/\d{3,}/g, "#")).catch((e) => "erro " + m(e.message));
+        const campos = [...raiz.querySelectorAll("input, select, textarea, [role=combobox], .v-select, .multiselect, .vs__search")].filter((e) => vis(e) || e.type === "file").map((e) => ({ tag: e.tagName.toLowerCase(), tipo: e.type || e.getAttribute("role") || "", ph: (e.getAttribute("placeholder") || "").slice(0, 40), nome: (e.name || e.id || "").slice(0, 30), cls: String(e.className || "").slice(0, 40), opcoes: e.tagName === "SELECT" ? e.options.length : undefined, ex: e.tagName === "SELECT" ? [...e.options].slice(0, 4).map((o) => o.text.slice(0, 30)) : undefined })).slice(0, 20);
+        return { dialogo: raiz !== document.body, botoes: tx("button, [role=button], a.btn"), rotulos: tx("label, legend, h1, h2, h3, h4, h5, .modal-title, [role=radio]"), campos }; }, onde).then((o) => JSON.stringify(o).replace(/\d{3,}/g, "#")).catch((e) => "erro " + m(e.message));
       const botao = p.getByRole("button", { name: /executar a[cç][aã]o/i }).first();
       if (!(await botao.count()) || !(await botao.isVisible().catch(() => false))) { log(`${tag}: sem botão "Executar ação" · tela ${await estrutura(false)}`); cont.erro++; await marca("erro", "o débito não tem o botão Executar ação (ação já feita?)"); continue; }
       await botao.click(); await p.waitForTimeout(2500);
