@@ -97,7 +97,8 @@
     .alerta.oc { background: #f1e8fc; color: #4b1f86; border: 1px solid #d6c0f3; white-space: pre-wrap; word-break: break-word; }
     .alerta.oc b { display: block; font-size: 12.5px; margin-bottom: 2px; }
     .alerta.oc .oci { white-space: normal; margin-top: 8px; }
-    .ocn { margin-top: 8px; font-size: 13px; }
+    .ocn { margin-top: 8px; font-size: 13px; white-space: normal; }
+    .acao .ocn .btn-cont { font-size: 12px; padding: 6px 10px; }
     .ocn-form { background: #f5f0ff; border: 1px solid #d6c0f3; border-radius: 8px; padding: 8px 10px; margin-top: 6px; }
     .ocn-form select { font: inherit; padding: 6px; border-radius: 6px; border: 1px solid #cfd6e2; margin: 4px 6px 4px 0; max-width: 100%; }
     .ocn-st { display: inline-block; border-radius: 8px; padding: 6px 10px; background: #eef4ff; color: #14284b; }
@@ -257,7 +258,7 @@
             <input class="sku" maxlength="200" placeholder="SKU do item que está faltando" value="${esc(ra.sku || "")}"${ra.motivo === "Falta de volumes" ? "" : " hidden"} aria-label="SKU do item">
             <input class="obs" maxlength="300" placeholder="Observação (opcional)" value="${esc(ra.obs || "")}">
           </div>
-          <div class="acao"><div class="st">${fs ? `<span class="ok">✓ salvo às ${fs}</span>` : x.sd_motivo ? `${chip}<div class="ok">✓ motivo salvo${x.sd_em ? " em " + br(String(x.sd_em).slice(0, 10)) : ""}, sem nova data</div>` : (chip || `<span class="s">preencha o motivo (e a data, se já tiver)</span>`)}</div><div class="err"></div></div>
+          <div class="acao"><div class="st">${fs ? `<span class="ok">✓ salvo às ${fs}</span>` : x.sd_motivo ? `${chip}<div class="ok">✓ motivo salvo${x.sd_em ? " em " + br(String(x.sd_em).slice(0, 10)) : ""}, sem nova data</div>` : (chip || `<span class="s">preencha o motivo (e a data, se já tiver)</span>`)}</div><div class="err"></div>${x.oc_msg ? "" : ocnBloco(x)}</div>
           ${alertasPed(x)}
         </div>`;
       }).join("") || (modoRet ? `<div class="aviso">${q ? "Nenhum pedido com essa busca." : "Vocês ainda não responderam nenhum pedido por este link nos últimos 30 dias."}</div>` : pend ? `<div class="aviso">Nenhum pedido com essa busca.</div>` : `<div class="aviso">✓ Nenhum pedido pendente agora. A lista se atualiza sozinha: volte amanhã ou quando quiser.</div>`);
@@ -279,7 +280,7 @@
             <input class="sku" maxlength="200" placeholder="SKU do item que está faltando" value="${esc(ra.sku || "")}"${ra.motivo === "Falta de volumes" ? "" : " hidden"} aria-label="SKU do item">
             <input class="obs" maxlength="300" placeholder="Observação (opcional)" value="${esc(ra.obs || "")}">
           </div>` : `<div></div>`}
-          <div class="acao"><div class="st">${fs ? `<span class="ok">✓ alterado às ${fs}</span>` : sit}</div><div class="err"></div></div>
+          <div class="acao"><div class="st">${fs ? `<span class="ok">✓ alterado às ${fs}</span>` : sit}</div><div class="err"></div>${x.oc_msg ? "" : ocnBloco(x)}</div>
           ${resumo}
           ${alertasPed(x)}
         </div>`;
@@ -351,7 +352,7 @@
     function alertasPed(x) {
       return `${crit.has(x.pedido) ? `<div class="alerta crit">🚨 <b>PEDIDO CRÍTICO</b> · ${critTxt(crit.get(x.pedido))} Este cliente já está esperando há muito tempo: por favor, cuidem deste pedido com todo carinho e informem uma data que vocês consigam cumprir. 🙏</div>` : ""}${x.barrar ? `<div class="alerta barrar">⛔ Pedido em BARRAR ENTREGA pela Multimóveis: não sair para entrega, segure a mercadoria e confirme o barrar no portal.<div style="font-weight:400;font-size:13px;margin-top:2px">O pedido sairá da tela na próxima atualização dessa página após a confirmação no portal do transportador.</div></div>` : ""}
           ${x.oc_msg && x.oc_lado !== "transp" ? `<div class="alerta oc"><b class="oc-tit">💬 RETORNO OCORRÊNCIA</b><b>Última mensagem da Multimóveis${x.oc_em ? " (" + br(x.oc_em) + ")" : ""}${x.oc_motivo ? " · " + esc(x.oc_motivo) : ""}: aguardando vocês</b>${esc(x.oc_msg)}${ocBotao(x)}</div>` : ""}
-          ${x.oc_msg && x.oc_lado === "transp" ? `<div class="alerta oc oct"><b class="oc-tit">🕓 OCORRÊNCIA EM ANDAMENTO · aguardando a Multimóveis</b><b>Última mensagem foi de vocês${x.oc_em ? " (" + br(x.oc_em) + ")" : ""}${x.oc_motivo ? " · " + esc(x.oc_motivo) : ""}</b>${esc(x.oc_msg)}${ocBotao(x)}</div>` : ""}${x.oc_msg ? "" : ocnBloco(x)}`;
+          ${x.oc_msg && x.oc_lado === "transp" ? `<div class="alerta oc oct"><b class="oc-tit">🕓 OCORRÊNCIA EM ANDAMENTO · aguardando a Multimóveis</b><b>Última mensagem foi de vocês${x.oc_em ? " (" + br(x.oc_em) + ")" : ""}${x.oc_motivo ? " · " + esc(x.oc_motivo) : ""}</b>${esc(x.oc_msg)}${ocBotao(x)}</div>` : ""}`;
     }
     // parte 103 (Brenda 27/11): a transportadora avisa que o retorno da Multimóveis na ocorrência do portal não é válido → alerta urgente na Consulta SAC
     function ocBotao(x) {
