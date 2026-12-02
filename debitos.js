@@ -1,6 +1,6 @@
 // Débitos (Brenda 02/12): reposições do 360 e o ticket de débito vinculado.
 // Regra da ação automática: reposição criada pelo Portal do Transportador (via "ccp"), PARCIAL, solicitante fora da equipe
-// (Leonardo Casagrande, Eduardo Paulino, Gleciane, Brenda de Morais) → no débito: "Será debitado da transportadora?" = SIM + PDF da NF (série 4 em nome da transportadora); depois, em Dados de cobrança: valor total + transportadora.
+// (Leonardo Casagrande, Eduardo Paulino, Gleciane, Brenda de Morais) → no débito: "Será debitado da transportadora?" = SIM + PDF da NF (em nome da transportadora, qualquer série); depois, em Dados de cobrança: valor total + transportadora.
 // A lista vem do robô "debitos-lista" (API do 360, só leitura) na tabela debitos (parte 120).
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -87,7 +87,7 @@
   });
   $("db-executar").addEventListener("click", async () => {
     const n = L.filter(CARDS.elegivel).length;
-    if (!confirm(`Executar o robô agora?\n\nEle atualiza a lista e age nos débitos que entram na regra (${n} hoje na lista): Análise de débitos → SIM + PDF da NF série 4; Dados de cobrança → valor total + transportadora.\nNo máximo 20 por vez.`)) return;
+    if (!confirm(`Executar o robô agora?\n\nEle atualiza a lista e age nos débitos que entram na regra (${n} hoje na lista): Análise de débitos → SIM + PDF da NF de cobrança; Dados de cobrança → valor total + transportadora.\nNo máximo 20 por vez.`)) return;
     const { error } = await sb().rpc("rodar_robo_debitos", { p_modo: "debitos-acao" });
     if (error) return toast(/Modo inválido|rodar_robo_debitos|PGRST202/i.test(error.message) ? "Rode a parte 121 no Supabase." : "Não foi: " + error.message, true);
     toast("Robô chamado. Leva uns 5 a 15 minutos; a lista atualiza sozinha.");

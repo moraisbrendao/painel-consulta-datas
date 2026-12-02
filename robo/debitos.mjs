@@ -236,7 +236,7 @@ async function pdfCobranca(p, nfOriginal, tk, avisa) {
     : fora.serie || fora.destinatario ? `nenhuma NF em nome de transportadora no ticket (${fora.destinatario} com outro destinatário)` : "sem PDF de NF no ticket de reposição" };
 }
 
-// NF de cobrança a partir de uma lista de links (baixa com/sem a autorização da API): série 4, número ≠ NF original, destinatário transportadora
+// NF de cobrança a partir de uma lista de links (baixa com/sem a autorização da API): qualquer série, número ≠ NF original, destinatário transportadora
 export async function escolherNF(ctx, urls, nfOriginal, auth, apel) {
   const { textoPdf, qualTransp } = await import("./repo-itens.mjs");
   const orig = Number(String(nfOriginal || "").split("-")[0].replace(/\D/g, "")) || -1;
