@@ -165,8 +165,14 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
   const { writeFileSync, mkdtempSync } = await import("node:fs"); const { tmpdir } = await import("node:os"); const { join } = await import("node:path");
   const diag = /^diag/i.test(String(process.env.TRANSP || "")); if (diag) teste = true;
   const alvo = String(process.env.TRANSP || "").replace(/^diag:?/i, "").replace(/^(teste|real):?/, "").replace(/^h:/, "");
-  let L = (await chamar("debitos?select=*&na_lista=eq.true&order=ticket_rep&limit=5000")).filter(elegivel);
-  if (/^[0-9a-f]{16}$/.test(alvo)) L = L.filter((d) => h16(d.ticket_rep) === alvo);
+  const todos = await chamar("debitos?select=*&na_lista=eq.true&order=ticket_rep&limit=5000");
+  let L = todos.filter(elegivel);
+  if (/^[0-9a-f]{16}$/.test(alvo)) {
+    const um = todos.filter((d) => h16(d.ticket_rep) === alvo);
+    if (!um.length) { log("debitos-acao: esse ticket não está na lista (rode debitos-lista antes)"); return; }
+    const d = um[0]; log(`debitos-acao: caso pedido · via ${d.via} · tipo ${d.tipo_rep} · solicitante ${d.solicitante ? (EQUIPE.test(d.solicitante) ? "equipe" : "fora da equipe") : "vazio"} · tem débito ${!!d.ticket_deb} · fila do débito ${m(d.fila_deb)} · elegível ${elegivel(d)}`);
+    L = teste ? um.filter((d) => d.ticket_deb) : um.filter(elegivel);
+  }
   L = L.sort((a, b) => (a.acao_status === "erro") - (b.acao_status === "erro")).slice(0, limite);
   log(`debitos-acao${teste ? " (TESTE: clica em Cancelar)" : ""}: ${L.length} caso(s)`);
   if (!L.length) return;
