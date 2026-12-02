@@ -114,6 +114,30 @@
       .ped { grid-template-columns: 1fr; }
       .ped .acao button { width: 100%; }
     }
+    /* Brenda 02/12: menu lateral (Pedidos | XML e PDF das notas) */
+    .corpo { display: flex; align-items: flex-start; }
+    .lateral { width: 210px; flex: none; position: sticky; top: 0; align-self: flex-start; min-height: calc(100vh - 60px); background: #16284d; padding: 14px 10px; display: flex; flex-direction: column; gap: 6px; }
+    .lateral button { text-align: left; background: transparent; color: #dfe6f3; padding: 10px 12px; border-radius: 10px; font-weight: 600; font-size: 14px; }
+    .lateral button.ativo { background: var(--amarelo); color: #1d2433; }
+    .corpo > main { flex: 1; min-width: 0; }
+    .doc-box { background: var(--cartao); border: 1px solid var(--linha); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+    .doc-box h2 { margin: 0 0 6px; font-size: 17px; }
+    .doc-linha { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .doc-linha input { flex: 1; min-width: 200px; padding: 10px 12px; border: 1px solid #cfd6e2; border-radius: 10px; font-size: 15px; }
+    .doc-passos { margin: 6px 0 0; padding-left: 20px; font-size: 14px; } .doc-passos li { margin: 3px 0; }
+    .doc-nf:first-child { border-top: 0; }
+    .doc-nf { display: grid; grid-template-columns: 130px 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--linha); }
+    .doc-nf .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; word-break: break-all; color: var(--suave); }
+    .doc-nf .bts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .doc-nf .bts button, .doc-nf .bts label { font-size: 13px; padding: 7px 10px; }
+    .doc-nf.pronto { background: var(--verde-f); border-radius: 10px; padding: 10px; }
+    @media (max-width: 760px) {
+      .corpo { display: block; }
+      .lateral { width: auto; min-height: 0; position: static; flex-direction: row; overflow-x: auto; padding: 8px; }
+      .lateral button { white-space: nowrap; }
+      .doc-nf { grid-template-columns: 1fr; }
+      .doc-nf .bts { justify-content: flex-start; }
+    }
   </style>
 </head>
 <body>
@@ -121,7 +145,9 @@
     <h1 id="titulo">Retorno de entregas · Multimóveis</h1>
     <p id="sub">Carregando…</p>
   </header>
-  <main>
+  <div class="corpo">
+  <nav class="lateral" aria-label="Menu"><button type="button" class="ativo" data-sec="ped">📦 Pedidos</button><button type="button" data-sec="doc">📄 XML e PDF das notas</button></nav>
+  <main id="sec-ped">
     <div class="aviso" id="explica">Estes são os pedidos da Multimóveis com vocês que estão <b>atrasados, vencem hoje/amanhã ou cuja nova data já passou</b> e ainda não têm uma nova data. Coloque a <b>nova data de entrega</b>, escolha o <b>motivo</b>: <b>salva sozinho</b> (aparece ✓ salvo). Para vários pedidos com a mesma data, marque os quadradinhos (ou "Selecionar todos") e use a barra amarela; ou use a planilha. Ainda não tem data (ex.: extravio)? Escolha só o motivo e escreva a observação: também salva. Depois de respondido, o pedido vai para o card <b>Pedidos retornados</b>: lá vocês conferem o que responderam e podem alterar (salva de novo sozinho). Se a nova data vencer, ele volta para a lista.</div>
     <section class="desemp" id="desemp" hidden>
       <div class="d-topo"><h2>📈 Desempenho de vocês</h2><span class="s">mesma conta que a Multimóveis usa para medir as transportadoras</span></div>
@@ -152,6 +178,20 @@
     </div>
     <div id="lista"></div>
   </main>
+  <main id="sec-doc" hidden>
+    <div class="doc-box">
+      <h2>📄 XML e PDF das notas</h2>
+      <div class="s">Só notas de vocês que estão com a Multimóveis. Digite a <b>nota-série</b> (ex.: 12365-35). Pode colar várias, separadas por espaço, vírgula ou linha (até 50).</div>
+      <div class="doc-linha"><input id="doc-nf" type="text" placeholder="12365-35" autocomplete="off"><button type="button" class="btn-am" id="doc-buscar">Buscar</button></div>
+      <ol class="doc-passos">
+        <li><b>Copiar chave e abrir o site</b>: a chave é copiada e o site de consulta abre. Cole a chave (Ctrl+V), confirme o "não sou robô" e baixe o <b>XML</b> (o site também mostra o PDF).</li>
+        <li>Prefere o PDF no padrão daqui? Clique em <b>Enviar XML → PDF</b> e escolha o XML baixado: o PDF (DANFE) é gerado na hora.</li>
+      </ol>
+      <div class="err" id="doc-err"></div>
+    </div>
+    <div class="doc-box" id="doc-res" hidden></div>
+  </main>
+  </div>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <script src="config.js"></script>
@@ -627,6 +667,77 @@
     $("busca").addEventListener("input", desenhar);
     $("cards").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; filtro = filtro === b.dataset.f ? "" : b.dataset.f; desenhar(); });
     carregar();
+  })();
+  </script>
+  <script src="danfe.js"></script>
+  <script>
+  // Brenda 02/12: aba "XML e PDF das notas" no link (como a aba Gerar XML do E-loggia, mas só nota-série). Nada dos XMLs vai para o banco.
+  (function () {
+    const CFG = window.PAINEL_CONFIG || {}, $ = (id) => document.getElementById(id);
+    const token = new URLSearchParams(location.hash.slice(1)).get("t") || "";
+    const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const sem0 = (t) => String(t ?? "").trim().replace(/^0+(?=\d)/, "");
+    const SITE = "https://meudanfe.com.br/";
+    let notas = [];   // {nf, chave, dados, xml}
+    // menu lateral
+    document.querySelector(".lateral").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-sec]"); if (!b) return;
+      document.querySelectorAll(".lateral [data-sec]").forEach((x) => x.classList.toggle("ativo", x === b));
+      $("sec-ped").hidden = b.dataset.sec !== "ped"; $("sec-doc").hidden = b.dataset.sec !== "doc";
+      if (b.dataset.sec === "doc") $("doc-nf").focus(); window.scrollTo(0, 0);
+    });
+    async function rpc(nome, corpo) {
+      const r = await fetch(`${CFG.SUPABASE_URL}/rest/v1/rpc/${nome}`, { method: "POST", headers: { apikey: CFG.SUPABASE_ANON_KEY, Authorization: "Bearer " + CFG.SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) throw new Error((j && (j.message || j.hint)) || "Não consegui falar com o sistema.");
+      return j;
+    }
+    function desenhar() {
+      const box = $("doc-res"); box.hidden = !notas.length;
+      box.innerHTML = notas.map((n, i) => `<div class="doc-nf${n.dados ? " pronto" : ""}"><div><b>NF ${esc(n.nf)}</b></div>
+        <div>${n.chave ? `<div class="mono">${esc(window.Danfe.chaveFmt(n.chave))}</div>` : `<span class="err">${esc(n.erro || "Nota não encontrada para vocês.")}</span>`}${n.dados ? `<div class="s">✓ XML recebido: PDF pronto</div>` : ""}</div>
+        <div class="bts">${n.chave ? `<button type="button" class="btn-cont" data-copiar="${i}">📋 Copiar chave e abrir o site</button>
+          <label class="btn-cont">⇪ Enviar XML → PDF<input type="file" accept=".xml" data-xml="${i}" hidden></label>` : ""}
+          ${n.dados ? `<button type="button" class="btn-am" data-pdf="${i}">⤓ PDF</button><button type="button" class="btn-cont" data-xmlb="${i}">⤓ XML</button>` : ""}</div></div>`).join("");
+    }
+    async function buscar() {
+      $("doc-err").textContent = "";
+      const lista = [...new Set($("doc-nf").value.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean))];
+      if (!lista.length) return;
+      const ruins = lista.filter((x) => !/^\d+-\d+$/.test(x));
+      if (ruins.length) { $("doc-err").textContent = `Escreva nota-série (ex.: 12365-35). Confira: ${ruins.slice(0, 5).join(", ")}`; return; }
+      if (lista.length > 50) { $("doc-err").textContent = "No máximo 50 notas por vez."; return; }
+      const nfs = lista.map((x) => x.split("-").map(sem0).join("-"));
+      $("doc-buscar").disabled = true; $("doc-buscar").textContent = "Buscando…";
+      try {
+        const r = await rpc("link_chaves", { p_token: token, p_nfs: nfs }) || [];
+        const m = new Map(r.map((x) => [String(x.nf).split("-").map(sem0).join("-"), x.chave]));
+        nfs.forEach((nf) => { if (notas.some((n) => n.nf === nf)) return; const c = String(m.get(nf) || "").replace(/\D/g, "");
+          notas.unshift({ nf, chave: c.length === 44 ? c : "", erro: m.has(nf) ? "A Multimóveis ainda não tem a chave desta nota." : "" }); });
+        $("doc-nf").value = ""; desenhar();
+      } catch (e) { $("doc-err").textContent = /link_chaves|PGRST202|schema cache/i.test(e.message) ? "Esta opção ainda não está ativa. Avise a Logística da Multimóveis." : e.message; }
+      finally { $("doc-buscar").disabled = false; $("doc-buscar").textContent = "Buscar"; }
+    }
+    $("doc-buscar").addEventListener("click", buscar);
+    $("doc-nf").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); buscar(); } });
+    const baixar = (blob, nome) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); };
+    $("doc-res").addEventListener("click", async (e) => {
+      const b = e.target.closest("button"); if (!b) return; const n = notas[+(b.dataset.copiar ?? b.dataset.pdf ?? b.dataset.xmlb)]; if (!n) return;
+      try {
+        if (b.dataset.copiar != null) { let ok = false; try { await navigator.clipboard.writeText(n.chave); ok = true; } catch (_) {} window.open(SITE, "_blank", "noopener"); b.textContent = ok ? "✓ Chave copiada: cole no site" : "Copie: " + n.chave; }
+        if (b.dataset.pdf != null) { b.disabled = true; baixar(await window.Danfe.montarPdf(n.dados), `NF_${n.nf}.pdf`); b.disabled = false; }
+        if (b.dataset.xmlb != null) baixar(new Blob([n.xml], { type: "application/xml" }), `NF_${n.nf}.xml`);
+      } catch (err) { b.disabled = false; $("doc-err").textContent = err.message || String(err); }
+    });
+    $("doc-res").addEventListener("change", async (e) => {
+      const inp = e.target.closest("[data-xml]"); if (!inp || !inp.files[0]) return; const n = notas[+inp.dataset.xml];
+      const texto = await inp.files[0].text(); inp.value = "";
+      const d = window.Danfe.lerXml(texto);
+      if (!d) { $("doc-err").textContent = "Esse arquivo não é o XML de uma NF-e. Baixe o XML no site e tente de novo."; return; }
+      if (d.chave !== n.chave) { $("doc-err").textContent = `Esse XML é da NF ${d.num}-${d.serie}, não da ${n.nf}.`; return; }
+      $("doc-err").textContent = ""; n.dados = d; n.xml = texto; desenhar();
+      try { baixar(await window.Danfe.montarPdf(d), `NF_${n.nf}.pdf`); } catch (err) { $("doc-err").textContent = err.message; }
+    });
   })();
   </script>
 </body>

@@ -5371,3 +5371,19 @@ revoke all on function public._link_oc_agrupar() from public, anon, authenticate
 do $$ begin perform cron.unschedule('link-oc-agrupar'); exception when others then null; end $$;
 select cron.schedule('link-oc-agrupar', '*/5 * * * *', 'select public._link_oc_agrupar()');
 notify pgrst, 'reload schema';
+
+-- parte 119 (Brenda 02/12): link da transportadora › "XML e PDF das notas": devolve a chave só das notas DESTA transportadora (até 50 por vez)
+create or replace function public.link_chaves(p_token text, p_nfs text[])
+returns table (nf text, chave text) language plpgsql security definer set search_path = public as $$
+declare l public.transp_links;
+begin
+  l := public._link_de(p_token);
+  if coalesce(array_length(p_nfs, 1), 0) > 50 then raise exception 'No máximo 50 notas por vez.'; end if;
+  return query select distinct on (b.nf) b.nf, b.extra ->> 'chave'
+    from public.base_pedidos b
+   where b.transportadora = any (l.transportadoras) and b.nf = any (p_nfs)
+   order by b.nf, (b.extra ->> 'chave') is null;
+end $$;
+revoke all on function public.link_chaves(text, text[]) from public;
+grant execute on function public.link_chaves(text, text[]) to anon, authenticated;
+notify pgrst, 'reload schema';
