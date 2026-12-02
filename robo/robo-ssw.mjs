@@ -1821,7 +1821,8 @@ if (MODO === "diag-debito" || MODO === "debitos-lista" || MODO === "debitos-acao
   await entrarSupabase();
   const { chromium } = await import("playwright");
   const nav = await chromium.launch(); const ctx = await nav.newContext({ viewport: { width: 1600, height: 900 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
-  try { const D = await import("./debitos.mjs"); if (MODO === "debitos-lista") await D.listarDebitos({ chamar, log, ctx }); else if (MODO === "debitos-acao") { if (/^real$/i.test(process.env.TRANSP || "")) await D.listarDebitos({ chamar, log, ctx }); await D.rodarDebitos({ chamar, log, ctx, teste: !/^real/.test(process.env.TRANSP || ""), limite: Number(process.env.SSW_LIMITE) || 20 }); } else await D.diagDebito({ chamar, log, ctx }); }
+  try { const D = await import("./debitos.mjs"); if (MODO === "debitos-lista") await D.listarDebitos({ chamar, log, ctx }); else if (MODO === "debitos-acao") { if (/^real$/i.test(process.env.TRANSP || "")) { const u = (await chamar("debitos?select=visto_em&order=visto_em.desc&limit=1").catch(() => []))[0]; const min = u ? (Date.now() - new Date(u.visto_em)) / 60000 : 999;
+      if (min > 20) await D.listarDebitos({ chamar, log, ctx }); else log(`debitos: lista atualizada há ${Math.round(min)} min, não leio de novo`); } await D.rodarDebitos({ chamar, log, ctx, teste: !/^real/.test(process.env.TRANSP || ""), limite: Number(process.env.SSW_LIMITE) || 20 }); } else await D.diagDebito({ chamar, log, ctx }); }
   catch (e) { log(MODO + ": erro " + String(e.message).split("\n")[0].replace(/\d{4,}/g, "#").slice(0, 160)); process.exitCode = 1; }
   finally { await nav.close(); }
 }
