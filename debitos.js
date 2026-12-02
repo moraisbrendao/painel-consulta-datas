@@ -11,7 +11,7 @@
   const toast = (msg, erro) => { const t = $("toast"); if (!t) return alert(msg); t.textContent = msg; t.classList.toggle("erro", !!erro); t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 5000); };
   const sb = () => { const c = window.__sb; if (!c) throw new Error("Entre no painel de novo (sessão expirada)."); return c; };
   const EQUIPE = /leonardo\s+casagrande|eduardo\s+paulino|gleciane|brenda\s+de\s+morais/i;
-  const TK = (id) => id ? `<a href="https://appv2.360multi.com/tickets/${encodeURIComponent(id)}" target="_blank" rel="noopener noreferrer">#${esc(id)} ↗</a>` : "—";
+  const TK = (id) => id < 0 ? "não achada" : id ? `<a href="https://appv2.360multi.com/tickets/${encodeURIComponent(id)}" target="_blank" rel="noopener noreferrer">#${esc(id)} ↗</a>` : "—";
   let L = [], carregado = false, card = "elegivel";
   // 1ª ação (SIM + PDF) feita; "feito" = as duas (SIM e depois Valor + Transportadora)
   const sim1 = (d) => d.acao_status === "sim_feito" || (d.acao_status === "feito" && /^SIM com/.test(d.acao_msg || ""));
@@ -33,6 +33,7 @@
   const CARDS = {
     elegivel: (d) => d.na_lista && !repFechada(d) && !regra(d).length && !fim(d) && temNF(d),
     pendnf: (d) => d.na_lista && !repFechada(d) && !regra(d).length && !fim(d) && !temNF(d),
+    semrep: (d) => d.na_lista && d.ticket_rep < 0,
     repfech: (d) => d.na_lista && repFechada(d) && d.ticket_deb && !fim(d),
     feito: (d) => fim(d),
     erro: (d) => d.acao_status === "erro",

@@ -145,7 +145,9 @@ export async function listarDebitos({ chamar, log, ctx }) {
           const ev = await get(`/tickets/${t.ticket_id}/events`).catch(() => []);
           if ((Array.isArray(ev) ? ev : []).some((e) => e.type === "create_side_ticket" && Number((e.event || {}).side_ticket) === Number(d.ticket_id))) { achou = t; break; } }
         if (achou) break; }
-      if (!achou) { cOrf.naoAchou++; if (!nOrd) { cOrf.semPedido++; const f = (o.orders || []).length ? "pedido com outra NF" : "nenhum pedido"; cOrf[f] = (cOrf[f] || 0) + 1; } else if (!nRep) cOrf.semRepNoPedido++; continue; }
+      if (!achou) { linhas.push({ ticket_rep: -Number(d.ticket_id), nf: d.nf || null, transportadora: d.transp || null, fila_rep: null, status_rep: "sem reposição achada", criado: d.criado || null, visto_em: agora, na_lista: true,
+          via: null, tipo_rep: null, motivo_rep: null, solicitante: null, criado_por: null, ticket_deb: Number(d.ticket_id) });
+        cOrf.naoAchou++; if (!nOrd) { cOrf.semPedido++; const f = (o.orders || []).length ? "pedido com outra NF" : "nenhum pedido"; cOrf[f] = (cOrf[f] || 0) + 1; } else if (!nRep) cOrf.semRepNoPedido++; continue; }
       const r = await lerRep({ ticket_id: achou.ticket_id, nf: d.nf, transp: d.transp, fila: achou.queue && achou.queue.label || null, status: achou.status || null, criado: null });
       if (!r.ticket_deb) r.ticket_deb = Number(d.ticket_id);
       linhas.push(r); cOrf.achou++;
