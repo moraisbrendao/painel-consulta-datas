@@ -162,7 +162,7 @@ function transpDoPortal(nome) {
   const tp = igual || (porPalavra.length === 1 ? porPalavra[0] : nome);
   return TRANSP_ROBO[tp] || tp;
 }
-grupos.forEach((g) => { if (g.origem === "link") g.transportadora = transpDoPortal(g.transportadora); });
+grupos.forEach((g) => { g.transportadora = g.origem === "link" ? transpDoPortal(g.transportadora) : (TRANSP_ROBO[g.transportadora] || g.transportadora); });
 
 let n = 0;
 for (const g of grupos) {
