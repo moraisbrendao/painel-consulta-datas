@@ -366,12 +366,12 @@
     function ocnBloco(x) {
       const p = esc(x.pedido), o = ocIns.get(x.pedido);
       if (o && o.situacao === "inserida") return `<div class="ocn"><span class="ocn-st ok">✓ Ocorrência inserida no portal (${esc(o.motivo)}). Acompanhe o retorno do SAC no <b>portal do transportador</b>, em Ocorrências.</span></div>`;
-      if (o && o.situacao === "aguardando") return `<div class="ocn"><span class="ocn-st">⏳ Ocorrência pedida (${esc(o.motivo)}) em ${hmOc(o.criado_em)}. O robô da Multimóveis insere no portal em alguns minutos.</span></div>`;
+      if (o && o.situacao === "aguardando") return `<div class="ocn"><span class="ocn-st">⏳ Ocorrência pedida (${esc(o.motivo)}) em ${hmOc(o.criado_em)}. Será inserida no portal em alguns minutos.</span></div>`;
       const erro = o && o.situacao === "erro" ? `<div class="ocn-st erro" style="margin-bottom:6px">⚠ Não conseguimos inserir a ocorrência. Pode pedir de novo; se repetir, a Logística da Multimóveis vai olhar.</div>` : "";
       return `<div class="ocn">${erro}<button type="button" class="btn-cont" data-ocn="${p}">📮 Deseja inserir uma ocorrência no portal?</button>
         <div class="ocn-form" data-ocn-form="${p}" hidden><b>Qual o motivo da ocorrência?</b><br><select data-ocn-mot="${p}"><option value="">Escolha…</option>${OCN_MOTIVOS.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("")}</select>
         <button type="button" class="btn-am" data-ocn-env="${p}">Inserir ocorrência</button> <button type="button" class="btn-cont" data-ocn-nao="${p}">Cancelar</button>
-        <div style="font-size:12px;margin-top:4px;color:#5b6577">O robô insere a ocorrência no portal e o SAC da Multimóveis responde por lá.</div></div></div>`;
+        <div style="font-size:12px;margin-top:4px;color:#5b6577">Será inserido a ocorrência no portal e o SAC da Multimóveis responde por lá.</div></div></div>`;
     }
     function hmOc(t) { try { return new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (_) { return ""; } }
     $("lista").addEventListener("click", async (e) => {
