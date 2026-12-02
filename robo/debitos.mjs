@@ -134,3 +134,72 @@ export async function listarDebitos({ chamar, log, ctx }) {
   for (let k = 0; k < sair.length; k += 150) await chamar(`debitos?ticket_rep=in.(${sair.slice(k, k + 150).join(",")})`, "PATCH", { na_lista: false });
   log(`debitos: ${linhas.length} lidos · via portal ${cont.portal} · parcial ${cont.parcial} · solicitante fora da equipe ${cont.foraEquipe} · com débito ${cont.comDebito} · erros ${erros} · saíram ${sair.length}`);
 }
+
+// ---------- ação no débito (Brenda 02/12): "Será debitado da transportadora?" → PDF da NF de cobrança → SIM ----------
+// teste = faz tudo e clica em Cancelar. Só pega: na lista, via portal, parcial, solicitante fora da equipe, débito na fila "Emissão - Nota de cobrança".
+const CRED_REPO = () => (process.env.MULTI360_EMAIL_EDUARDO && process.env.MULTI360_SENHA_EDUARDO ? { email: process.env.MULTI360_EMAIL_EDUARDO, senha: process.env.MULTI360_SENHA_EDUARDO, nome: "Eduardo (reposições)" } : undefined);
+export const PERGUNTA = /ser[aá]\s+debitado\s+da\s+transportadora\s*\?/i;
+const FILA_DEB = /emiss[aã]o\s*-?\s*nota\s+de\s+cobran/i;
+export const elegivel = (d) => d.na_lista && d.via === "ccp" && /parcial/i.test(d.tipo_rep || "") && d.solicitante && !EQUIPE.test(d.solicitante) && d.ticket_deb && FILA_DEB.test(d.fila_deb || "") && d.acao_status !== "feito";
+const filaDe = (p) => p.evaluate(() => (document.body.innerText.match(/Atribu[ií]do Fila:\s*([^\n]+)/i) || [])[1] || "").then((x) => x.trim());
+
+// PDF da NF de cobrança no ticket de reposição: um PDF de NF-e cuja nota é diferente da NF original. Mais de uma diferente → conferir à mão.
+async function pdfCobranca(p, nfOriginal) {
+  const { textoPdf } = await import("./repo-itens.mjs");
+  const orig = Number(String(nfOriginal || "").split("-")[0].replace(/\D/g, "")) || -1;
+  const hrefs = await p.evaluate(() => [...document.querySelectorAll("a[href]")].filter((a) => /\.pdf(\?|#|$)/i.test(a.getAttribute("href") || "") || /baixar anexo/i.test(a.textContent || "")).map((a) => a.href));
+  const achados = new Map();
+  for (const h of [...new Set(hrefs)].reverse()) {
+    try { const r = await p.context().request.get(h, { timeout: 30000 }); if (!r.ok()) continue;
+      const buf = await r.body(); if (buf.slice(0, 4).toString() !== "%PDF") continue;
+      const t = ((await textoPdf(buf)).txt || "").replace(/[ .]/g, "");
+      for (const c of new Set(t.match(/\d{44}/g) || [])) { const num = Number(c.slice(25, 34)); if (num && num !== orig && !achados.has(num)) achados.set(num, buf); }
+    } catch (_) {}
+  }
+  if (achados.size === 1) return { buf: [...achados.values()][0], num: [...achados.keys()][0] };
+  return { buf: null, motivo: achados.size ? `${achados.size} NFs diferentes nos PDFs do ticket (conferir qual é a de cobrança)` : "sem PDF de NF no ticket de reposição" };
+}
+
+export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20 }) {
+  const { writeFileSync, mkdtempSync } = await import("node:fs"); const { tmpdir } = await import("node:os"); const { join } = await import("node:path");
+  const alvo = String(process.env.TRANSP || "").replace(/^(teste|real):?/, "").replace(/^h:/, "");
+  let L = (await chamar("debitos?select=*&na_lista=eq.true&order=ticket_rep&limit=5000")).filter(elegivel);
+  if (/^[0-9a-f]{16}$/.test(alvo)) L = L.filter((d) => h16(d.ticket_rep) === alvo);
+  L = L.sort((a, b) => (a.acao_status === "erro") - (b.acao_status === "erro")).slice(0, limite);
+  log(`debitos-acao${teste ? " (TESTE: clica em Cancelar)" : ""}: ${L.length} caso(s)`);
+  if (!L.length) return;
+  const p = await entrarMulti360(ctx, log, CRED_REPO());
+  const pasta = mkdtempSync(join(tmpdir(), "deb-"));
+  const cont = { ok: 0, erro: 0 };
+  for (const [n, d] of L.entries()) {
+    const tag = `caso ${n + 1}`, marca = async (st, msg) => { await chamar(`debitos?ticket_rep=eq.${d.ticket_rep}`, "PATCH", { acao_status: st, acao_msg: String(msg || "").slice(0, 300), acao_em: new Date().toISOString(), acao_por: "robô" }).catch(() => {}); };
+    try {
+      await abrirTicket(p, d.ticket_rep);
+      const pdf = await pdfCobranca(p, d.nf);
+      if (!pdf.buf) { cont.erro++; log(`${tag}: ${pdf.motivo}`); await marca("erro", pdf.motivo); continue; }
+      const arq = join(pasta, `NF_cobranca_${n + 1}.pdf`); writeFileSync(arq, pdf.buf);
+      await abrirTicket(p, d.ticket_deb);
+      const fila = await filaDe(p);
+      if (!FILA_DEB.test(fila)) { cont.erro++; const m2 = `o débito está na fila "${fila}", não em Emissão - Nota de cobrança`; log(`${tag}: ${m2.replace(/\d{3,}/g, "#")}`); await marca("erro", m2); continue; }
+      await p.getByRole("button", { name: /executar a[cç][aã]o no ticket/i }).first().click();
+      const t = p.getByText(PERGUNTA).last();
+      try { await t.waitFor({ timeout: 20000 }); }
+      catch {
+        const outra = await p.evaluate(() => { const h = [...document.querySelectorAll("body *")].find((e) => e.children.length === 0 && /\?\s*$/.test((e.textContent || "").trim()) && e.getBoundingClientRect().width > 0); return h ? h.textContent.trim().slice(0, 80) : ""; }).catch(() => "");
+        const c = p.getByRole("button", { name: /^\s*cancelar\s*$/i }).last(); if (await c.count()) await c.click().catch(() => {}); else await p.keyboard.press("Escape").catch(() => {});
+        cont.erro++; const m2 = `a pergunta da ação é "${outra || "outra"}", não "Será debitado da transportadora?"`; log(`${tag}: ${m(m2)}`); await marca("erro", m2); continue;
+      }
+      const caixa = t.locator("xpath=ancestor::*[.//textarea and count(.//button) >= 2][1]");
+      await caixa.locator("input[type=file]").first().setInputFiles(arq); await p.waitForTimeout(3000);
+      const txt = caixa.locator("textarea").first(); if (await txt.count()) await txt.fill("Segue em anexo o PDF da NF de cobrança em nome da transportadora.");
+      if (teste) { await caixa.getByRole("button", { name: /^\s*cancelar\s*$/i }).first().click(); cont.ok++; log(`${tag}: teste ok (PDF anexado, pergunta certa, cliquei Cancelar)`); await marca("teste_ok", `teste ok: NF de cobrança ${pdf.num}`); continue; }
+      await caixa.getByRole("button", { name: /^\s*sim\s*$/i }).first().click();
+      await p.waitForTimeout(6000);
+      await abrirTicket(p, d.ticket_deb).catch(() => {});
+      const depois = await filaDe(p).catch(() => "");
+      cont.ok++; log(`${tag}: feito (SIM com o PDF) · fila agora "${m(depois)}"`);
+      await chamar(`debitos?ticket_rep=eq.${d.ticket_rep}`, "PATCH", { acao_status: "feito", acao_msg: `SIM com o PDF da NF ${pdf.num} · fila agora: ${depois}`.slice(0, 300), acao_em: new Date().toISOString(), acao_por: "robô", fila_deb: depois || d.fila_deb }).catch(() => {});
+    } catch (e) { cont.erro++; const m2 = String(e.message || e).split("\n")[0].slice(0, 200); log(`${tag}: erro ${m(m2)}`); await marca("erro", m2); }
+  }
+  log(`debitos-acao: ${cont.ok} ok · ${cont.erro} com problema`);
+}

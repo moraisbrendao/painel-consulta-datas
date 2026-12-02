@@ -1817,11 +1817,11 @@ if (MODO === "diag-360fech") {   // 28/11: API do 360 traz tickets fechados / po
   const nav = await chromium.launch(); const ctx = await nav.newContext({ viewport: { width: 1600, height: 900 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
   try { const T = await import("./tk360.mjs"); if (process.env.TRANSP === "ped") await T.diag360Pedido({ log, ctx, chamar }); else if (process.env.TRANSP === "ord") await T.diag360Orders({ log, ctx, chamar }); else await T.diag360Fechados({ log, ctx, chamar }); } catch (e) { log("diag-360fech: erro " + String(e.message).slice(0, 120)); } finally { await nav.close(); }
 }
-if (MODO === "diag-debito" || MODO === "debitos-lista") {   // 02/12: aba Débitos — só lê os tickets de exemplo (TRANSP = sha256(ticket)[:16], vírgula) e cancela a caixinha da ação
+if (MODO === "diag-debito" || MODO === "debitos-lista" || MODO === "debitos-acao") {   // 02/12: aba Débitos — só lê os tickets de exemplo (TRANSP = sha256(ticket)[:16], vírgula) e cancela a caixinha da ação
   await entrarSupabase();
   const { chromium } = await import("playwright");
   const nav = await chromium.launch(); const ctx = await nav.newContext({ viewport: { width: 1600, height: 900 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
-  try { const D = await import("./debitos.mjs"); if (MODO === "debitos-lista") await D.listarDebitos({ chamar, log, ctx }); else await D.diagDebito({ chamar, log, ctx }); }
+  try { const D = await import("./debitos.mjs"); if (MODO === "debitos-lista") await D.listarDebitos({ chamar, log, ctx }); else if (MODO === "debitos-acao") await D.rodarDebitos({ chamar, log, ctx, teste: !/^real/.test(process.env.TRANSP || ""), limite: Number(process.env.SSW_LIMITE) || 20 }); else await D.diagDebito({ chamar, log, ctx }); }
   catch (e) { log(MODO + ": erro " + String(e.message).split("\n")[0].replace(/\d{4,}/g, "#").slice(0, 160)); process.exitCode = 1; }
   finally { await nav.close(); }
 }
