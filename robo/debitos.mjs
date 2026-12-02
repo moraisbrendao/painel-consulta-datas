@@ -215,7 +215,7 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
   const todos = await chamar("debitos?select=*&na_lista=eq.true&order=ticket_rep&limit=5000");
   let L = todos.filter(elegivel);
   if (/^[0-9a-f]{16}$/.test(alvo)) {
-    const um = todos.filter((d) => h16(d.ticket_rep) === alvo);
+    const um = todos.filter((d) => h16(d.ticket_rep) === alvo || (d.ticket_deb && h16(d.ticket_deb) === alvo));
     if (!um.length) { log("debitos-acao: esse ticket não está na lista (rode debitos-lista antes)"); return; }
     const d = um[0]; log(`debitos-acao: caso pedido · via ${d.via} · tipo ${d.tipo_rep} · solicitante ${d.solicitante ? (EQUIPE.test(d.solicitante) ? "equipe" : "fora da equipe") : "vazio"} · tem débito ${!!d.ticket_deb} · fila do débito ${m(d.fila_deb)} · elegível ${elegivel(d)}`);
     L = teste ? um.filter((d) => d.ticket_deb) : um.filter(elegivel);
