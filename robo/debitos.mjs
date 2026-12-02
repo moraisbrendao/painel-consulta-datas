@@ -159,6 +159,17 @@ export async function listarDebitos({ chamar, log, ctx }) {
   const debs = [...new Set(linhas.map((r) => r.ticket_deb).filter(Boolean))], fila = new Map();
   for (let k = 0; k < debs.length; k += 150) (await chamar(`tk360?select=ticket_id,fila,status,na_lista&ticket_id=in.(${debs.slice(k, k + 150).join(",")})`).catch(() => [])).forEach((x) => fila.set(Number(x.ticket_id), x));
   linhas.forEach((r) => { const f = r.ticket_deb ? fila.get(r.ticket_deb) : null; r.fila_deb = f ? f.fila : null; r.status_deb = f ? (f.na_lista ? f.status : "fechado") : (r.ticket_deb ? "não lido" : null); });
+  // Brenda 02/12: a tk360 só atualiza a cada 2 h — fila do débito AGORA pelo pedido da NF (/orders/?invoice → /orders/<id>/tickets)
+  const daRegra = linhas.filter((r) => r.ticket_rep > 0 && r.ticket_deb && r.via === "ccp" && /parcial/i.test(r.tipo_rep || "") && r.solicitante && !EQUIPE.test(r.solicitante));
+  let iq = 0; const cFila = { lidas: 0, mudou: 0, semPedido: 0 };
+  await Promise.all(Array.from({ length: 6 }, async () => { while (iq < daRegra.length) { const r = daRegra[iq++]; const num = String(r.nf || "").split("-")[0].replace(/\D/g, ""); if (!num) continue;
+    try { const o = await get(`${origem()}/orders/?page=1&invoice=${encodeURIComponent(num)}`); let achou = false;
+      for (const od of (o.orders || []).slice(0, 5)) { const tks = await get(`/orders/${od.anymarket_id}/tickets`).catch(() => []);
+        const t = (tks || []).find((x) => Number(x.ticket_id) === Number(r.ticket_deb));
+        if (t) { const f = t.queue && t.queue.label || null; if (f !== r.fila_deb) cFila.mudou++; r.fila_deb = f; r.status_deb = /^(solved|closed)/i.test(t.status || "") ? "fechado" : t.status || r.status_deb; achou = true; cFila.lidas++; break; } }
+      if (!achou) cFila.semPedido++;
+    } catch (_) {} } }));
+  log(`debitos: fila do débito lida agora no 360 — ${cFila.lidas} de ${daRegra.length} (diferente da cópia de 2 h: ${cFila.mudou}; não achada pelo pedido: ${cFila.semPedido})`);
   // NF de cobrança já anexada? (só nos que entram na regra; quem já tem fica com a guardada)
   const ant = new Map((await chamar("debitos?select=ticket_rep,nf_cob,acao_status,acao_msg&limit=5000").catch(() => [])).map((x) => [Number(x.ticket_rep), x]));
   const APEL = await chamar("apelidos_transp?select=apelido,chave").catch(() => []);
