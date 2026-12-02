@@ -5436,3 +5436,24 @@ end $$;
 revoke all on function public.rodar_robo_debitos(text) from public, anon;
 grant execute on function public.rodar_robo_debitos(text) to authenticated;
 notify pgrst, 'reload schema';
+
+-- parte 121 (Brenda 02/12): botão "▶ Executar débitos" na aba Débitos (robô atualiza a lista e age: SIM + PDF; Valor + Transportadora)
+create or replace function public.rodar_robo_debitos(p_modo text default 'debitos-lista')
+returns void language plpgsql security definer set search_path = public as $$
+declare tk text;
+begin
+  if auth.uid() is null or public.e_sac() then raise exception 'Sem permissão.'; end if;
+  if p_modo not in ('debitos-lista', 'debitos-acao') then raise exception 'Modo inválido.'; end if;
+  begin select decrypted_secret into tk from vault.decrypted_secrets where name = 'github_robo_token' limit 1;
+  exception when others then tk := null; end;
+  if tk is null then raise exception 'Falta o token do robô no Supabase (github_robo_token).'; end if;
+  perform net.http_post(
+    url := 'https://api.github.com/repos/moraisbrendao/painel-consulta-datas/actions/workflows/robo-ssw.yml/dispatches',
+    headers := jsonb_build_object('Authorization', 'Bearer ' || tk, 'Accept', 'application/vnd.github+json',
+                                  'User-Agent', 'painel-preventivo', 'Content-Type', 'application/json'),
+    body := jsonb_build_object('ref', 'main', 'inputs', case when p_modo = 'debitos-acao'
+              then jsonb_build_object('modo', p_modo, 'transp', 'real') else jsonb_build_object('modo', p_modo) end));
+end $$;
+revoke all on function public.rodar_robo_debitos(text) from public, anon;
+grant execute on function public.rodar_robo_debitos(text) to authenticated;
+notify pgrst, 'reload schema';
