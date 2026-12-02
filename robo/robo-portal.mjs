@@ -111,7 +111,12 @@ async function importar(g, n) {
   writeFileSync(arq, XLSX.write(wb, { type: "buffer", bookType: "xlsx" }));
   await modal.locator("input[type=file]").setInputFiles(arq);
   await modal.getByRole("button", { name: re("Importar") }).click();
-  await pagina.locator("li[data-sonner-toast]").filter({ hasText: /importado com sucesso/i }).first().waitFor({ timeout: 30000 });
+  try { await pagina.locator("li[data-sonner-toast]").filter({ hasText: /importado com sucesso/i }).first().waitFor({ timeout: 30000 }); }
+  catch {   // 02/12: mostra o aviso do portal (sem números) em vez de só "Timeout"
+    const avisos = (await pagina.locator("li[data-sonner-toast]").allInnerTexts().catch(() => [])).map((t) => t.replace(/\d{3,}/g, "#").replace(/\s+/g, " ").trim()).filter(Boolean);
+    const noModal = (await modal.innerText().catch(() => "")).split("\n").map((t) => t.trim()).filter((t) => /erro|inv[aá]lid|n[aã]o encontrad|j[aá] (possui|existe)|duplicad/i.test(t)).map((t) => t.replace(/\d{3,}/g, "#").slice(0, 120));
+    throw new Error(`O portal não confirmou a importação da planilha. Aviso do portal: ${[...avisos, ...noModal].slice(0, 3).join(" | ") || "nenhum"}.`);
+  }
 
   // confere as notas carregadas (no máximo 10 por arquivo = 1 página)
   const linhasTab = modal.locator("table tbody tr");
@@ -146,7 +151,7 @@ const TRANSP_PORTAL = ["Aceville", "Anjun Express", "Atual Cargas", "Bento Brasi
     "Reunidas", "SAJOB", "VM TRANSPORTES", "Termaco", "Tradicional Log", "Trans Sua Log", "TRANSCAI TRANSPORTES", "Transiga",
     "Transito Brasil", "Translaguna", "Translovato", "Transportadora BLZ", "Transvanio", "Trilog Express", "TSL Transportes",
     "Zafer Standard", "Zelog Transportes"];
-const TRANSP_ROBO = { "VM TRANSPORTES": "VM TRANSPORTES", "Atual Cargas": "Atual Cargas Standard", "Transiga": "TRANSIGA",
+const TRANSP_ROBO = { "RAJLOG SERVICOS LOGISTICOS": "Rajlog", "VM TRANSPORTES": "VM TRANSPORTES", "Atual Cargas": "Atual Cargas Standard", "Transiga": "TRANSIGA",
     "Petrymar": "Petrymar Transportes", "TRANSCAI TRANSPORTES": "Transcai", "Zelog Transportes": "Zelog Standard",
     "PROLOG TRANSPORTES E LOGISTICA LTDA": "PROLOG TRANSPORTES", "Rapido Alem Paraiba": "RÁPIDO ALÉM PARAÍBA", "Trans Sua Log": "Trans Sua Log - Standard" };
 const nrm = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
