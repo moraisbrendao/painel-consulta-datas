@@ -97,6 +97,11 @@
     .alerta.oc { background: #f1e8fc; color: #4b1f86; border: 1px solid #d6c0f3; white-space: pre-wrap; word-break: break-word; }
     .alerta.oc b { display: block; font-size: 12.5px; margin-bottom: 2px; }
     .alerta.oc .oci { white-space: normal; margin-top: 8px; }
+    .ocn { margin-top: 8px; font-size: 13px; }
+    .ocn-form { background: #f5f0ff; border: 1px solid #d6c0f3; border-radius: 8px; padding: 8px 10px; margin-top: 6px; }
+    .ocn-form select { font: inherit; padding: 6px; border-radius: 6px; border: 1px solid #cfd6e2; margin: 4px 6px 4px 0; max-width: 100%; }
+    .ocn-st { display: inline-block; border-radius: 8px; padding: 6px 10px; background: #eef4ff; color: #14284b; }
+    .ocn-st.ok { background: #e7f6ec; color: #17633a; } .ocn-st.erro { background: #fdecec; color: #9a1b1b; }
     .alerta.oc .oci.ok { font-weight: 700; color: #9a1b1b; }
     .alerta.oc .oci textarea { width: 100%; box-sizing: border-box; margin: 4px 0; font: inherit; padding: 6px; border-radius: 6px; border: 1px solid #d6c0f3; }
     .alerta.oc.oct { background: #fff4e0; color: #7a4200; border-color: #f3d29a; }
@@ -167,7 +172,7 @@
     const MOTIVOS = GRUPOS_MOT.flatMap((g) => g[1]);
     const optsMot = (sel) => GRUPOS_MOT.map(([g, ms]) => `<optgroup label="${g}">${ms.map((m) => `<option${sel === m ? " selected" : ""}>${m}</option>`).join("")}</optgroup>`).join("");
     const token = new URLSearchParams(location.hash.slice(1)).get("t") || "";
-    let ret = [], itens = [], hoje = "", filtro = "", chips = new Map(), sel = new Set(), V = [], feitos = new Map(); const rasc = new Map(); const ocInv = new Map(); const crit = new Map();   // parte 113: pedido → motivo do crítico   // o que já foi digitado (não some ao buscar)
+    let ret = [], itens = [], hoje = "", filtro = "", chips = new Map(), sel = new Set(), V = [], feitos = new Map(); const rasc = new Map(); const ocInv = new Map(); const ocIns = new Map(); /* parte 118: pedido → ocorrência pedida pelo link */ const crit = new Map();   // parte 113: pedido → motivo do crítico   // o que já foi digitado (não some ao buscar)
 
     async function rpc(nome, corpo) {
       const r = await fetch(`${CFG.SUPABASE_URL}/rest/v1/rpc/${nome}`, { method: "POST", headers: { apikey: CFG.SUPABASE_ANON_KEY, Authorization: "Bearer " + CFG.SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
@@ -197,6 +202,7 @@
         marcarInterno();
         hoje = r.hoje; ret = (r.retornados || []).filter((x) => x.situacao !== "entregue" && x.situacao !== "cancelado");   // Brenda 01/12: entregue/cancelado saem do link
         try { (await rpc("link_oc_invalidas", { p_token: token }) || []).forEach((o) => ocInv.set(o.pedido, o.criado_em)); } catch (_) {}
+        try { ocIns.clear(); (await rpc("link_oc_status", { p_token: token }) || []).forEach((o) => ocIns.set(o.pedido, o)); } catch (_) {}   // parte 118
         try { crit.clear(); (await rpc("link_criticos", { p_token: token }) || []).forEach((c) => crit.set(c.pedido, c)); } catch (_) {}   // parte 113 (Brenda 30/11)   // parte 103
         // parte 96 (Brenda 27/11): pedido que a transportadora já respondeu vai para o card "Pedidos retornados"
         const jaRet = new Set(ret.filter((x) => x.situacao === "aberto").map((x) => x.pedido));
@@ -345,7 +351,7 @@
     function alertasPed(x) {
       return `${crit.has(x.pedido) ? `<div class="alerta crit">🚨 <b>PEDIDO CRÍTICO</b> · ${critTxt(crit.get(x.pedido))} Este cliente já está esperando há muito tempo: por favor, cuidem deste pedido com todo carinho e informem uma data que vocês consigam cumprir. 🙏</div>` : ""}${x.barrar ? `<div class="alerta barrar">⛔ Pedido em BARRAR ENTREGA pela Multimóveis: não sair para entrega, segure a mercadoria e confirme o barrar no portal.<div style="font-weight:400;font-size:13px;margin-top:2px">O pedido sairá da tela na próxima atualização dessa página após a confirmação no portal do transportador.</div></div>` : ""}
           ${x.oc_msg && x.oc_lado !== "transp" ? `<div class="alerta oc"><b class="oc-tit">💬 RETORNO OCORRÊNCIA</b><b>Última mensagem da Multimóveis${x.oc_em ? " (" + br(x.oc_em) + ")" : ""}${x.oc_motivo ? " · " + esc(x.oc_motivo) : ""}: aguardando vocês</b>${esc(x.oc_msg)}${ocBotao(x)}</div>` : ""}
-          ${x.oc_msg && x.oc_lado === "transp" ? `<div class="alerta oc oct"><b class="oc-tit">🕓 OCORRÊNCIA EM ANDAMENTO · aguardando a Multimóveis</b><b>Última mensagem foi de vocês${x.oc_em ? " (" + br(x.oc_em) + ")" : ""}${x.oc_motivo ? " · " + esc(x.oc_motivo) : ""}</b>${esc(x.oc_msg)}${ocBotao(x)}</div>` : ""}`;
+          ${x.oc_msg && x.oc_lado === "transp" ? `<div class="alerta oc oct"><b class="oc-tit">🕓 OCORRÊNCIA EM ANDAMENTO · aguardando a Multimóveis</b><b>Última mensagem foi de vocês${x.oc_em ? " (" + br(x.oc_em) + ")" : ""}${x.oc_motivo ? " · " + esc(x.oc_motivo) : ""}</b>${esc(x.oc_msg)}${ocBotao(x)}</div>` : ""}${x.oc_msg ? "" : ocnBloco(x)}`;
     }
     // parte 103 (Brenda 27/11): a transportadora avisa que o retorno da Multimóveis na ocorrência do portal não é válido → alerta urgente na Consulta SAC
     function ocBotao(x) {
@@ -353,8 +359,31 @@
       if (ocInv.has(x.pedido)) return `<div class="oci ok">⚠ Vocês avisaram que este retorno não é válido (${hmOc(ocInv.get(x.pedido))}). O SAC da Multimóveis já foi alertado.</div>`;
       return `<div class="oci"><button type="button" class="btn-cont oci-abre" data-oci="${p}">⚠ Este retorno no portal não é válido</button><div class="oci-form" data-oci-form="${p}" hidden><textarea data-oci-obs="${p}" maxlength="500" rows="2" placeholder="Conte em poucas palavras o que não está válido (opcional)"></textarea><button type="button" class="btn-am" data-oci-env="${p}">Avisar o SAC</button> <button type="button" class="btn-cont" data-oci-nao="${p}">Cancelar</button></div></div>`;
     }
+    // parte 118 (Brenda 02/12): a transportadora pede a ocorrência e o robô da Multimóveis insere no portal
+    const OCN_MOTIVOS = [["Destinatário ausente", "Cliente ausente / estabelecimento fechado"], ["Endereço não localizado", "Endereço não localizado"],
+      ["Mudança de endereço", "Cliente mudou-se"], ["Recusa", "Cliente recusou a entrega"], ["Confirmação de dados", "Precisamos confirmar dados (endereço, telefone…)"]];
+    function ocnBloco(x) {
+      const p = esc(x.pedido), o = ocIns.get(x.pedido);
+      if (o && o.situacao === "inserida") return `<div class="ocn"><span class="ocn-st ok">✓ Ocorrência inserida no portal (${esc(o.motivo)}). Acompanhe o retorno do SAC no <b>portal do transportador</b>, em Ocorrências.</span></div>`;
+      if (o && o.situacao === "aguardando") return `<div class="ocn"><span class="ocn-st">⏳ Ocorrência pedida (${esc(o.motivo)}) em ${hmOc(o.criado_em)}. O robô da Multimóveis insere no portal em alguns minutos.</span></div>`;
+      const erro = o && o.situacao === "erro" ? `<div class="ocn-st erro" style="margin-bottom:6px">⚠ Não conseguimos inserir a ocorrência. Pode pedir de novo; se repetir, a Logística da Multimóveis vai olhar.</div>` : "";
+      return `<div class="ocn">${erro}<button type="button" class="btn-cont" data-ocn="${p}">📮 Deseja inserir uma ocorrência no portal?</button>
+        <div class="ocn-form" data-ocn-form="${p}" hidden><b>Qual o motivo da ocorrência?</b><br><select data-ocn-mot="${p}"><option value="">Escolha…</option>${OCN_MOTIVOS.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("")}</select>
+        <button type="button" class="btn-am" data-ocn-env="${p}">Inserir ocorrência</button> <button type="button" class="btn-cont" data-ocn-nao="${p}">Cancelar</button>
+        <div style="font-size:12px;margin-top:4px;color:#5b6577">O robô insere a ocorrência no portal e o SAC da Multimóveis responde por lá.</div></div></div>`;
+    }
     function hmOc(t) { try { return new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (_) { return ""; } }
     $("lista").addEventListener("click", async (e) => {
+      const nb = e.target.closest("[data-ocn]"); if (nb) { const f = $("lista").querySelector(`[data-ocn-form="${CSS.escape(nb.dataset.ocn)}"]`); if (f) { f.hidden = false; nb.hidden = true; } return; }
+      const nn = e.target.closest("[data-ocn-nao]"); if (nn) { const p = nn.dataset.ocnNao; $("lista").querySelector(`[data-ocn-form="${CSS.escape(p)}"]`).hidden = true; $("lista").querySelector(`[data-ocn="${CSS.escape(p)}"]`).hidden = false; return; }
+      const ne = e.target.closest("[data-ocn-env]"); if (ne) {
+        const p = ne.dataset.ocnEnv, mot = ($("lista").querySelector(`[data-ocn-mot="${CSS.escape(p)}"]`) || {}).value || "";
+        if (!mot) return alert("Escolha o motivo da ocorrência.");
+        ne.disabled = true; ne.textContent = "Enviando…";
+        try { const r = await rpc("link_oc_inserir", { p_token: token, p_pedido: p, p_motivo: mot }); ocIns.set(p, { pedido: p, motivo: mot, criado_em: (r && r.em) || new Date().toISOString(), situacao: "aguardando" }); desenhar(); }
+        catch (err) { ne.disabled = false; ne.textContent = "Inserir ocorrência"; alert(/link_oc_inserir|PGRST202|schema cache/i.test(err.message || "") ? "Esta opção ainda não está ativa. Avise a Logística da Multimóveis." : err.message); }
+        return;
+      }
       const ab = e.target.closest("[data-oci]"); if (ab) { const f = $("lista").querySelector(`[data-oci-form="${CSS.escape(ab.dataset.oci)}"]`); if (f) { f.hidden = false; ab.hidden = true; } return; }
       const na = e.target.closest("[data-oci-nao]"); if (na) { const p = na.dataset.ociNao; $("lista").querySelector(`[data-oci-form="${CSS.escape(p)}"]`).hidden = true; $("lista").querySelector(`[data-oci="${CSS.escape(p)}"]`).hidden = false; return; }
       const en = e.target.closest("[data-oci-env]"); if (en) {

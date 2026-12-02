@@ -138,6 +138,27 @@ async function importar(g, n) {
   }
 }
 
+// Brenda 02/12 (parte 118): grupos que vêm do link das transportadoras trazem o nome da BASE; aqui vira o nome do portal
+// (mesma regra do painel: lista TRANSP_PORTAL + TRANSP_ROBO; Tempo Justo = VM)
+const TRANSP_PORTAL = ["Aceville", "Anjun Express", "Atual Cargas", "Bento Brasil", "Costa Transportes", "DLOG Transportes",
+    "Dominalog Express", "Flog Transportes", "Formato Transportes", "IDH", "JadLog", "MF Transportes", "Frota Interna",
+    "Passaro transportes", "Petrymar", "PROLOG TRANSPORTES E LOGISTICA LTDA", "RAJLOG SERVICOS LOGISTICOS", "Rapido Alem Paraiba",
+    "Reunidas", "SAJOB", "VM TRANSPORTES", "Termaco", "Tradicional Log", "Trans Sua Log", "TRANSCAI TRANSPORTES", "Transiga",
+    "Transito Brasil", "Translaguna", "Translovato", "Transportadora BLZ", "Transvanio", "Trilog Express", "TSL Transportes",
+    "Zafer Standard", "Zelog Transportes"];
+const TRANSP_ROBO = { "VM TRANSPORTES": "VM TRANSPORTES", "Atual Cargas": "Atual Cargas Standard", "Transiga": "TRANSIGA",
+    "Petrymar": "Petrymar Transportes", "TRANSCAI TRANSPORTES": "Transcai", "Zelog Transportes": "Zelog Standard",
+    "PROLOG TRANSPORTES E LOGISTICA LTDA": "PROLOG TRANSPORTES", "Rapido Alem Paraiba": "RÁPIDO ALÉM PARAÍBA", "Trans Sua Log": "Trans Sua Log - Standard" };
+const nrm = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
+function transpDoPortal(nome) {
+  let n = nrm(nome); if (/TEMPO JUSTO/.test(n)) n = "VM TRANSPORTES";
+  const igual = TRANSP_PORTAL.find((t) => nrm(t) === n);
+  const w = n.split(" ")[0], porPalavra = TRANSP_PORTAL.filter((t) => nrm(t).split(" ")[0] === w);
+  const tp = igual || (porPalavra.length === 1 ? porPalavra[0] : nome);
+  return TRANSP_ROBO[tp] || tp;
+}
+grupos.forEach((g) => { if (g.origem === "link") g.transportadora = transpDoPortal(g.transportadora); });
+
 let n = 0;
 for (const g of grupos) {
   n++;

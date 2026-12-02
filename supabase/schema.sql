@@ -5278,3 +5278,96 @@ grant select, insert, update, delete on public.reclame_aqui to authenticated;
 drop policy if exists reclame_logados on public.reclame_aqui;
 create policy reclame_logados on public.reclame_aqui for all to authenticated using (true) with check (true);
 notify pgrst, 'reload schema';
+
+-- parte 118 (Brenda 02/12): link da transportadora › "Deseja inserir uma ocorrência no portal?"
+--   A transportadora escolhe o motivo; o pedido entra em link_oc_pedidos. A cada 5 min o Supabase junta os pendentes
+--   (até 10 notas por motivo × transportadora) num pedido para o robô do portal (fila_portal), que insere no portal.
+create table if not exists public.link_oc_pedidos (
+  pedido         text primary key,
+  nf             text not null,
+  serie          text not null default '',
+  transportadora text,
+  motivo         text not null,
+  link_nome      text,
+  criado_em      timestamptz not null default now(),
+  status         text not null default 'pendente',   -- pendente | na_fila | erro (inserida = fila feita + nota em ocorrencias_cadastradas)
+  fila_id        bigint,
+  atualizado_em  timestamptz
+);
+alter table public.link_oc_pedidos enable row level security;
+revoke all on public.link_oc_pedidos from anon;
+grant select on public.link_oc_pedidos to authenticated;
+drop policy if exists "logistica le" on public.link_oc_pedidos;
+create policy "logistica le" on public.link_oc_pedidos for select to authenticated using ((select not public.e_sac()));
+
+create or replace function public.link_oc_inserir(p_token text, p_pedido text, p_motivo text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare l public.transp_links; b record; v_nf text; v_se text; n int;
+begin
+  l := public._link_de(p_token);
+  if not (p_motivo = any (array['Destinatário ausente','Endereço não localizado','Mudança de endereço','Recusa','Confirmação de dados'])) then
+    raise exception 'Escolha um motivo da lista.'; end if;
+  select pedido, nf, transportadora into b from public.base_pedidos
+   where pedido = p_pedido and transportadora = any (l.transportadoras)
+     and coalesce(status_intelipost, '') not ilike 'entregue%' and coalesce(status_intelipost, '') not ilike 'cancelado%' limit 1;
+  if b.pedido is null then raise exception 'Pedido não encontrado para esta transportadora (pode já ter sido entregue).'; end if;
+  v_nf := regexp_replace(trim(split_part(coalesce(b.nf, ''), '-', 1)), '^0+(?=\d)', '');
+  v_se := regexp_replace(trim(split_part(coalesce(b.nf, ''), '-', 2)), '^0+(?=\d)', '');
+  if v_nf = '' then raise exception 'Este pedido ainda não tem NF.'; end if;
+  if exists (select 1 from public.ocorrencias_cadastradas o where o.nf = v_nf and o.serie = v_se) then
+    raise exception 'Esta NF já tem ocorrência no portal. Acompanhe o retorno do SAC no portal do transportador.'; end if;
+  select count(*) into n from public.link_oc_pedidos where link_nome = left(l.nome, 60) and status = 'pendente';
+  if n >= 200 then raise exception 'Muitas ocorrências aguardando. Tente de novo em alguns minutos.'; end if;
+  insert into public.link_oc_pedidos (pedido, nf, serie, transportadora, motivo, link_nome)
+  values (b.pedido, v_nf, v_se, b.transportadora, p_motivo, left(l.nome, 60))
+  on conflict (pedido) do update set motivo = excluded.motivo, status = 'pendente', fila_id = null, criado_em = now(), atualizado_em = now()
+   where public.link_oc_pedidos.status = 'erro'   -- deu erro no robô: pode pedir de novo
+      or exists (select 1 from public.fila_portal f where f.id = public.link_oc_pedidos.fila_id and f.status in ('feito', 'erro'));
+  if not found then raise exception 'A ocorrência deste pedido já foi pedida.'; end if;
+  return jsonb_build_object('ok', true, 'em', now());
+end $$;
+revoke all on function public.link_oc_inserir(text, text, text) from public;
+grant execute on function public.link_oc_inserir(text, text, text) to anon, authenticated;
+
+-- situação das ocorrências pedidas pelo link (o link mostra em cada pedido)
+create or replace function public.link_oc_status(p_token text)
+returns table (pedido text, motivo text, criado_em timestamptz, situacao text, msg text)
+language plpgsql security definer set search_path = public as $$
+declare l public.transp_links;
+begin
+  l := public._link_de(p_token);
+  return query
+  select o.pedido, o.motivo, o.criado_em,
+    case when o.status = 'erro' then 'erro'
+         when exists (select 1 from public.ocorrencias_cadastradas c where c.nf = o.nf and c.serie = o.serie) then 'inserida'
+         when f.status = 'erro' or (f.status = 'feito') then 'erro'
+         else 'aguardando' end,
+    case when f.status in ('erro', 'feito') then (select r ->> 'msg' from jsonb_array_elements(coalesce(f.resultado, '[]'::jsonb)) r
+                                                   where coalesce(r ->> 'status', '') <> 'ok' limit 1) end
+  from public.link_oc_pedidos o left join public.fila_portal f on f.id = o.fila_id
+  where o.link_nome = left(l.nome, 60) and o.criado_em > now() - interval '30 days';
+end $$;
+revoke all on function public.link_oc_status(text) from public;
+grant execute on function public.link_oc_status(text) to anon, authenticated;
+
+-- junta os pendentes num pedido para o robô (o trigger chamar_robo da fila_portal chama o GitHub na hora)
+create or replace function public._link_oc_agrupar() returns void
+language plpgsql security definer set search_path = public as $$
+declare g jsonb; fid bigint;
+begin
+  with x as (select o.pedido, o.nf, o.serie, o.motivo, o.transportadora,
+                    (row_number() over (partition by o.motivo, o.transportadora order by o.criado_em) - 1) / 10 as k
+               from public.link_oc_pedidos o where o.status = 'pendente'
+                and not exists (select 1 from public.ocorrencias_cadastradas c where c.nf = o.nf and c.serie = o.serie)),
+       z as (select x.motivo, x.transportadora, x.k, jsonb_agg(jsonb_build_object('nf', x.nf, 'serie', x.serie, 'pedido', x.pedido)) notas from x group by 1, 2, 3)
+  select jsonb_agg(jsonb_build_object('ms', 'Link da transportadora', 'motivo', z.motivo, 'transportadora', z.transportadora,
+                                      'posicao', 0, 'origem', 'link', 'notas', z.notas)) into g from z;
+  if g is null then return; end if;
+  insert into public.fila_portal (criado_por, grupos) values ('Link das transportadoras', g) returning id into fid;
+  update public.link_oc_pedidos set status = 'na_fila', fila_id = fid, atualizado_em = now()
+   where status = 'pendente' and pedido in (select n ->> 'pedido' from jsonb_array_elements(g) e, jsonb_array_elements(e -> 'notas') n);
+end $$;
+revoke all on function public._link_oc_agrupar() from public, anon, authenticated;
+do $$ begin perform cron.unschedule('link-oc-agrupar'); exception when others then null; end $$;
+select cron.schedule('link-oc-agrupar', '*/5 * * * *', 'select public._link_oc_agrupar()');
+notify pgrst, 'reload schema';
