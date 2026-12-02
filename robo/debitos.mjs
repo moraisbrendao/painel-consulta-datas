@@ -135,9 +135,10 @@ export async function listarDebitos({ chamar, log, ctx }) {
   const cOrf = { semNf: 0, achou: 0, naoAchou: 0, erro: 0, semPedido: 0, semRepNoPedido: 0 }, tiposVistos = {}; let io = 0;
   await Promise.all(Array.from({ length: 6 }, async () => { while (io < orf.length) { const d = orf[io++]; const num = String(d.nf || "").split("-")[0].replace(/\D/g, "");
     if (!num) { cOrf.semNf++; continue; }
-    try { const o = await get(`${origem()}/orders/?page=1&invoice=${encodeURIComponent(num)}`);
+    try { let o = await get(`${origem()}/orders/?page=1&invoice=${encodeURIComponent(num)}`);
+      if (!(o.orders || []).length && String(d.nf || "").trim() !== num) { o = await get(`${origem()}/orders/?page=1&invoice=${encodeURIComponent(String(d.nf).trim())}`).catch(() => ({})); if ((o.orders || []).length) cOrf.nfCompleta = (cOrf.nfCompleta || 0) + 1; }
       let achou = null, nOrd = 0, nRep = 0;
-      for (const od of (o.orders || []).filter((x) => !x.invoice || String(x.invoice).split("-")[0].replace(/\D/g, "") === num)) {
+      for (const od of (o.orders || []).slice(0, 5)) {
         const tks = await get(`/orders/${od.anymarket_id}/tickets`).catch(() => []); nOrd++;
         for (const t of tks || []) { const lb = (t.type && t.type.label || "?").slice(0, 40); tiposVistos[lb] = (tiposVistos[lb] || 0) + 1; if (/reposi/i.test(lb) && !/d[eé]bito/i.test(lb)) nRep++; }
         for (const t of (tks || []).filter((t) => /reposi/i.test(t.type && t.type.label || "") && !/d[eé]bito/i.test(t.type && t.type.label || ""))) {
@@ -149,7 +150,7 @@ export async function listarDebitos({ chamar, log, ctx }) {
       if (!r.ticket_deb) r.ticket_deb = Number(d.ticket_id);
       linhas.push(r); cOrf.achou++;
     } catch (e) { cOrf.erro++; } } }));
-  log(`debitos: débitos em Análise/Dados de cobrança ${debAb.filter((d) => DEBQ.test(d.fila || "")).length} · sem reposição aberta ${orf.length} → reposição achada ${cOrf.achou} · não achada ${cOrf.naoAchou} · sem NF ${cOrf.semNf} · erro ${cOrf.erro} · (não achada: sem pedido ${cOrf.semPedido} [nenhum pedido ${cOrf["nenhum pedido"] || 0}, pedido com outra NF ${cOrf["pedido com outra NF"] || 0}], pedido sem reposição ${cOrf.semRepNoPedido})`);
+  log(`debitos: débitos em Análise/Dados de cobrança ${debAb.filter((d) => DEBQ.test(d.fila || "")).length} · sem reposição aberta ${orf.length} → reposição achada ${cOrf.achou} · não achada ${cOrf.naoAchou} · achados com a NF completa ${cOrf.nfCompleta || 0} · sem NF ${cOrf.semNf} · erro ${cOrf.erro} · (não achada: sem pedido ${cOrf.semPedido} [nenhum pedido ${cOrf["nenhum pedido"] || 0}, pedido com outra NF ${cOrf["pedido com outra NF"] || 0}], pedido sem reposição ${cOrf.semRepNoPedido})`);
   log(`debitos: tipos de ticket vistos nos pedidos ${JSON.stringify(tiposVistos)}`);
   { const vis = new Set(); for (let k = linhas.length - 1; k >= 0; k--) { if (vis.has(linhas[k].ticket_rep)) linhas.splice(k, 1); else vis.add(linhas[k].ticket_rep); } }
   // fila do ticket de débito (pela tk360; fora dela = fechado ou ainda não lido)
