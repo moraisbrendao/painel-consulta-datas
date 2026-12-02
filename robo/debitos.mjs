@@ -104,7 +104,7 @@ export async function listarDebitos({ chamar, log, ctx }) {
   const rep = [];
   for (let de = 0; ; de += 1000) { const b = await chamar(`tk360?select=ticket_id,nf,transp,fila,status,criado&tipo=ilike.Reposi*&na_lista=eq.true&order=ticket_id&offset=${de}&limit=1000`); rep.push(...b); if (b.length < 1000) break; }
   log(`debitos: ${rep.length} tickets de Reposição em aberto (tk360)`);
-  const { get, auth, origem } = await apiMulti360(ctx, log);
+  const { p: pg0, get, auth, origem } = await apiMulti360(ctx, log);
   const linhas = [], agora = new Date().toISOString(); let erros = 0;
   const cont = { portal: 0, parcial: 0, foraEquipe: 0, comDebito: 0 }; const vias = {};
   let i = 0;
@@ -176,16 +176,21 @@ export async function listarDebitos({ chamar, log, ctx }) {
   const cand = linhas.filter((r) => { const a = ant.get(r.ticket_rep) || {}; r.nf_cob = a.nf_cob || null;
     return !r.nf_cob && r.via === "ccp" && /parcial/i.test(r.tipo_rep || "") && r.solicitante && !EQUIPE.test(r.solicitante) && r.ticket_deb && !(a.acao_status === "feito" && !/^SIM com/.test(a.acao_msg || "")); });
   let j2 = 0, comNF = 0, nUrls = 0, formaCm = ""; const chavesFile = {};
-  await Promise.all(Array.from({ length: 4 }, async () => { while (j2 < cand.length) { const r = cand[j2++];
+  // sem NF pela API → abre o ticket na tela (o "Baixar anexo" às vezes não vem nos comentários da API, ex. 99835)
+  const pgs = [pg0]; for (let k = 1; k < 3; k++) pgs.push(await ctx.newPage()); let pelaTela = 0;
+  const linksTela = (pg) => pg.evaluate(() => [...document.querySelectorAll("a[href]")].filter((a) => /\.pdf(\?|#|$)/i.test(a.getAttribute("href") || "") || /baixar anexo/i.test(a.textContent || "")).map((a) => a.href));
+  await Promise.all(pgs.map(async (pg) => { while (j2 < cand.length) { const r = cand[j2++];
     try { const [cm, ev] = await Promise.all([get(`/tickets/${r.ticket_rep}/comments`).catch(() => []), get(`/tickets/${r.ticket_rep}/events`).catch(() => [])]);
       const arr = (x) => Array.isArray(x) ? x : x && (x.comments || x.data || x.items) || [];
       const us = [...urlsDe(arr(cm)), ...urlsDe(arr(ev))]; nUrls += us.length;
       if (!formaCm) formaCm = `${Array.isArray(cm) ? "lista" : JSON.stringify(Object.keys(cm || {}).slice(0, 15))} · itens ${arr(cm).length} · chaves item ${JSON.stringify(Object.keys(arr(cm)[0] || {}).slice(0, 20))} · ${JSON.stringify(Object.entries(cm && !Array.isArray(cm) ? cm : {}).filter(([k, v]) => typeof v === "number" || typeof v === "boolean" || v === null).slice(0, 8))}`;
       for (const c of arr(cm)) if (c.file && typeof c.file === "object") Object.keys(c.file).forEach((k) => { chavesFile[k] = (chavesFile[k] || 0) + 1; }); else if (typeof c.file === "string") { const f = c.file; const k = (/^https?:\/\//.test(f) ? new URL(f).host.replace(/^[^.]+\./, "*.") : "relativo:" + f.split("/")[0].slice(0, 12)) + " ." + (f.split("?")[0].split(".").pop() || "").toLowerCase().slice(0, 5); chavesFile[k] = (chavesFile[k] || 0) + 1; }
-      const { achados } = await escolherNF(ctx, us, r.nf, auth(), APEL);
+      let { achados } = await escolherNF(ctx, us, r.nf, auth(), APEL);
+      if (!achados.size) { await abrirTicket(pg, r.ticket_rep); let hs = await linksTela(pg); for (let k = 0; k < 2 && !hs.length; k++) { await pg.waitForTimeout(3000); hs = await linksTela(pg); }
+        const t2 = await escolherNF(ctx, hs.filter((h) => !us.includes(h)), r.nf, auth(), APEL); if (t2.achados.size) { achados = t2.achados; pelaTela++; } }
       if (achados.size === 1) { r.nf_cob = String([...achados.keys()][0]); comNF++; }
     } catch (_) {} } }));
-  log(`debitos: NF de cobrança (em nome da TP) — conferidos ${cand.length}, com NF ${comNF} · anexos (não foto) pela API ${nUrls} · formato do campo file ${JSON.stringify(chavesFile)} · downloads ${JSON.stringify(escolherNF.st)}`); log(`debitos: forma de /comments: ${formaCm}`);
+  log(`debitos: NF de cobrança (em nome da TP) — conferidos ${cand.length}, com NF ${comNF} (pela tela ${pelaTela}) · anexos (não foto) pela API ${nUrls} · formato do campo file ${JSON.stringify(chavesFile)} · downloads ${JSON.stringify(escolherNF.st)}`); log(`debitos: forma de /comments: ${formaCm}`);
   try { await chamar("debitos?select=nf_cob&limit=1"); } catch (_) { log("debitos: falta a coluna nf_cob (parte 122) — gravo sem ela"); linhas.forEach((r) => delete r.nf_cob); }
   for (let k = 0; k < linhas.length; k += 200) await chamar("debitos", "POST", linhas.slice(k, k + 200), { Prefer: "resolution=merge-duplicates,return=minimal" });
   // o que saiu da lista do 360 (fechado) fica guardado, marcado fora da lista
