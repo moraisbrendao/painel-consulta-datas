@@ -266,6 +266,12 @@ body:not([data-admin]) .so-admin { display: none !important; }
 .topo-titulo { font-weight: 600; font-size: 14px; color: var(--texto); border-left: 1px solid #e3b4b4; padding-left: 14px; }
 .topo-direita { gap: 8px; }
 .usuario { color: var(--texto-2); opacity: 1; font-size: 12px; }
+.topo-busca { display: flex; }
+.topo-busca input { width: 190px; padding: 7px 10px; border: 1px solid var(--borda, #d5dbe5); border-radius: 8px; font-size: 13px; background: #fff; }
+.topo-busca input:focus { outline: 2px solid #f5c400; width: 230px; }
+.det-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; background: #fffbe6; border: 1px solid #f1dc7a; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+.det-resumo .rot { display: block; font-size: 11px; text-transform: uppercase; color: var(--texto-2, #5b6577); margin-bottom: 3px; }
+.busca-res button { display: block; width: 100%; text-align: left; margin: 6px 0; }
 .topo-arquivos { display: flex; gap: 10px; align-items: center; font-size: 12px; color: var(--texto-2); }
 .topo-arquivos .arq.tk { color: var(--roxo); }
 .topo-arquivos .arq { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }

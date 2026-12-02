@@ -986,7 +986,7 @@ ${extra}
     const dh = (v) => (v ? new Date(v).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—");
     const item = (rot, val) => `<div class="det-item"><span>${rot}</span><b>${val || "—"}</b></div>`;
     $("modal-titulo").textContent = "Pedido " + p.pedido;
-    $("modal-corpo").innerHTML = `
+    $("modal-corpo").innerHTML = `${resumoNota(p)}
       <div class="det-grade">
         ${item("Pedido Intelipost", `${esc(p.pedido)}${/^https?:\/\//i.test(p.link_rastreio || "") ? ` <a href="${esc(p.link_rastreio)}" target="_blank" rel="noopener noreferrer">Intelipost ↗</a>` : ""}`)}${item("NF", esc(p.nf))}${item("Canal", esc(p.canal))}${item("Origem", esc(p.origem))}
         ${item("Transportadora", esc(p.transportadora))}${item("Destino", esc([p.cidade, p.uf].filter(Boolean).join(" / ")))}
@@ -1027,6 +1027,55 @@ ${extra}
     });
     document.body.classList.add("sem-rolagem");
   }
+  // Brenda 02/12: resumo da nota (status, prometido, nova data do E-loggia e do link) no alto do detalhe
+  function resumoNota(p) {
+    const t = p._t || {}, novaLink = t.nova_data_fonte === "link", obsLink = /^Transportadora: /i.test(t.observacao || "");
+    const novaInt = novaLink ? "" : t.nova_data || "", obsInt = obsLink ? "" : t.observacao || "";
+    const quem = t.atualizado_por && !/^Transportadora \(link\)/i.test(t.atualizado_por) ? `${esc(t.atualizado_por.split("@")[0])} · ${new Date(t.atualizado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}` : "";
+    const c = (rot, v) => `<div><span class="rot">${rot}</span>${v}</div>`;
+    const vale = t.nova_data ? `<b>${br(String(t.nova_data).slice(0, 10))}</b> <span class="s">(${t.nova_data_fonte === "link" ? "pelo link" : t.nova_data_fonte === "ssw" ? "SSW" : "E-loggia"})</span>${String(t.nova_data).slice(0, 10) < hojeISO() ? ' <span class="chip vermelho">vencida</span>' : ""}` : '<span class="s">sem nova data</span>';
+    return `<div class="det-resumo">
+      ${c("NF · Status", `<b>NF ${esc(p.nf || "—")}</b> · ${esc(p.status_intelipost || "—")}<div class="ms">${esc(p.micro_status || "")}</div>${p.entregue_ip ? '<span class="chip verde">entregue/cancelado na Intelipost</span>' : ""}`)}
+      ${c("Prometido ao cliente", `<b>${br(p.prev_original) || "—"}</b> ${chipPrazo(p)}`)}
+      ${c("Data que vale hoje", vale)}
+      ${c("Retorno E-loggia", `${novaInt ? `<b>${br(novaInt)}</b>` : '<span class="s">sem data</span>'}${obsInt ? `<div>${esc(obsInt)}</div>` : ""}${quem ? `<div class="s">${quem}</div>` : ""}`)}
+      ${c("Retorno pelo link", retornoLink(p.pedido))}
+    </div>`;
+  }
+  // busca no topo: NF (com ou sem série) ou pedido → abre o resumo/detalhe
+  const nBusca = (v) => String(v ?? "").trim().toUpperCase();
+  const casaBusca = (q, ped, nf, extras) => {
+    if (!q) return false;
+    if (nBusca(ped) === q || extras.some((e) => e && nBusca(e) === q)) return true;
+    const k = chaveNFb(q), kn = chaveNFb(nf); if (!kn || !/^\d/.test(k)) return false;
+    return kn === k || (!k.includes("-") && kn.split("-")[0] === k);
+  };
+  const chaveNFb = (v) => String(v ?? "").trim().split("-").map((x) => x.trim().replace(/\.0+$/, "").replace(/^0+(?=\d)/, "")).join("-");
+  $("topo-busca").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const q = nBusca($("topo-busca-txt").value); if (!q) return;
+    let achou = base.filter((p) => casaBusca(q, p.pedido, p.nf, [p.pedido_any, p.pedido_promob]));
+    if (achou.length === 1) return abrirDetalhe(achou[0].pedido);
+    $("modal-titulo").textContent = "Busca: " + $("topo-busca-txt").value.trim();
+    if (achou.length > 1) {
+      $("modal-corpo").innerHTML = `<p>Encontrei ${achou.length} pedidos. Escolha um:</p><div class="busca-res">${achou.slice(0, 30).map((p) => `<button class="btn contorno" data-busca-ped="${esc(p.pedido)}"><b>NF ${esc(p.nf || "—")}</b> · ${esc(p.pedido)} · ${esc(p.transportadora || "")} · ${esc(p.micro_status || "")}</button>`).join("")}</div>`;
+    } else {
+      // não está em aberto: procura na base completa (entregues/cancelados)
+      $("modal-corpo").innerHTML = '<p class="s">Procurando na base completa…</p>'; $("modal").hidden = false;
+      try { if (!gDados) await carregarGerencial(); } catch (_) {}
+      const g = (gDados || []).filter((r) => casaBusca(q, r.pedido, r.nf ? r.nf + (r.serie && !String(r.nf).includes("-") ? "-" + r.serie : "") : "", [])).slice(0, 10);
+      $("modal-corpo").innerHTML = g.length ? g.map((r) => { const tt = trat.get(r.pedido) || {};
+        return `<div class="det-resumo"><div><span class="rot">NF · Status</span><b>NF ${esc(r.nf || "—")}${r.serie && !String(r.nf).includes("-") ? "-" + esc(r.serie) : ""}</b> · ${esc(r.status || "—")}<div class="ms">${esc(r.micro || "")}</div><div class="s">${esc(r.pedido)} · ${esc(r.canal || "")}</div></div>
+          <div><span class="rot">Transportadora</span>${esc(r.transp || "—")}<div class="s">${esc([r.cidade, r.uf].filter(Boolean).join(" / "))}</div></div>
+          <div><span class="rot">Prometido ao cliente</span><b>${br(r.prevOrig) || "—"}</b>${r.prev && r.prev !== r.prevOrig ? `<div class="s">Intelipost atual ${br(r.prev)}</div>` : ""}</div>
+          <div><span class="rot">Entrega</span>${r.entrega ? `<b>${br(String(r.entrega).slice(0, 10))}</b>` : '<span class="s">—</span>'}</div>
+          <div><span class="rot">Última nova data (E-loggia)</span>${tt.nova_data ? `<b>${br(String(tt.nova_data).slice(0, 10))}</b>` : '<span class="s">—</span>'}${tt.observacao ? `<div>${esc(tt.observacao)}</div>` : ""}</div></div>`; }).join("")
+        + '<p class="s">Este pedido não está mais em aberto (entregue ou cancelado), por isso não dá para editar.</p>'
+        : `<p>Não encontrei nenhuma NF ou pedido com <b>${esc($("topo-busca-txt").value.trim())}</b>.</p><p class="s">Confira o número. A busca usa a base carregada (em aberto e a base completa).</p>`;
+    }
+    $("modal").hidden = false; document.body.classList.add("sem-rolagem");
+  });
+  $("modal-corpo").addEventListener("click", (e) => { const b = e.target.closest("[data-busca-ped]"); if (b) abrirDetalhe(b.dataset.buscaPed); });
   function fecharDetalhe() { $("modal").hidden = true; document.body.classList.remove("sem-rolagem"); if (redesenhar._pendente) { redesenhar._pendente = false; redesenhar(true); } }
   $("modal-fechar").addEventListener("click", fecharDetalhe);
   $("modal").addEventListener("click", (e) => { if (e.target.id === "modal") fecharDetalhe(); });
