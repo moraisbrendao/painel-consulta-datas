@@ -235,6 +235,7 @@ async function pdfCobranca(p, nfOriginal, tk, avisa) {
   const pega = () => p.evaluate(() => [...document.querySelectorAll("a[href]")].filter((a) => /\.pdf(\?|#|$)/i.test(a.getAttribute("href") || "") || /baixar anexo/i.test(a.textContent || "")).map((a) => a.href));
   let hrefs = await pega();
   for (let k = 0; k < 2 && !hrefs.length; k++) { await p.waitForTimeout(4000); hrefs = await pega(); }
+  const nTela = hrefs.length;
   // também pela API do 360: arquivos dos comentários e dos eventos do ticket
   const api = pdfCobranca.api;
   if (api && api.auth && tk) for (const suf of ["/comments", "/events"]) {
@@ -246,6 +247,7 @@ async function pdfCobranca(p, nfOriginal, tk, avisa) {
     hrefs.push(...urls.filter((u) => /^https?:/.test(u) && !/\.(jpe?g|png|gif|webp|heic|heif|bmp|mp4|mov|avi|3gp|xml|txt|zip)$/i.test(u.split("?")[0])));
   }
   const { achados, fora } = await escolherNF(p.context(), hrefs, nfOriginal, api && api.auth, pdfCobranca.apel);
+  if (avisa && pdfCobranca.diagFonte) { const soApi = await escolherNF(p.context(), hrefs.slice(nTela), nfOriginal, api && api.auth, pdfCobranca.apel); avisa(`links na tela ${nTela} · pela API ${hrefs.length - nTela} · NF achada só com a API: ${soApi.achados.size} · com tudo: ${achados.size}`); }
   if (achados.size === 1) return { buf: [...achados.values()][0], num: [...achados.keys()][0] };
   if (!achados.size && avisa) avisa(`links de PDF no ticket: ${new Set(hrefs).size} · sem transportadora no destinatário: ${fora.destinatario}`);
   return { buf: null, motivo: achados.size ? `${achados.size} NFs em nome de transportadora no ticket (conferir qual é a de cobrança)`
@@ -306,7 +308,7 @@ export async function dadosNF(buf) {
 
 export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20 }) {
   const { writeFileSync, mkdtempSync } = await import("node:fs"); const { tmpdir } = await import("node:os"); const { join } = await import("node:path");
-  const diag = /^diag/i.test(String(process.env.TRANSP || "")); if (diag) teste = true;
+  const diag = /^diag/i.test(String(process.env.TRANSP || "")); if (diag) teste = true; pdfCobranca.diagFonte = diag;
   const alvo = String(process.env.TRANSP || "").replace(/^diag:?/i, "").replace(/^(teste|real):?/, "").replace(/^h:/, "");
   const todos = await chamar("debitos?select=*&na_lista=eq.true&order=ticket_rep&limit=5000");
   let L = todos.filter(elegivel);
