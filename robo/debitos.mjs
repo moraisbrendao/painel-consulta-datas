@@ -87,9 +87,12 @@ export async function diagDebito({ chamar, log, ctx }) {
 async function apiMulti360(ctx, log) {
   let auth = null, raiz = null, origem = null;
   ctx.on("request", (q) => { const h = q.headers(); if (/backend\./.test(q.url()) && /\/tickets/.test(q.url()) && h.authorization) { auth = h.authorization; const u = new URL(q.url()); origem = u.origin; raiz = u.origin + u.pathname.replace(/\/tickets.*$/, ""); } });
-  const p = await entrarMulti360(ctx, log); await p.waitForTimeout(6000);
-  if (!auth) { await p.reload().catch(() => {}); await p.waitForTimeout(6000); }
-  if (!auth) throw new Error("não peguei o acesso da API do 360");
+  const p = await entrarMulti360(ctx, log);
+  // o acesso vem da 1ª chamada da tela à API de tickets; às vezes a tela inicial demora ou não chama (02/12): espera mais e abre a lista de tickets
+  const espera = async (s) => { for (let k = 0; k < s * 2 && !auth; k++) await p.waitForTimeout(500); };
+  await espera(10);
+  for (let t = 0; t < 3 && !auth; t++) { await p.goto(new URL("/tickets", p.url()).href, { waitUntil: "domcontentloaded", timeout: 45000 }).catch(() => {}); await espera(15); if (!auth) { await p.reload().catch(() => {}); await espera(10); } }
+  if (!auth) throw new Error("não peguei o acesso da API do 360 (tentei 3 vezes)");
   const get = async (cam, t = 0) => {
     const r = await ctx.request.get(/^https?:/.test(cam) ? cam : raiz + cam, { headers: { authorization: auth, accept: "application/json" }, timeout: 45000 }).catch(() => null);
     const st = r ? r.status() : 0;
