@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=535">
+  <link rel="stylesheet" href="styles.css?v=536">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -869,16 +869,17 @@
         </div>
       </div>
       <section class="kpis" id="db-cards">
+        <button class="kpi" data-db="todas"><span class="kpi-rot">Fila Análise de débitos</span><b class="kpi-num">0</b><small>débitos nessa fila no 360 agora (= soma dos 6 cards ao lado)</small></button>
         <button class="kpi ativa ambar" data-db="elegivel"><span class="kpi-rot">A fazer (entra na regra)</span><b class="kpi-num">0</b><small>com NF de cobrança anexada (em nome da TP) ou em Aguardando entrega / Ajuste Intelipost</small></button>
         <button class="kpi" data-db="pendnf"><span class="kpi-rot">Pendente nota de cobrança para atuar</span><b class="kpi-num">0</b><small>entra na regra, mas ainda sem a NF de cobrança em nome da TP</small></button>
         <button class="kpi vermelho" data-db="cliente"><span class="kpi-rot">Reposição parcial em nome do cliente</span><b class="kpi-num">0</b><small>a NF de reposição anexada está em nome do cliente, não da transportadora</small></button>
-        <button class="kpi vermelho" data-db="repfech"><span class="kpi-rot">Reposição fechada · débito aberto</span><b class="kpi-num">0</b><small>o ticket de reposição já fechou e o débito segue em Análise / Dados de cobrança</small></button>
-        <button class="kpi" data-db="semrep"><span class="kpi-rot">Débito sem reposição achada</span><b class="kpi-num">0</b><small>débito em Análise / Dados de cobrança; o robô não achou a reposição pelo pedido da NF</small></button>
+        <button class="kpi vermelho" data-db="repfech"><span class="kpi-rot">Reposição fechada · débito aberto</span><b class="kpi-num">0</b><small>o ticket de reposição já fechou e o débito segue em Análise de débitos</small></button>
+        <button class="kpi" data-db="semrep"><span class="kpi-rot">Débito sem reposição achada</span><b class="kpi-num">0</b><small>o robô não achou a reposição pelo pedido da NF (ou é débito de outro tipo)</small></button>
+        <button class="kpi azul" data-db="fora"><span class="kpi-rot">Fora da regra</span><b class="kpi-num">0</b><small>total, da equipe ou fora do portal</small></button>
+        <button class="kpi ambar" data-db="dados"><span class="kpi-rot">Dados de cobrança (2ª etapa)</span><b class="kpi-num">0</b><small>débitos da regra na fila Dados de cobrança: falta Valor + Transportadora</small></button>
         <button class="kpi verde" data-db="feito"><span class="kpi-rot">Feitos</span><b class="kpi-num">0</b><small>débito: SIM + PDF e Valor + Transportadora</small></button>
         <button class="kpi vermelho" data-db="erro"><span class="kpi-rot">Erro na ação</span><b class="kpi-num">0</b><small>conferir à mão</small></button>
-        <button class="kpi roxo" data-db="semdeb"><span class="kpi-rot">Sem ticket de débito</span><b class="kpi-num">0</b><small>toda reposição precisa de um</small></button>
-        <button class="kpi azul" data-db="fora"><span class="kpi-rot">Fora da regra</span><b class="kpi-num">0</b><small>total, da equipe ou fora do portal</small></button>
-        <button class="kpi" data-db="todas"><span class="kpi-rot">Todas em aberto</span><b class="kpi-num">0</b><small>reposições abertas no 360</small></button>
+        <button class="kpi roxo" data-db="semdeb"><span class="kpi-rot">Reposição sem ticket de débito</span><b class="kpi-num">0</b><small>reposição aberta sem débito vinculado</small></button>
       </section>
       <section class="cartao">
         <h2 id="db-titulo">Reposições</h2>
@@ -2000,31 +2001,31 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=535"></script>
-  <script src="mapa-brasil.js?v=535"></script>
-  <script src="cidades-br.js?v=535"></script>
-  <script src="transp-analises.js?v=535"></script>
-  <script src="colunas.js?v=535"></script>
-  <script src="reclame.js?v=535"></script>
-  <script src="debitos.js?v=535"></script>
-  <script src="atraso10.js?v=535"></script>
-  <script src="troca-notas.js?v=535"></script>
-  <script src="app.js?v=535"></script>
-  <script src="ordenar.js?v=535"></script>
-  <script src="menu.js?v=535"></script>
-  <script src="ajuda.js?v=535"></script>
-  <script src="documentos.js?v=535"></script>
-  <script src="barrar.js?v=535"></script>
-  <script src="naoloc.js?v=535"></script>
-  <script src="faltas.js?v=535"></script>
-  <script src="repopre.js?v=535"></script>
-  <script src="at.js?v=535"></script>
-  <script src="motor.js?v=535"></script>
-  <script src="retornos-semana.js?v=535"></script>
-  <script src="links.js?v=535"></script>
-  <script src="cobranca-massa.js?v=535"></script>
-  <script src="gargalos.js?v=535"></script>
-  <script src="filas.js?v=535"></script>
-  <script src="filtros.js?v=535"></script>
+  <script src="config.js?v=536"></script>
+  <script src="mapa-brasil.js?v=536"></script>
+  <script src="cidades-br.js?v=536"></script>
+  <script src="transp-analises.js?v=536"></script>
+  <script src="colunas.js?v=536"></script>
+  <script src="reclame.js?v=536"></script>
+  <script src="debitos.js?v=536"></script>
+  <script src="atraso10.js?v=536"></script>
+  <script src="troca-notas.js?v=536"></script>
+  <script src="app.js?v=536"></script>
+  <script src="ordenar.js?v=536"></script>
+  <script src="menu.js?v=536"></script>
+  <script src="ajuda.js?v=536"></script>
+  <script src="documentos.js?v=536"></script>
+  <script src="barrar.js?v=536"></script>
+  <script src="naoloc.js?v=536"></script>
+  <script src="faltas.js?v=536"></script>
+  <script src="repopre.js?v=536"></script>
+  <script src="at.js?v=536"></script>
+  <script src="motor.js?v=536"></script>
+  <script src="retornos-semana.js?v=536"></script>
+  <script src="links.js?v=536"></script>
+  <script src="cobranca-massa.js?v=536"></script>
+  <script src="gargalos.js?v=536"></script>
+  <script src="filas.js?v=536"></script>
+  <script src="filtros.js?v=536"></script>
 </body>
 </html>

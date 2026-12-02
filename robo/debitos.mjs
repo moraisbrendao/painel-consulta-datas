@@ -126,15 +126,30 @@ export async function listarDebitos({ chamar, log, ctx }) {
   // Brenda 02/12: tudo começa na fila "Análise de débitos" (579 lá) — débitos abertos cuja reposição já FECHOU não vinham pela lista de reposições.
   // Acha a reposição pelo pedido da NF: /orders/?invoice=<nº> → /orders/<id>/tickets → reposição cujo evento create_side_ticket = esse débito.
   const DEBQ = /an[aá]lise\s+de\s+d[eé]bitos|dados\s+de\s+cobran/i;
-  const debAb = []; for (let de = 0; ; de += 1000) { const b = await chamar(`tk360?select=ticket_id,nf,transp,fila,status,criado,tipo&na_lista=eq.true&tipo=ilike.*bito*&order=ticket_id&offset=${de}&limit=1000`); debAb.push(...b); if (b.length < 1000) break; }
+  const debTk = []; for (let de = 0; ; de += 1000) { const b = await chamar(`tk360?select=ticket_id,nf,transp,fila,status,criado,tipo&na_lista=eq.true&tipo=ilike.*bito*&order=ticket_id&offset=${de}&limit=1000`); debTk.push(...b); if (b.length < 1000) break; }
+  // Brenda 02/12: o número tem que bater com a fila do 360 → lê AGORA a lista de tickets em aberto do 360 (a tk360 é cópia de até 2 h)
+  const vivo = new Map(); let vivoOk = false;
+  try { const t0 = Date.now(), p1 = await get("/tickets?page=1"), pags = p1.total_pages || 1, lst = [...(p1.tickets || [])]; let ip = 2, falhas = 0;
+    await Promise.all(Array.from({ length: 6 }, async () => { while (ip <= pags) { const n = ip++; try { lst.push(...((await get(`/tickets?page=${n}`)).tickets || [])); } catch (_) { falhas++; } } }));
+    lst.forEach((t) => vivo.set(Number(t.ticket_id), { ticket_id: Number(t.ticket_id), fila: t.queue && (t.queue.name || t.queue.label) || null, status: t.status && (t.status.label || t.status.value) || null,
+      transp: t.carrier || null, nf: t.erp_invoice_number ? `${t.erp_invoice_number}-${t.erp_invoice_serie ?? ""}` : null, criado: t.created_date || null }));
+    vivoOk = !falhas && vivo.size >= (p1.count || 0) * 0.98;
+    log(`debitos: lista do 360 agora ${vivo.size} tickets em aberto (${pags} páginas, ${Math.round((Date.now() - t0) / 1000)} s${falhas ? `, ${falhas} páginas falharam` : ""}) · na fila Análise de débitos ${[...vivo.values()].filter((t) => /an[aá]lise\s+de\s+d[eé]bitos/i.test(t.fila || "")).length}${vivoOk ? "" : " · INCOMPLETA: uso a cópia tk360"}`);
+  } catch (e) { log(`debitos: não li a lista do 360 agora (${String(e.message).slice(0, 60)}) · uso a cópia tk360`); }
+  const tipoTk = new Map(debTk.map((d) => [Number(d.ticket_id), d]));
+  const debAb = vivoOk ? [...vivo.values()].filter((t) => DEBQ.test(t.fila || "")).map((t) => { const k = tipoTk.get(t.ticket_id) || {}; return { ...t, nf: t.nf || k.nf || null, transp: t.transp || k.transp || null, tipo: k.tipo || null }; }) : debTk;
   const jaDeb = new Set(linhas.map((r) => r.ticket_deb).filter(Boolean));
   const tiposDeb = {}; debAb.filter((d) => DEBQ.test(d.fila || "")).forEach((d) => { tiposDeb[d.tipo] = (tiposDeb[d.tipo] || 0) + 1; });
   log(`debitos: tipos dos débitos em Análise/Dados de cobrança ${JSON.stringify(tiposDeb)}`);
   // só débitos de REPOSIÇÃO (os de Cancelamento ficam de fora)
-  const orf = debAb.filter((d) => DEBQ.test(d.fila || "") && /reposi/i.test(d.tipo || "") && !jaDeb.has(Number(d.ticket_id)));
+  // (todos os da fila entram na lista; só os de reposição — ou de tipo ainda não lido — procuram a reposição pelo pedido)
+  const orf = debAb.filter((d) => DEBQ.test(d.fila || "") && !jaDeb.has(Number(d.ticket_id)));
   const cOrf = { semNf: 0, achou: 0, naoAchou: 0, erro: 0, semPedido: 0, semRepNoPedido: 0 }, tiposVistos = {}; let io = 0;
   await Promise.all(Array.from({ length: 6 }, async () => { while (io < orf.length) { const d = orf[io++]; const num = String(d.nf || "").split("-")[0].replace(/\D/g, "");
-    if (!num) { cOrf.semNf++; continue; }
+    if (d.tipo && !/reposi/i.test(d.tipo)) { linhas.push({ ticket_rep: -Number(d.ticket_id), nf: d.nf || null, transportadora: d.transp || null, fila_rep: null, status_rep: "débito de " + String(d.tipo).toLowerCase(), criado: d.criado || null, visto_em: agora, na_lista: true,
+        via: null, tipo_rep: null, motivo_rep: null, solicitante: null, criado_por: null, ticket_deb: Number(d.ticket_id) }); cOrf.outroTipo = (cOrf.outroTipo || 0) + 1; continue; }
+    if (!num) { cOrf.semNf++; linhas.push({ ticket_rep: -Number(d.ticket_id), nf: d.nf || null, transportadora: d.transp || null, fila_rep: null, status_rep: "sem reposição achada", criado: d.criado || null, visto_em: agora, na_lista: true,
+        via: null, tipo_rep: null, motivo_rep: null, solicitante: null, criado_por: null, ticket_deb: Number(d.ticket_id) }); continue; }
     try { let o = await get(`${origem()}/orders/?page=1&invoice=${encodeURIComponent(num)}`);
       if (!(o.orders || []).length && String(d.nf || "").trim() !== num) { o = await get(`${origem()}/orders/?page=1&invoice=${encodeURIComponent(String(d.nf).trim())}`).catch(() => ({})); if ((o.orders || []).length) cOrf.nfCompleta = (cOrf.nfCompleta || 0) + 1; }
       let achou = null, nOrd = 0, nRep = 0;
@@ -149,18 +164,22 @@ export async function listarDebitos({ chamar, log, ctx }) {
           via: null, tipo_rep: null, motivo_rep: null, solicitante: null, criado_por: null, ticket_deb: Number(d.ticket_id) });
         cOrf.naoAchou++; if (!nOrd) { cOrf.semPedido++; const f = (o.orders || []).length ? "pedido com outra NF" : "nenhum pedido"; cOrf[f] = (cOrf[f] || 0) + 1; } else if (!nRep) cOrf.semRepNoPedido++; continue; }
       const r = await lerRep({ ticket_id: achou.ticket_id, nf: d.nf, transp: d.transp, fila: achou.queue && achou.queue.label || null, status: achou.status || null, criado: null });
-      if (!r.ticket_deb) r.ticket_deb = Number(d.ticket_id);
+      r.ticket_deb = Number(d.ticket_id); // a reposição pode ter mais de um ticket lateral: vale o débito da fila
+      if (linhas.some((x) => x.ticket_rep === r.ticket_rep)) { r.ticket_rep = -Number(d.ticket_id); r.status_rep = "reposição com 2 débitos"; }
       linhas.push(r); cOrf.achou++;
-    } catch (e) { cOrf.erro++; } } }));
-  log(`debitos: débitos em Análise/Dados de cobrança ${debAb.filter((d) => DEBQ.test(d.fila || "")).length} · sem reposição aberta ${orf.length} → reposição achada ${cOrf.achou} · não achada ${cOrf.naoAchou} · achados com a NF completa ${cOrf.nfCompleta || 0} · sem NF ${cOrf.semNf} · erro ${cOrf.erro} · (não achada: sem pedido ${cOrf.semPedido} [nenhum pedido ${cOrf["nenhum pedido"] || 0}, pedido com outra NF ${cOrf["pedido com outra NF"] || 0}], pedido sem reposição ${cOrf.semRepNoPedido})`);
+    } catch (e) { cOrf.erro++; linhas.push({ ticket_rep: -Number(d.ticket_id), nf: d.nf || null, transportadora: d.transp || null, fila_rep: null, status_rep: "sem reposição achada", criado: d.criado || null, visto_em: agora, na_lista: true,
+        via: null, tipo_rep: null, motivo_rep: null, solicitante: null, criado_por: null, ticket_deb: Number(d.ticket_id) }); } } }));
+  log(`debitos: débitos em Análise/Dados de cobrança ${debAb.filter((d) => DEBQ.test(d.fila || "")).length} · sem reposição aberta ${orf.length} → reposição achada ${cOrf.achou} · não achada ${cOrf.naoAchou} · outro tipo de débito ${cOrf.outroTipo || 0} · achados com a NF completa ${cOrf.nfCompleta || 0} · sem NF ${cOrf.semNf} · erro ${cOrf.erro} · (não achada: sem pedido ${cOrf.semPedido} [nenhum pedido ${cOrf["nenhum pedido"] || 0}, pedido com outra NF ${cOrf["pedido com outra NF"] || 0}], pedido sem reposição ${cOrf.semRepNoPedido})`);
   log(`debitos: tipos de ticket vistos nos pedidos ${JSON.stringify(tiposVistos)}`);
   { const vis = new Set(); for (let k = linhas.length - 1; k >= 0; k--) { if (vis.has(linhas[k].ticket_rep)) linhas.splice(k, 1); else vis.add(linhas[k].ticket_rep); } }
   // fila do ticket de débito (pela tk360; fora dela = fechado ou ainda não lido)
   const debs = [...new Set(linhas.map((r) => r.ticket_deb).filter(Boolean))], fila = new Map();
   for (let k = 0; k < debs.length; k += 150) (await chamar(`tk360?select=ticket_id,fila,status,na_lista&ticket_id=in.(${debs.slice(k, k + 150).join(",")})`).catch(() => [])).forEach((x) => fila.set(Number(x.ticket_id), x));
   linhas.forEach((r) => { const f = r.ticket_deb ? fila.get(r.ticket_deb) : null; r.fila_deb = f ? f.fila : null; r.status_deb = f ? (f.na_lista ? f.status : "fechado") : (r.ticket_deb ? "não lido" : null); });
+  // lista do 360 lida agora: vale ela (fora da lista de abertos = fechado)
+  if (vivoOk) linhas.forEach((r) => { if (!r.ticket_deb) return; const v = vivo.get(r.ticket_deb); if (v) { r.fila_deb = v.fila; r.status_deb = v.status; } else { r.status_deb = "fechado"; } });
   // Brenda 02/12: a tk360 só atualiza a cada 2 h — fila do débito AGORA pelo pedido da NF (/orders/?invoice → /orders/<id>/tickets)
-  const daRegra = linhas.filter((r) => r.ticket_rep > 0 && r.ticket_deb && r.via === "ccp" && /parcial/i.test(r.tipo_rep || "") && r.solicitante && !EQUIPE.test(r.solicitante));
+  const daRegra = vivoOk ? [] : linhas.filter((r) => r.ticket_rep > 0 && r.ticket_deb && r.via === "ccp" && /parcial/i.test(r.tipo_rep || "") && r.solicitante && !EQUIPE.test(r.solicitante));
   let iq = 0; const cFila = { lidas: 0, mudou: 0, semPedido: 0 };
   await Promise.all(Array.from({ length: 6 }, async () => { while (iq < daRegra.length) { const r = daRegra[iq++]; const num = String(r.nf || "").split("-")[0].replace(/\D/g, ""); if (!num) continue;
     try { const o = await get(`${origem()}/orders/?page=1&invoice=${encodeURIComponent(num)}`); let achou = false;

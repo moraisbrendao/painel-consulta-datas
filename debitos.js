@@ -30,17 +30,24 @@
     if (!d.ticket_deb) fora.push("sem ticket de débito"); else if (!fim(d) && !sim1(d) && !/an[aá]lise\s+de\s+d[eé]bitos|dados\s+de\s+cobran/i.test(d.fila_deb || "")) fora.push("débito fora das filas Análise de débitos / Dados de cobrança");
     return fora;
   };
+  // Brenda 02/12: os números têm que bater com a fila "Análise de débitos" do 360 → universo = 1 linha por ticket de débito nessa fila
+  const FQ_AN = /an[aá]lise\s+de\s+d[eé]bitos/i, FQ_DADOS = /dados\s+de\s+cobran/i;
+  const aberto = (d) => d.na_lista && d.ticket_deb && !/^(fechado|solved|closed)/i.test(d.status_deb || "");
+  let NA = new Set(), ND = new Set();
+  const unicos = (re) => { const m = new Map(); L.filter((d) => aberto(d) && re.test(d.fila_deb || "")).sort((a, b) => (b.ticket_rep > 0) - (a.ticket_rep > 0)).forEach((d) => { if (!m.has(d.ticket_deb)) m.set(d.ticket_deb, d); }); return new Set(m.values()); };
+  const base = (d) => NA.has(d) && d.ticket_rep > 0 && !repFechada(d);
   const CARDS = {
-    elegivel: (d) => d.na_lista && !repFechada(d) && !regra(d).length && !fim(d) && temNF(d),
-    pendnf: (d) => d.na_lista && !repFechada(d) && !regra(d).length && !fim(d) && !temNF(d) && !d.nf_cli,
-    cliente: (d) => d.na_lista && !repFechada(d) && /parcial/i.test(d.tipo_rep || "") && !!d.nf_cli && !temNF(d) && !fim(d),
-    semrep: (d) => d.na_lista && d.ticket_rep < 0,
-    repfech: (d) => d.na_lista && repFechada(d) && d.ticket_deb && !fim(d),
+    elegivel: (d) => base(d) && !regra(d).length && temNF(d),
+    pendnf: (d) => base(d) && !regra(d).length && !temNF(d) && !d.nf_cli,
+    cliente: (d) => base(d) && !regra(d).length && !temNF(d) && !!d.nf_cli,
+    repfech: (d) => NA.has(d) && d.ticket_rep > 0 && repFechada(d),
+    semrep: (d) => NA.has(d) && d.ticket_rep < 0,
+    fora: (d) => base(d) && regra(d).length > 0,
+    todas: (d) => NA.has(d),
+    dados: (d) => ND.has(d) && d.ticket_rep > 0 && !repFechada(d) && !regra(d).length && !fim(d),
     feito: (d) => fim(d),
     erro: (d) => d.acao_status === "erro",
-    semdeb: (d) => d.na_lista && !d.ticket_deb,
-    fora: (d) => d.na_lista && regra(d).length > 0,
-    todas: (d) => d.na_lista,
+    semdeb: (d) => d.na_lista && d.ticket_rep > 0 && !d.ticket_deb,
   };
   const passa = (d) => {
     if (!CARDS[card](d)) return false;
@@ -58,9 +65,9 @@
       if (error) { $("db-info").innerHTML = /debitos|PGRST205|schema cache/i.test(error.message) ? "Para usar esta aba, rode a <b>parte 120</b> no Supabase." : esc(error.message); return; }
       out.push(...data); if (data.length < 1000) break;
     }
-    L = out; carregado = true;
+    L = out; carregado = true; NA = unicos(FQ_AN); ND = unicos(FQ_DADOS);
     const ult = L.reduce((m, d) => (d.visto_em > m ? d.visto_em : m), "");
-    $("db-info").textContent = L.length ? `${fmt(L.filter((d) => d.na_lista).length)} reposições em aberto no 360 · lista atualizada pelo robô em ${dh(ult)}` : "Ainda sem lista. Clique em ↻ Atualizar lista (o robô lê as reposições no 360; leva uns minutos).";
+    $("db-info").textContent = L.length ? `${fmt(NA.size)} débitos na fila Análise de débitos e ${fmt(ND.size)} em Dados de cobrança no 360 · lista lida pelo robô em ${dh(ult)} (clique em ↻ Atualizar lista para ler de novo)` : "Ainda sem lista. Clique em ↻ Atualizar lista (o robô lê as reposições no 360; leva uns minutos).";
     const sel = $("db-transp"), atual = sel.value, ts = [...new Set(L.map((d) => d.transportadora).filter(Boolean))].sort();
     sel.innerHTML = `<option value="">Todas</option>` + ts.map((t) => `<option${t === atual ? " selected" : ""}>${esc(t)}</option>`).join("");
     desenhar();
@@ -88,7 +95,7 @@
     let n = 0; const t = setInterval(async () => { if (++n > 20 || $("pagina-debitos").hidden) return clearInterval(t); await carregar(); }, 60000);
   });
   $("db-executar").addEventListener("click", async () => {
-    const n = L.filter(CARDS.elegivel).length;
+    const n = L.filter((d) => CARDS.elegivel(d) || CARDS.dados(d)).length;
     if (!confirm(`Executar o robô agora?\n\nEle atualiza a lista e age nos débitos que entram na regra (${n} hoje na lista): Análise de débitos → SIM + PDF da NF de cobrança; Dados de cobrança → valor total + transportadora.\nNo máximo 20 por vez.`)) return;
     const { error } = await sb().rpc("rodar_robo_debitos", { p_modo: "debitos-acao" });
     if (error) return toast(/Modo inválido|rodar_robo_debitos|PGRST202/i.test(error.message) ? "Rode a parte 121 no Supabase." : "Não foi: " + error.message, true);
