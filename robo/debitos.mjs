@@ -141,7 +141,29 @@ export async function listarDebitos({ chamar, log, ctx }) {
 const CRED_REPO = () => (process.env.MULTI360_EMAIL_EDUARDO && process.env.MULTI360_SENHA_EDUARDO ? { email: process.env.MULTI360_EMAIL_EDUARDO, senha: process.env.MULTI360_SENHA_EDUARDO, nome: "Eduardo (reposições)" } : undefined);
 export const PERGUNTA = /ser[aá]\s+debitado\s+da\s+transportadora\s*\?/i;
 const FILA_DEB = /an[aá]lise\s+de\s+d[eé]bitos/i;
-export const elegivel = (d) => d.na_lista && d.via === "ccp" && /parcial/i.test(d.tipo_rep || "") && d.solicitante && !EQUIPE.test(d.solicitante) && d.ticket_deb && FILA_DEB.test(d.fila_deb || "") && d.acao_status !== "feito";
+const FILA_DADOS = /d[eé]bitos\s*-?\s*dados\s+de\s+cobran/i;
+// 1ª ação (SIM) já feita: "sim_feito" (ou o "feito" antigo do 1º teste, mensagem "SIM com o PDF")
+const passou1 = (d) => d.acao_status === "sim_feito" || (d.acao_status === "feito" && /^SIM com/.test(d.acao_msg || ""));
+const terminou = (d) => d.acao_status === "feito" && !passou1(d);
+export const elegivel = (d) => d.na_lista && d.via === "ccp" && /parcial/i.test(d.tipo_rep || "") && d.solicitante && !EQUIPE.test(d.solicitante) && d.ticket_deb && !terminou(d)
+  && (FILA_DEB.test(d.fila_deb || "") || FILA_DADOS.test(d.fila_deb || "") || passou1(d));
+const semAc = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+const VAZIAS = /^(TRANSPORTES?|TRANSPORTADORA|LOGISTICA|LTDA|EIRELI|ME|EPP|SA|S|A|E|DE|DA|DO|DOS|DAS|CARGAS|EXPRESS|ARMAZENS?|ARMA|COMERCIO|SERVICOS?)$/;
+const chaves = (t) => semAc(t).split(" ").filter((w) => w.length >= 2 && !VAZIAS.test(w));
+// o que digitar na busca de transportadora: 2 primeiras palavras da razão social, apelido cadastrado, e VM ↔ Tempo Justo (mesma transportadora)
+function buscasTransp(razao, apel) {
+  const r = semAc(razao), k = chaves(razao), out = [];
+  if (k.length) out.push(k.slice(0, 2).join(" "), k[0]);
+  for (const a of apel || []) { const kk = semAc(a.chave); if (kk.length >= 4 && r.includes(kk) && a.apelido) out.push(a.apelido); }
+  if (/TEMPO JUSTO/.test(r)) out.push("VM"); if (/\bVM\b/.test(r)) out.push("TEMPO JUSTO");
+  return [...new Set(out.filter(Boolean))].slice(0, 5);
+}
+// opção bate se tem as 2 primeiras palavras-chave da razão social (ou é o termo buscado inteiro, ex. apelido / VM)
+function bateTransp(op, razao, termo) {
+  const o = semAc(op), k = chaves(razao).slice(0, 2);
+  if (k.length && k.every((w) => new RegExp(`\\b${w}\\b`).test(o))) return true;
+  const t = semAc(termo); return t.length >= 2 && new RegExp(`(^|\\s)${t}(\\s|$)`).test(o);
+}
 const filaDe = (p) => p.evaluate(() => (document.body.innerText.match(/Atribu[ií]do Fila:\s*([^\n]+)/i) || [])[1] || "").then((x) => x.trim());
 
 // PDF da NF de cobrança no ticket de reposição: um PDF de NF-e cuja nota é diferente da NF original. Mais de uma diferente → conferir à mão.
@@ -186,6 +208,7 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
   L = L.sort((a, b) => (a.acao_status === "erro") - (b.acao_status === "erro")).slice(0, limite);
   log(`debitos-acao${teste ? " (TESTE: clica em Cancelar)" : ""}: ${L.length} caso(s)`);
   if (!L.length) return;
+  const APEL = await chamar("apelidos_transp?select=apelido,chave").catch(() => []);
   const p = await entrarMulti360(ctx, log, CRED_REPO());
   const pasta = mkdtempSync(join(tmpdir(), "deb-"));
   const cont = { ok: 0, erro: 0 };
@@ -197,38 +220,64 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
       if (!pdf.buf) { cont.erro++; log(`${tag}: ${pdf.motivo}`); await marca("erro", pdf.motivo); continue; }
       const arq = join(pasta, `NF_cobranca_${n + 1}.pdf`); writeFileSync(arq, pdf.buf);
       const nfd = await dadosNF(pdf.buf).catch((e) => ({ erro: m(e.message) }));
-      if (diag) log(`${tag}: NF de cobrança · destinatário ${nfd.razao ? (nfd.doc === "cnpj" ? m(nfd.razao) : "(não é CNPJ)") : "não li"} · valor total ${nfd.valor ? "lido" : "não li"} ${nfd.erro || ""}`);
+      if (diag || nfd.erro) log(`${tag}: NF de cobrança · destinatário ${nfd.razao ? (nfd.doc === "cnpj" ? m(nfd.razao) : "(não é CNPJ)") : "não li"} · valor total ${nfd.valor ? "lido" : "não li"} ${nfd.erro || ""}`);
       await abrirTicket(p, d.ticket_deb);
       const fila = await filaDe(p);
-      if (!FILA_DEB.test(fila) && diag) log(`${tag}: fila do débito "${m(fila)}" (diag: sigo mesmo assim, só até Cancelar)`);
-      else if (!FILA_DEB.test(fila)) { cont.erro++; const m2 = `o débito está na fila "${fila}", não em Análise de débitos`; log(`${tag}: ${m2.replace(/\d{3,}/g, "#")}`); await marca("erro", m2); continue; }
+      // etapa pela fila em que o débito está AGORA: Análise de débitos → SIM + PDF; Débitos - Dados de cobrança → valor total + transportadora da NF
+      const etapa = FILA_DEB.test(fila) ? 1 : FILA_DADOS.test(fila) ? 2 : 0;
+      if (!etapa) { cont.erro++; const m2 = `o débito está na fila "${fila}", não em Análise de débitos nem em Débitos - Dados de cobrança`; log(`${tag}: ${m(m2)}`); await marca("erro", m2); continue; }
+      if (etapa === 1 && passou1(d) && !diag) { log(`${tag}: a 1ª ação já foi feita, mas o débito ainda está em Análise de débitos (pulo)`); continue; }
+      if (etapa === 2 && !nfd.valor) { cont.erro++; const m2 = "não consegui ler o valor total da NF de cobrança"; log(`${tag}: ${m2}`); await marca("erro", m2); continue; }
       // o que a tela mostra (só textos curtos de botões/rótulos, sem números e sem nomes)
       const estrutura = (onde) => p.evaluate((onde) => { const raiz = onde ? (document.querySelector("[role=dialog], .modal.show, .modal-dialog, .v-dialog--active, .el-dialog") || document.body) : document.body;
         const vis = (e) => e.getBoundingClientRect().width > 0;
         const tx = (sel) => [...new Set([...raiz.querySelectorAll(sel)].filter(vis).map((e) => (e.innerText || e.value || "").trim().replace(/\s+/g, " ")).filter((t) => t && t.length <= 45 && !/\bpor\s+[A-ZÁÉÍÓÚ]/.test(t)))].slice(0, 40);
-        const campos = [...raiz.querySelectorAll("input, select, textarea, [role=combobox], .v-select, .multiselect, .vs__search")].filter((e) => vis(e) || e.type === "file").map((e) => ({ tag: e.tagName.toLowerCase(), tipo: e.type || e.getAttribute("role") || "", ph: (e.getAttribute("placeholder") || "").slice(0, 40), nome: (e.name || e.id || "").slice(0, 30), cls: String(e.className || "").slice(0, 40), opcoes: e.tagName === "SELECT" ? e.options.length : undefined, ex: e.tagName === "SELECT" ? [...e.options].slice(0, 4).map((o) => o.text.slice(0, 30)) : undefined })).slice(0, 20);
+        const campos = [...raiz.querySelectorAll("input, select, textarea, [role=combobox]")].filter((e) => vis(e) || e.type === "file").map((e) => ({ tag: e.tagName.toLowerCase(), tipo: e.type || "", ph: (e.getAttribute("placeholder") || "").slice(0, 40), nome: (e.name || e.id || "").slice(0, 30) })).slice(0, 20);
         return { dialogo: raiz !== document.body, botoes: tx("button, [role=button], a.btn"), rotulos: tx("label, legend, h1, h2, h3, h4, h5, .modal-title, [role=radio]"), campos }; }, onde).then((o) => JSON.stringify(o).replace(/\d{3,}/g, "#")).catch((e) => "erro " + m(e.message));
       const botao = p.getByRole("button", { name: /executar a[cç][aã]o/i }).first();
-      if (!(await botao.count()) || !(await botao.isVisible().catch(() => false))) { log(`${tag}: sem botão "Executar ação" · tela ${await estrutura(false)}`); cont.erro++; await marca("erro", "o débito não tem o botão Executar ação (ação já feita?)"); continue; }
+      if (!(await botao.count()) || !(await botao.isVisible().catch(() => false))) { log(`${tag}: sem botão "Executar ação" · tela ${await estrutura(false)}`); cont.erro++; await marca("erro", "o débito não tem o botão Executar ação"); continue; }
       await botao.click(); await p.waitForTimeout(2500);
-      if (diag) log(`${tag}: depois de clicar em Executar ação · ${await estrutura(true)}`);
-      const t = p.getByText(PERGUNTA).last();
-      try { await t.waitFor({ timeout: 20000 }); }
-      catch {
-        log(`${tag}: não achei a pergunta · ${await estrutura(true)}`);
-        const c = p.getByRole("button", { name: /^\s*cancelar\s*$/i }).last(); if (await c.count()) await c.click().catch(() => {}); else await p.keyboard.press("Escape").catch(() => {});
-        cont.erro++; const m2 = `não apareceu a pergunta "Será debitado da transportadora?" depois de Executar ação`; await marca("erro", m2); continue;
+      if (diag) log(`${tag}: etapa ${etapa} · caixinha ${await estrutura(true)}`);
+      const cancelar = async () => { const c = p.getByRole("button", { name: /^\s*cancelar\s*$/i }).last(); if (await c.count()) await c.click().catch(() => {}); else await p.keyboard.press("Escape").catch(() => {}); };
+      const ancora = etapa === 1 ? p.getByText(PERGUNTA).last() : p.locator('input[name="additionalInfo.value"]').last();
+      try { await ancora.waitFor({ timeout: 20000 }); }
+      catch { log(`${tag}: a caixinha não é a esperada · ${await estrutura(true)}`); await cancelar(); cont.erro++; await marca("erro", etapa === 1 ? `não apareceu a pergunta "Será debitado da transportadora?"` : "não apareceram os campos Valor e Transportadora"); continue; }
+      const caixa = ancora.locator("xpath=ancestor::*[.//textarea and count(.//button) >= 2][1]");
+      let tpEscolhida = "";
+      if (etapa === 2) {
+        // Valor: o total da NF (campo com máscara R$): digita e confere os dígitos
+        const val = caixa.locator('input[name="additionalInfo.value"]').first();
+        await val.click(); await val.press("Control+A"); await val.press("Backspace"); await val.pressSequentially(nfd.valor, { delay: 40 });
+        const dig = (x) => String(x || "").replace(/\D/g, "").replace(/^0+/, "");
+        if (dig(await val.inputValue()) !== dig(nfd.valor)) { await val.press("Control+A"); await val.press("Backspace"); await val.pressSequentially(dig(nfd.valor), { delay: 40 }); }
+        if (dig(await val.inputValue()) !== dig(nfd.valor)) { log(`${tag}: o campo Valor não aceitou o valor da NF`); await cancelar(); cont.erro++; await marca("erro", "o campo Valor não aceitou o valor da NF"); continue; }
+        // Transportadora: a do destinatário da NF de cobrança (react-select: digita e escolhe a opção que bate)
+        const sel = caixa.locator("input[id^='react-select'], input.react-select__input, .react-select__input input").first();
+        const termos = buscasTransp(nfd.razao, APEL);
+        let escolha = null, vistas = [];
+        for (const tm of termos) {
+          await sel.click(); await sel.press("Control+A"); await sel.press("Backspace"); await sel.pressSequentially(tm, { delay: 60 }); await p.waitForTimeout(1800);
+          const ops = (await p.locator(".react-select__option, [id*='react-select'][id*='-option-']").allInnerTexts().catch(() => [])).map((x) => x.trim()).filter(Boolean);
+          vistas.push(`${tm} → ${ops.slice(0, 6).join(" | ") || "nada"}`);
+          const ok = ops.filter((o) => bateTransp(o, nfd.razao, tm));
+          if (ok.length === 1 || (ok.length > 1 && ok.every((o) => semAc(o) === semAc(ok[0])))) { escolha = ok[0]; break; }
+        }
+        if (diag || !escolha) log(`${tag}: transportadora da NF "${m(nfd.razao)}" · opções ${m(vistas.join(" ; ")).slice(0, 80)}${vistas.join(" ; ").length > 80 ? "…" : ""}`);
+        if (diag) log(`${tag}: opções vistas: ${vistas.map((v) => v.replace(/\d{3,}/g, "#").slice(0, 160)).join(" ; ")}`);
+        if (!escolha) { await cancelar(); cont.erro++; const m2 = `não achei a transportadora "${nfd.razao}" na lista (ou achei mais de uma)`; await marca("erro", m2); continue; }
+        await p.locator(".react-select__option, [id*='react-select'][id*='-option-']").filter({ hasText: escolha }).first().click();
+        tpEscolhida = escolha; await p.waitForTimeout(800);
       }
-      const caixa = t.locator("xpath=ancestor::*[.//textarea and count(.//button) >= 2][1]");
       await caixa.locator("input[type=file]").first().setInputFiles(arq); await p.waitForTimeout(3000);
       const txt = caixa.locator("textarea").first(); if (await txt.count()) await txt.fill("Segue em anexo o PDF da NF de cobrança em nome da transportadora.");
-      if (teste) { await caixa.getByRole("button", { name: /^\s*cancelar\s*$/i }).first().click(); cont.ok++; log(`${tag}: teste ok (PDF anexado, pergunta certa, cliquei Cancelar)`); await marca("teste_ok", `teste ok: NF de cobrança ${pdf.num}`); continue; }
-      await caixa.getByRole("button", { name: /^\s*sim\s*$/i }).first().click();
+      const resumo = etapa === 1 ? `SIM com o PDF da NF ${pdf.num}` : `valor ${nfd.valor} + transportadora ${tpEscolhida} + PDF da NF ${pdf.num}`;
+      if (teste) { await cancelar(); cont.ok++; log(`${tag}: teste ok etapa ${etapa} (${etapa === 1 ? "pergunta certa, PDF anexado" : `valor conferido, transportadora "${m(tpEscolhida)}", PDF anexado`}; cliquei Cancelar)`); await marca("teste_ok", `teste ok: ${resumo}`); continue; }
+      await caixa.getByRole("button", { name: etapa === 1 ? /^\s*sim\s*$/i : /^\s*atualizar\s*$/i }).first().click();
       await p.waitForTimeout(6000);
       await abrirTicket(p, d.ticket_deb).catch(() => {});
       const depois = await filaDe(p).catch(() => "");
-      cont.ok++; log(`${tag}: feito (SIM com o PDF) · fila agora "${m(depois)}"`);
-      await chamar(`debitos?ticket_rep=eq.${d.ticket_rep}`, "PATCH", { acao_status: "feito", acao_msg: `SIM com o PDF da NF ${pdf.num} · fila agora: ${depois}`.slice(0, 300), acao_em: new Date().toISOString(), acao_por: "robô", fila_deb: depois || d.fila_deb }).catch(() => {});
+      cont.ok++; log(`${tag}: etapa ${etapa} feita · fila agora "${m(depois)}"`);
+      await chamar(`debitos?ticket_rep=eq.${d.ticket_rep}`, "PATCH", { acao_status: etapa === 1 ? "sim_feito" : "feito", acao_msg: `${resumo} · fila agora: ${depois}`.slice(0, 300), acao_em: new Date().toISOString(), acao_por: "robô", fila_deb: depois || d.fila_deb }).catch(() => {});
     } catch (e) { cont.erro++; const m2 = String(e.message || e).split("\n")[0].slice(0, 200); log(`${tag}: erro ${m(m2)}`); await marca("erro", m2); }
   }
   log(`debitos-acao: ${cont.ok} ok · ${cont.erro} com problema`);
