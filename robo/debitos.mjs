@@ -170,7 +170,9 @@ const filaDe = (p) => p.evaluate(() => (document.body.innerText.match(/Atribu[i�
 async function pdfCobranca(p, nfOriginal) {
   const { textoPdf } = await import("./repo-itens.mjs");
   const orig = Number(String(nfOriginal || "").split("-")[0].replace(/\D/g, "")) || -1;
-  const hrefs = await p.evaluate(() => [...document.querySelectorAll("a[href]")].filter((a) => /\.pdf(\?|#|$)/i.test(a.getAttribute("href") || "") || /baixar anexo/i.test(a.textContent || "")).map((a) => a.href));
+  const pega = () => p.evaluate(() => [...document.querySelectorAll("a[href]")].filter((a) => /\.pdf(\?|#|$)/i.test(a.getAttribute("href") || "") || /baixar anexo/i.test(a.textContent || "")).map((a) => a.href));
+  let hrefs = await pega();
+  for (let k = 0; k < 3 && !hrefs.length; k++) { await p.waitForTimeout(4000); hrefs = await pega(); }
   const achados = new Map();
   for (const h of [...new Set(hrefs)].reverse()) {
     try { const r = await p.context().request.get(h, { timeout: 30000 }); if (!r.ok()) continue;
@@ -180,6 +182,7 @@ async function pdfCobranca(p, nfOriginal) {
     } catch (_) {}
   }
   if (achados.size === 1) return { buf: [...achados.values()][0], num: [...achados.keys()][0] };
+  if (!achados.size && pdfCobranca.diag) pdfCobranca.diag(`links de PDF no ticket: ${new Set(hrefs).size}`);
   return { buf: null, motivo: achados.size ? `${achados.size} NFs diferentes nos PDFs do ticket (conferir qual é a de cobrança)` : "sem PDF de NF no ticket de reposição" };
 }
 
@@ -228,6 +231,7 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
     const tag = `caso ${n + 1}`, marca = async (st, msg) => { if (diag) return; await chamar(`debitos?ticket_rep=eq.${d.ticket_rep}`, "PATCH", { acao_status: st, acao_msg: String(msg || "").slice(0, 300), acao_em: new Date().toISOString(), acao_por: "robô" }).catch(() => {}); };
     try {
       await abrirTicket(p, d.ticket_rep);
+      pdfCobranca.diag = (x) => log(`${tag}: ${x}`);
       const pdf = await pdfCobranca(p, d.nf);
       if (!pdf.buf) { cont.erro++; log(`${tag}: ${pdf.motivo}`); await marca("erro", pdf.motivo); continue; }
       const arq = join(pasta, `NF_cobranca_${n + 1}.pdf`); writeFileSync(arq, pdf.buf);
