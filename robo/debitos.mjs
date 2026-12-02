@@ -184,7 +184,8 @@ const FILA_DADOS = /d[eé]bitos\s*-?\s*dados\s+de\s+cobran/i;
 // 1ª ação (SIM) já feita: "sim_feito" (ou o "feito" antigo do 1º teste, mensagem "SIM com o PDF")
 const passou1 = (d) => d.acao_status === "sim_feito" || (d.acao_status === "feito" && /^SIM com/.test(d.acao_msg || ""));
 const terminou = (d) => d.acao_status === "feito" && !passou1(d);
-export const elegivel = (d) => d.na_lista && d.via === "ccp" && /parcial/i.test(d.tipo_rep || "") && d.solicitante && !EQUIPE.test(d.solicitante) && d.ticket_deb && !terminou(d)
+const repFechada = (d) => /^(solved|closed|resolv|encerr|finaliz|cancel)/i.test(d.status_rep || "");
+export const elegivel = (d) => d.na_lista && !repFechada(d) && d.via === "ccp" && /parcial/i.test(d.tipo_rep || "") && d.solicitante && !EQUIPE.test(d.solicitante) && d.ticket_deb && !terminou(d)
   && (FILA_DEB.test(d.fila_deb || "") || FILA_DADOS.test(d.fila_deb || "") || passou1(d));
 const semAc = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 const VAZIAS = /^(TRANSPORTES?|TRANSPORTADORA|LOGISTICA|LTDA|EIRELI|ME|EPP|SA|S|A|E|DE|DA|DO|DOS|DAS|CARGAS|EXPRESS|ARMAZENS?|ARMA|COMERCIO|SERVICOS?)$/;
