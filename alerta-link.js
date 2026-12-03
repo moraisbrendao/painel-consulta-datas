@@ -21,27 +21,35 @@
 #al-link .al-it{padding:10px 12px;border-bottom:1px solid #eee}#al-link .al-it b{color:#c62828}
 #al-link .al-it .al-obs{margin:4px 0;white-space:pre-wrap;background:#fff5f5;border-radius:6px;padding:6px}
 #al-link .al-it button{border:1px solid #c62828;background:#fff;color:#c62828;border-radius:6px;padding:3px 8px;cursor:pointer}
-#al-link.al-pisca{animation:alPisca 1s 6}@keyframes alPisca{50%{box-shadow:0 0 0 6px rgba(198,40,40,.45)}}`;
+#al-link.al-pisca{animation:alPisca 1s 6}@keyframes alPisca{50%{box-shadow:0 0 0 6px rgba(198,40,40,.45)}}
+#al-link.al-ok{border-color:#2e7d32;width:auto;max-width:min(420px,calc(100vw - 32px))}#al-link.al-ok .al-top{background:#2e7d32}#al-link.al-ok .al-top button{color:#2e7d32}
+#al-link.al-min{width:auto;max-width:min(420px,calc(100vw - 32px))}#al-link .al-top{font-size:13px}`;
   document.head.appendChild(css);
 
   function som() { try { const a = new (window.AudioContext || window.webkitAudioContext)(); [0, .35].forEach((t) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.2, a.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + t + .3); o.start(a.currentTime + t); o.stop(a.currentTime + t + .3); }); } catch (_) {} }
   function notificar(novos) {
     try { if (window.Notification && Notification.permission === "granted") { const x = novos[0]; new Notification(`⚠ ${novos.length > 1 ? novos.length + " retornos" : "Retorno"} com problema de volume`, { body: `${x.transportadora || ""} · NF ${x.nf || x.pedido} · ${x.motivo || ""}`.slice(0, 120), tag: "al-link" }); } } catch (_) {}
   }
+  // Brenda 03/12: o quadro fica sempre na tela (quando ligado); dá para diminuir (vira uma barrinha) e aumentar de novo. Aviso novo abre sozinho.
+  const K_MIN = "painel.alertaLinkMin";
+  let mini = !!ls.get(K_MIN, false);
   function desenhar() {
     const v = vistos(), L = itens.filter((x) => !v.has(x.id));
     let box = $("al-link");
-    if (!L.length || !ligado()) { if (box) box.remove(); return; }
+    if (!ligado()) { if (box) box.remove(); return; }
     if (!box) { box = document.createElement("div"); box.id = "al-link"; document.body.appendChild(box); }
-    box.innerHTML = `<div class="al-top"><span>⚠ ${L.length} retorno${L.length > 1 ? "s" : ""} com problema de volume</span>${L.length > 1 ? '<button data-al-todos type="button">✓ Vi todos</button>' : ""}</div>` +
-      L.map((x) => `<div class="al-it"><div><b>${esc(x.motivo || "Observação")}</b> · ${esc(x.transportadora || "")}</div>
+    box.classList.toggle("al-ok", !L.length); box.classList.toggle("al-min", mini);
+    const tit = L.length ? `⚠ ${L.length} retorno${L.length > 1 ? "s" : ""} com problema de volume` : "✓ Nenhum extravio/avaria/falta de volume novo";
+    box.innerHTML = `<div class="al-top"><span>${tit}</span>${L.length > 1 && !mini ? '<button data-al-todos type="button">✓ Vi todos</button>' : ""}<button data-al-min type="button" title="${mini ? "Aumentar" : "Diminuir"}">${mini ? "▴" : "▾"}</button></div>` +
+      (mini ? "" : L.map((x) => `<div class="al-it"><div><b>${esc(x.motivo || "Observação")}</b> · ${esc(x.transportadora || "")}</div>
         <div>NF ${esc(x.nf || "-")} · pedido ${esc(x.pedido)}${x.sku ? " · SKU " + esc(x.sku) : ""} · ${esc(quando(x.em))}</div>
-        ${x.obs ? `<div class="al-obs">${esc(x.obs)}</div>` : ""}<button data-al-visto="${x.id}" type="button">✓ Visto</button></div>`).join("");
+        ${x.obs ? `<div class="al-obs">${esc(x.obs)}</div>` : ""}<button data-al-visto="${x.id}" type="button">✓ Visto</button></div>`).join(""));
   }
   function marcar(ids) { const v = vistos(); ids.forEach((i) => { v.add(i); memVisto.add(i); }); ls.set(K_VISTO, [...v].slice(-800)); desenhar(); }
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-al-visto]"); if (b) return marcar([Number(b.dataset.alVisto)]);
     if (e.target.closest("[data-al-todos]")) return marcar(itens.map((x) => x.id));
+    if (e.target.closest("[data-al-min]")) { mini = !mini; ls.set(K_MIN, mini); return desenhar(); }
     if (e.target.closest("[data-al-onoff]")) { ls.set(K_ON, !ligado()); rotulo(); if (ligado()) { try { window.Notification && Notification.permission === "default" && Notification.requestPermission(); } catch (_) {} buscar(); } else desenhar(); }
   });
   function rotulo() { const b = document.querySelector("[data-al-onoff]"); if (b) b.textContent = ligado() ? "🔔 Alerta de extravio/avaria: ligado" : "🔕 Alerta de extravio/avaria: desligado"; }
@@ -56,6 +64,7 @@
     itens = data.filter((x) => MOT.includes(x.motivo) || PAL.test(x.obs || ""));
     const v = vistos(), novos = itens.filter((x) => !v.has(x.id) && !jaAvisados.has(x.id));
     novos.forEach((x) => jaAvisados.add(x.id));
+    if (novos.length && mini) { mini = false; ls.set(K_MIN, false); }   // aviso novo abre o quadro
     desenhar();
     if (novos.length) { som(); notificar(novos); const box = $("al-link"); if (box) { box.classList.remove("al-pisca"); void box.offsetWidth; box.classList.add("al-pisca"); } }
   }
