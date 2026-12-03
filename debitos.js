@@ -45,7 +45,9 @@
     repfech: (d) => NA.has(d) && d.ticket_rep > 0 && repFechada(d),
     semrep: (d) => NA.has(d) && d.ticket_rep < 0 && !cancel(d),
     cancel: (d) => NA.has(d) && cancel(d),
-    fora: (d) => base(d) && regra(d).length > 0 && !CARDS.cliente(d),
+    // Brenda 03/12: reposição criada dentro do Multi360 (via "360app") = quem pediu foi o SAC → reposição PÓS-entrega
+    pos: (d) => base(d) && regra(d).length > 0 && !CARDS.cliente(d) && d.via === "360app",
+    fora: (d) => base(d) && regra(d).length > 0 && !CARDS.cliente(d) && d.via !== "360app",
     todas: (d) => NA.has(d),
     dados: (d) => ND.has(d) && d.ticket_rep > 0 && !repFechada(d) && !regra(d).length && !fim(d),
     feito: (d) => fim(d),
@@ -84,7 +86,7 @@
       const st = sim1(d) ? `<span class="chip azul">1ª ação feita (SIM)</span><div class="s">falta Valor + Transportadora</div>` : fim(d) ? `<span class="chip verde">✓ feito ${esc(dh(d.acao_em))}</span>` : d.acao_status === "erro" ? `<span class="chip vermelho" title="${esc(d.acao_msg || "")}">⚠ erro</span><div class="s">${esc((d.acao_msg || "").slice(0, 90))}</div>`
         : d.nf_cli && !temNF(d) ? `<span class="chip vermelho">NF de reposição em nome do cliente</span><div class="s">NF ${esc(d.nf_cli)}</div>` : d.acao_status === "sem_nf" ? `<span class="chip cinza">aguardando NF de cobrança em nome da TP</span><div class="s">${esc((d.acao_msg || "").slice(0, 90))}</div>` : d.acao_status === "teste_ok" ? `<span class="chip azul">teste ok</span>` : d.nf_cli && !temNF(d) ? `<span class="chip vermelho">NF de reposição em nome do cliente</span><div class="s">NF ${esc(d.nf_cli)}</div>` : !r.length && !temNF(d) ? `<span class="chip cinza">pendente nota de cobrança</span>` : !r.length ? `<span class="chip ambar">a fazer: ${/dados\s+de\s+cobran/i.test(d.fila_deb || "") ? "Valor + Transportadora" : "SIM + PDF"}</span>` : `<span class="s">${esc(r.join(" · "))}</span>`;
       return `<tr><td>${TK(d.ticket_rep)}<div class="s">${repFechada(d) ? '<span class="chip vermelho">reposição fechada</span> ' : ""}${esc(d.fila_rep || (d.ticket_rep < 0 ? d.status_rep || "" : ""))}</div></td><td><b>${esc(d.nf || "—")}</b></td><td>${esc(d.transportadora || "—")}</td>
-        <td>${d.via === "ccp" ? "Portal" : esc(d.via || "—")}</td><td>${esc(d.tipo_rep || "—")}</td><td>${d.solicitante ? esc(d.solicitante) + (EQUIPE.test(d.solicitante) ? ' <span class="chip cinza">equipe</span>' : "") : "—"}</td>
+        <td>${d.via === "ccp" ? "Portal" : d.via === "360app" ? 'Multi360 <span class="chip azul">pós</span>' : esc(d.via || "—")}</td><td>${esc(d.tipo_rep || "—")}</td><td>${d.solicitante ? esc(d.solicitante) + (EQUIPE.test(d.solicitante) ? ' <span class="chip cinza">equipe</span>' : "") : "—"}</td>
         <td>${TK(d.ticket_deb)}${d.fila_deb || d.status_deb ? `<div class="s">${esc(d.fila_deb || d.status_deb)}</div>` : ""}</td><td>${st}</td></tr>`; }).join("")
       + (F.length > 500 ? `<tr><td colspan="8" class="s">Mostrando 500 de ${fmt(F.length)}. Use os filtros.</td></tr>` : "");
   }
@@ -108,7 +110,7 @@
   $("db-xl").addEventListener("click", () => {
     const F = L.filter(passa);
     const ws = XLSX.utils.aoa_to_sheet([["Ticket reposição", "Fila reposição", "NF", "Transportadora", "Criado via", "Tipo", "Solicitante", "Ticket débito", "Fila débito", "Regra", "Ação", "Ação em", "Mensagem"]]
-      .concat(F.map((d) => [d.ticket_rep, d.fila_rep, d.nf, d.transportadora, d.via === "ccp" ? "Portal do Transportador" : d.via, d.tipo_rep, d.solicitante, d.ticket_deb, d.fila_deb || d.status_deb, regra(d).join(" · ") || "entra na ação automática", d.acao_status, dh(d.acao_em), d.acao_msg])));
+      .concat(F.map((d) => [d.ticket_rep, d.fila_rep, d.nf, d.transportadora, d.via === "ccp" ? "Portal do Transportador" : d.via === "360app" ? "Multi360 (SAC) · reposição pós" : d.via, d.tipo_rep, d.solicitante, d.ticket_deb, d.fila_deb || d.status_deb, regra(d).join(" · ") || "entra na ação automática", d.acao_status, dh(d.acao_em), d.acao_msg])));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Débitos"); XLSX.writeFile(wb, `Debitos ${new Date().toISOString().slice(0, 10)}.xlsx`);
   });
   new MutationObserver(() => { if (!$("pagina-debitos").hidden && window.__sb) carregar(); }).observe($("pagina-debitos"), { attributes: true, attributeFilter: ["hidden"] });
