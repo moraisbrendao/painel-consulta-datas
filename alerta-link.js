@@ -61,7 +61,17 @@
       .gte("em", desde).or(`motivo.in.(${MOT.map((m) => `"${m}"`).join(",")}),obs.ilike.*extravi*,obs.ilike.*avari*,obs.ilike.*falta*vol*,obs.ilike.*faltando*vol*,obs.ilike.*faltou*vol*,obs.ilike.*volume*faltante*`)
       .order("em", { ascending: false }).limit(200);
     if (error || !data) return;
-    itens = data.filter((x) => MOT.includes(x.motivo) || PAL.test(x.obs || ""));
+    let I = data.filter((x) => MOT.includes(x.motivo) || PAL.test(x.obs || ""));
+    // Brenda 03/12: pedido já entregue ou cancelado (arquivo Intelipost ou status da base) não aparece mais no quadro
+    const peds = [...new Set(I.map((x) => x.pedido))];
+    if (peds.length) {
+      const fech = new Set();
+      const [f, b] = await Promise.all([sb.from("intelipost_fechados").select("pedido,status").in("pedido", peds), sb.from("base_pedidos").select("pedido,status_intelipost").in("pedido", peds)]);
+      (f.data || []).forEach((r) => fech.add(r.pedido));
+      (b.data || []).forEach((r) => { if (/entreg|cancel/i.test(r.status_intelipost || "")) fech.add(r.pedido); });
+      I = I.filter((x) => !fech.has(x.pedido));
+    }
+    itens = I;
     const v = vistos(), novos = itens.filter((x) => !v.has(x.id) && !jaAvisados.has(x.id));
     novos.forEach((x) => jaAvisados.add(x.id));
     if (novos.length && mini) { mini = false; ls.set(K_MIN, false); }   // aviso novo abre o quadro
