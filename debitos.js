@@ -35,13 +35,16 @@
   const aberto = (d) => d.na_lista && d.ticket_deb && !/^(fechado|solved|closed)/i.test(d.status_deb || "");
   let NA = new Set(), ND = new Set();
   const unicos = (re) => { const m = new Map(); L.filter((d) => aberto(d) && re.test(d.fila_deb || "")).sort((a, b) => (b.ticket_rep > 0) - (a.ticket_rep > 0)).forEach((d) => { if (!m.has(d.ticket_deb)) m.set(d.ticket_deb, d); }); return new Set(m.values()); };
+  // Brenda 03/12: débitos de CANCELAMENTO (tipo do ticket de débito) em card próprio
+  const cancel = (d) => d.ticket_rep < 0 && /cancelamento/i.test(d.status_rep || "");
   const base = (d) => NA.has(d) && d.ticket_rep > 0 && !repFechada(d);
   const CARDS = {
     elegivel: (d) => base(d) && !regra(d).length && temNF(d),
     pendnf: (d) => base(d) && !regra(d).length && !temNF(d) && !d.nf_cli,
     cliente: (d) => base(d) && !regra(d).length && !temNF(d) && !!d.nf_cli,
     repfech: (d) => NA.has(d) && d.ticket_rep > 0 && repFechada(d),
-    semrep: (d) => NA.has(d) && d.ticket_rep < 0,
+    semrep: (d) => NA.has(d) && d.ticket_rep < 0 && !cancel(d),
+    cancel: (d) => NA.has(d) && cancel(d),
     fora: (d) => base(d) && regra(d).length > 0,
     todas: (d) => NA.has(d),
     dados: (d) => ND.has(d) && d.ticket_rep > 0 && !repFechada(d) && !regra(d).length && !fim(d),
@@ -80,7 +83,7 @@
     $("db-linhas").innerHTML = F.slice(0, 500).map((d) => { const r = regra(d);
       const st = sim1(d) ? `<span class="chip azul">1ª ação feita (SIM)</span><div class="s">falta Valor + Transportadora</div>` : fim(d) ? `<span class="chip verde">✓ feito ${esc(dh(d.acao_em))}</span>` : d.acao_status === "erro" ? `<span class="chip vermelho" title="${esc(d.acao_msg || "")}">⚠ erro</span><div class="s">${esc((d.acao_msg || "").slice(0, 90))}</div>`
         : d.acao_status === "sem_nf" ? `<span class="chip cinza">aguardando NF de cobrança em nome da TP</span><div class="s">${esc((d.acao_msg || "").slice(0, 90))}</div>` : d.acao_status === "teste_ok" ? `<span class="chip azul">teste ok</span>` : d.nf_cli && !temNF(d) ? `<span class="chip vermelho">NF de reposição em nome do cliente</span><div class="s">NF ${esc(d.nf_cli)}</div>` : !r.length && !temNF(d) ? `<span class="chip cinza">pendente nota de cobrança</span>` : !r.length ? `<span class="chip ambar">a fazer: ${/dados\s+de\s+cobran/i.test(d.fila_deb || "") ? "Valor + Transportadora" : "SIM + PDF"}</span>` : `<span class="s">${esc(r.join(" · "))}</span>`;
-      return `<tr><td>${TK(d.ticket_rep)}<div class="s">${repFechada(d) ? '<span class="chip vermelho">reposição fechada</span> ' : ""}${esc(d.fila_rep || "")}</div></td><td><b>${esc(d.nf || "—")}</b></td><td>${esc(d.transportadora || "—")}</td>
+      return `<tr><td>${TK(d.ticket_rep)}<div class="s">${repFechada(d) ? '<span class="chip vermelho">reposição fechada</span> ' : ""}${esc(d.fila_rep || (d.ticket_rep < 0 ? d.status_rep || "" : ""))}</div></td><td><b>${esc(d.nf || "—")}</b></td><td>${esc(d.transportadora || "—")}</td>
         <td>${d.via === "ccp" ? "Portal" : esc(d.via || "—")}</td><td>${esc(d.tipo_rep || "—")}</td><td>${d.solicitante ? esc(d.solicitante) + (EQUIPE.test(d.solicitante) ? ' <span class="chip cinza">equipe</span>' : "") : "—"}</td>
         <td>${TK(d.ticket_deb)}${d.fila_deb || d.status_deb ? `<div class="s">${esc(d.fila_deb || d.status_deb)}</div>` : ""}</td><td>${st}</td></tr>`; }).join("")
       + (F.length > 500 ? `<tr><td colspan="8" class="s">Mostrando 500 de ${fmt(F.length)}. Use os filtros.</td></tr>` : "");
