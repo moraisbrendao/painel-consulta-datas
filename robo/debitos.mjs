@@ -104,6 +104,8 @@ async function apiMulti360(ctx, log) {
   return { p, get, auth: () => auth, origem: () => origem };
 }
 export async function listarDebitos({ chamar, log, ctx }) {
+  // 03/12: banco lento (statement timeout) → cada leitura tenta de novo até 4 vezes
+  const chamar0 = chamar; chamar = async (u, ...r) => { for (let t = 0; ; t++) { try { return await chamar0(u, ...r); } catch (e) { if (t >= 3 || !/timeout|50[0234]/i.test(e.message)) throw e; log(`debitos: banco demorou (${t + 1}ª), tento de novo`); await new Promise((ok) => setTimeout(ok, 8000 * (t + 1))); } } };
   const rep = [];
   for (let de = 0; ; de += 1000) { const b = await chamar(`tk360?select=ticket_id,nf,transp,fila,status,criado&tipo=ilike.Reposi*&na_lista=eq.true&order=ticket_id&offset=${de}&limit=1000`); rep.push(...b); if (b.length < 1000) break; }
   log(`debitos: ${rep.length} tickets de Reposição em aberto (tk360)`);
