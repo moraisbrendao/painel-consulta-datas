@@ -621,7 +621,9 @@ if (MODO === "diag-lnk") {   // Links das transportadoras: por que uma NF (TRANS
   const h = String(process.env.TRANSP || "").replace(/^h:/, ""), hs = (v) => createHash("sha256").update(String(v)).digest("hex").slice(0, 16);
   const num = (nf) => String(nf || "").split("-")[0].trim().replace(/^0+(?=\d)/, "");
   const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), am = new Date(Date.now() - 3 * 3600e3 + 864e5).toISOString().slice(0, 10);
-  const B = []; for (let de = 0; ; de += 1000) { const x = await chamar(`base_pedidos?select=pedido,nf,transportadora,status_intelipost,data_expedicao,prev_original,prev_atual,range_atrasos&order=pedido&limit=1000&offset=${de}`); x.forEach((b) => { if (hs(num(b.nf)) === h) B.push(b); }); if (x.length < 1000) break; }
+  // 03/12: offset dava statement timeout → páginas por chave (pedido > último) com nova tentativa
+  const B = []; for (let ult = ""; ;) { let x; for (let t = 1; ; t++) { try { x = await chamar(`base_pedidos?select=pedido,nf,transportadora,status_intelipost,data_expedicao,prev_original,prev_atual,range_atrasos&order=pedido&limit=1000${ult ? "&pedido=gt." + encodeURIComponent(ult) : ""}`); break; } catch (e) { if (t >= 5) throw e; await new Promise((ok) => setTimeout(ok, 5000 * t)); } }
+    x.forEach((b) => { if (hs(num(b.nf)) === h) B.push(b); }); if (x.length < 1000) break; ult = x[x.length - 1].pedido; }
   log(`NF na base: ${B.length} pedido(s) · hoje ${hoje}`);
   const L = await chamar("transp_links?select=nome,transportadoras,ativo");
   const chave = (v) => String(v || "").trim().split("-").map((t) => t.trim().replace(/\.0+$/, "").replace(/^0+(?=\d)/, "")).join("-");
