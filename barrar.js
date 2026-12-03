@@ -26,7 +26,7 @@
     const t = $("br-transp").value; if (t && (x.transp_pedido || "") !== t) return false;
     if (brTranspP && card === "manual" && alvoTransp(x) !== brTranspP) return false;   // filtro de transportadora dos pendentes (mesmo nome dos quadrinhos)
     const q = norm($("br-busca").value).split(/[\s,;]+/).filter(Boolean);
-    return !q.length || q.some((b) => norm(x.nf).includes(b) || norm(x.ticket).includes(b));
+    return !q.length || q.some((b) => norm(x.nf).includes(b) || norm(x.ticket).includes(b) || norm(x.decisao_por).includes(b));
   };
 
   // histórico: notas já aplicadas no portal agrupadas por rodada (intervalo > 15 min = outro envio)
