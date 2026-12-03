@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { entrarMulti360, abrirTicket, diagTicketBarrar } from "./multi360.mjs";
 
-const EQUIPE = /leonardo\s+casagrande|eduardo\s+paulino|gleciane|brenda\s+de\s+morais/i;
+const EQUIPE = /leonardo[\s._-]+casagrande|eduardo[\s._-]+paulino|gleciane|brenda[\s._-]+(de[\s._-]+)?morais/i;   // nome ou usuário (ex.: "eduardo.paulino")
 const h16 = (v) => createHash("sha256").update(String(v)).digest("hex").slice(0, 16);
 const m = (t) => String(t ?? "").replace(/\d{3,}/g, "#").replace(/\s+/g, " ").trim().slice(0, 80);
 // valor que pode ser nome de pessoa: só diz se é da equipe
@@ -197,7 +197,8 @@ export async function listarDebitos({ chamar, log, ctx }) {
   const ant = new Map((await chamar(`debitos?select=ticket_rep,nf_cob,acao_status,acao_msg${temCli ? ",nf_cli" : ""}&limit=5000`).catch(() => [])).map((x) => [Number(x.ticket_rep), x]));
   const APEL = await chamar("apelidos_transp?select=apelido,chave").catch(() => []);
   const cand = linhas.filter((r) => { const a = ant.get(r.ticket_rep) || {}; r.nf_cob = a.nf_cob || null; if (temCli) r.nf_cli = a.nf_cli || null;
-    return !r.nf_cob && r.via === "ccp" && /parcial/i.test(r.tipo_rep || "") && r.solicitante && !EQUIPE.test(r.solicitante) && r.ticket_deb && !(a.acao_status === "feito" && !/^SIM com/.test(a.acao_msg || "")); });
+    // Brenda 03/12: confere os anexos de TODA reposição parcial com débito (o card "em nome do cliente" vale mesmo fora da regra)
+    return !r.nf_cob && /parcial/i.test(r.tipo_rep || "") && r.ticket_deb && /an[aá]lise\s+de\s+d[eé]bitos|dados\s+de\s+cobran/i.test(r.fila_deb || "") && !(a.acao_status === "feito" && !/^SIM com/.test(a.acao_msg || "")); });
   let j2 = 0, comNF = 0, comCli = 0, nUrls = 0, formaCm = ""; const chavesFile = {};
   // sem NF pela API → abre o ticket na tela (o "Baixar anexo" às vezes não vem nos comentários da API, ex. 99835)
   const pgs = [pg0]; for (let k = 1; k < 3; k++) pgs.push(await ctx.newPage()); let pelaTela = 0;
@@ -275,11 +276,11 @@ async function pdfCobranca(p, nfOriginal, tk, avisa) {
     for (const c of arr) { junta(c.file); junta(c.files); junta(c.attachments); if (c.event) { junta(c.event.files); junta(c.event.file); } }
     hrefs.push(...urls.filter((u) => /^https?:/.test(u) && !/\.(jpe?g|png|gif|webp|heic|heif|bmp|mp4|mov|avi|3gp|xml|txt|zip)$/i.test(u.split("?")[0])));
   }
-  const { achados, fora } = await escolherNF(p.context(), hrefs, nfOriginal, api && api.auth, pdfCobranca.apel);
+  const { achados, fora, clientes } = await escolherNF(p.context(), hrefs, nfOriginal, api && api.auth, pdfCobranca.apel);
   if (avisa && pdfCobranca.diagFonte) { const soApi = await escolherNF(p.context(), hrefs.slice(nTela), nfOriginal, api && api.auth, pdfCobranca.apel); avisa(`links na tela ${nTela} · pela API ${hrefs.length - nTela} · NF achada só com a API: ${soApi.achados.size} · com tudo: ${achados.size}`); }
   if (achados.size === 1) return { buf: [...achados.values()][0], num: [...achados.keys()][0] };
   if (!achados.size && avisa) avisa(`links de PDF no ticket: ${new Set(hrefs).size} · sem transportadora no destinatário: ${fora.destinatario}`);
-  return { buf: null, motivo: achados.size ? `${achados.size} NFs em nome de transportadora no ticket (conferir qual é a de cobrança)`
+  return { buf: null, clientes: [...(clientes || [])], motivo: achados.size ? `${achados.size} NFs em nome de transportadora no ticket (conferir qual é a de cobrança)`
     : fora.serie || fora.destinatario ? `nenhuma NF em nome de transportadora no ticket (${fora.destinatario} com outro destinatário)` : "sem PDF de NF no ticket de reposição" };
 }
 
@@ -365,7 +366,10 @@ export async function rodarDebitos({ chamar, log, ctx, teste = true, limite = 20
     try {
       await abrirTicket(p, d.ticket_rep);
       const pdf = await pdfCobranca(p, d.nf, d.ticket_rep, (x) => log(`${tag}: ${x}`));
-      if (!pdf.buf) { cont.espera = (cont.espera || 0) + 1; log(`${tag}: ainda sem NF de cobrança · ${pdf.motivo}`); await marca(/NFs em nome/.test(pdf.motivo) ? "erro" : "sem_nf", pdf.motivo); continue; }
+      if (!pdf.buf) { cont.espera = (cont.espera || 0) + 1; log(`${tag}: ainda sem NF de cobrança · ${pdf.motivo}`); await marca(/NFs em nome/.test(pdf.motivo) ? "erro" : "sem_nf", pdf.motivo);
+        // Brenda 03/12: NF de reposição em nome do cliente → card "Reposição parcial em nome do cliente"
+        if (!diag && pdf.clientes && pdf.clientes.length) await chamar(`debitos?ticket_rep=eq.${d.ticket_rep}`, "PATCH", { nf_cli: pdf.clientes.join(",") }).catch(() => {});
+        continue; }
       const arq = join(pasta, `NF_cobranca_${n + 1}.pdf`); writeFileSync(arq, pdf.buf);
       if (!diag && String(d.nf_cob || "") !== String(pdf.num)) await chamar(`debitos?ticket_rep=eq.${d.ticket_rep}`, "PATCH", { nf_cob: String(pdf.num) }).catch(() => {});
       const nfd = await dadosNF(pdf.buf).catch((e) => ({ erro: m(e.message) }));

@@ -10,7 +10,7 @@
   const dh = (v) => (v ? new Date(v).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "");
   const toast = (msg, erro) => { const t = $("toast"); if (!t) return alert(msg); t.textContent = msg; t.classList.toggle("erro", !!erro); t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 5000); };
   const sb = () => { const c = window.__sb; if (!c) throw new Error("Entre no painel de novo (sessão expirada)."); return c; };
-  const EQUIPE = /leonardo\s+casagrande|eduardo\s+paulino|gleciane|brenda\s+de\s+morais/i;
+  const EQUIPE = /leonardo[\s._-]+casagrande|eduardo[\s._-]+paulino|gleciane|brenda[\s._-]+(de[\s._-]+)?morais/i;
   const TK = (id) => id < 0 ? "não achada" : id ? `<a href="https://appv2.360multi.com/tickets/${encodeURIComponent(id)}" target="_blank" rel="noopener noreferrer">#${esc(id)} ↗</a>` : "—";
   let L = [], carregado = false, card = "elegivel";
   // 1ª ação (SIM + PDF) feita; "feito" = as duas (SIM e depois Valor + Transportadora)
@@ -41,11 +41,11 @@
   const CARDS = {
     elegivel: (d) => base(d) && !regra(d).length && temNF(d),
     pendnf: (d) => base(d) && !regra(d).length && !temNF(d) && !d.nf_cli,
-    cliente: (d) => base(d) && !regra(d).length && !temNF(d) && !!d.nf_cli,
+    cliente: (d) => base(d) && /parcial/i.test(d.tipo_rep || "") && !temNF(d) && !!d.nf_cli,   // Brenda 03/12: vale mesmo fora da regra (ex.: solicitante da equipe)
     repfech: (d) => NA.has(d) && d.ticket_rep > 0 && repFechada(d),
     semrep: (d) => NA.has(d) && d.ticket_rep < 0 && !cancel(d),
     cancel: (d) => NA.has(d) && cancel(d),
-    fora: (d) => base(d) && regra(d).length > 0,
+    fora: (d) => base(d) && regra(d).length > 0 && !CARDS.cliente(d),
     todas: (d) => NA.has(d),
     dados: (d) => ND.has(d) && d.ticket_rep > 0 && !repFechada(d) && !regra(d).length && !fim(d),
     feito: (d) => fim(d),
@@ -82,7 +82,7 @@
     $("db-vazio").hidden = F.length > 0;
     $("db-linhas").innerHTML = F.slice(0, 500).map((d) => { const r = regra(d);
       const st = sim1(d) ? `<span class="chip azul">1ª ação feita (SIM)</span><div class="s">falta Valor + Transportadora</div>` : fim(d) ? `<span class="chip verde">✓ feito ${esc(dh(d.acao_em))}</span>` : d.acao_status === "erro" ? `<span class="chip vermelho" title="${esc(d.acao_msg || "")}">⚠ erro</span><div class="s">${esc((d.acao_msg || "").slice(0, 90))}</div>`
-        : d.acao_status === "sem_nf" ? `<span class="chip cinza">aguardando NF de cobrança em nome da TP</span><div class="s">${esc((d.acao_msg || "").slice(0, 90))}</div>` : d.acao_status === "teste_ok" ? `<span class="chip azul">teste ok</span>` : d.nf_cli && !temNF(d) ? `<span class="chip vermelho">NF de reposição em nome do cliente</span><div class="s">NF ${esc(d.nf_cli)}</div>` : !r.length && !temNF(d) ? `<span class="chip cinza">pendente nota de cobrança</span>` : !r.length ? `<span class="chip ambar">a fazer: ${/dados\s+de\s+cobran/i.test(d.fila_deb || "") ? "Valor + Transportadora" : "SIM + PDF"}</span>` : `<span class="s">${esc(r.join(" · "))}</span>`;
+        : d.nf_cli && !temNF(d) ? `<span class="chip vermelho">NF de reposição em nome do cliente</span><div class="s">NF ${esc(d.nf_cli)}</div>` : d.acao_status === "sem_nf" ? `<span class="chip cinza">aguardando NF de cobrança em nome da TP</span><div class="s">${esc((d.acao_msg || "").slice(0, 90))}</div>` : d.acao_status === "teste_ok" ? `<span class="chip azul">teste ok</span>` : d.nf_cli && !temNF(d) ? `<span class="chip vermelho">NF de reposição em nome do cliente</span><div class="s">NF ${esc(d.nf_cli)}</div>` : !r.length && !temNF(d) ? `<span class="chip cinza">pendente nota de cobrança</span>` : !r.length ? `<span class="chip ambar">a fazer: ${/dados\s+de\s+cobran/i.test(d.fila_deb || "") ? "Valor + Transportadora" : "SIM + PDF"}</span>` : `<span class="s">${esc(r.join(" · "))}</span>`;
       return `<tr><td>${TK(d.ticket_rep)}<div class="s">${repFechada(d) ? '<span class="chip vermelho">reposição fechada</span> ' : ""}${esc(d.fila_rep || (d.ticket_rep < 0 ? d.status_rep || "" : ""))}</div></td><td><b>${esc(d.nf || "—")}</b></td><td>${esc(d.transportadora || "—")}</td>
         <td>${d.via === "ccp" ? "Portal" : esc(d.via || "—")}</td><td>${esc(d.tipo_rep || "—")}</td><td>${d.solicitante ? esc(d.solicitante) + (EQUIPE.test(d.solicitante) ? ' <span class="chip cinza">equipe</span>' : "") : "—"}</td>
         <td>${TK(d.ticket_deb)}${d.fila_deb || d.status_deb ? `<div class="s">${esc(d.fila_deb || d.status_deb)}</div>` : ""}</td><td>${st}</td></tr>`; }).join("")
