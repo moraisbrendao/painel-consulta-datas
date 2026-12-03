@@ -1877,7 +1877,10 @@ if (MODO === "aguardando" || MODO === "aguardando-teste") {   // aba Alterar ped
 if (MODO === "flog-cte") {
   await entrarSupabase(); await carregarSenhasDB();
   // (a view base_aberta deu tempo esgotado em 03/12: lê base_pedidos e tira os fechados da Intelipost aqui)
-  const todos = []; for (let de = 0; ; de += 1000) { const L = await chamar(`base_pedidos?select=pedido,nf,transportadora,status_intelipost,micro_status,data_entrega&transportadora=ilike.*flog*&order=pedido&limit=1000&offset=${de}`); todos.push(...L); if (L.length < 1000) break; }
+  // base_pedidos também esgotou o tempo (banco lento): lê em faixas pela chave e filtra a Flog aqui
+  const todos = []; let ult = "";
+  for (let k = 0; k < 200; k++) { let L = null; for (let t = 0; t < 4 && !L; t++) L = await chamar(`base_pedidos?select=pedido,nf,transportadora,status_intelipost,micro_status,data_entrega&order=pedido&limit=1000${ult ? "&pedido=gt." + encodeURIComponent(ult) : ""}`).catch(async (e) => { log("flog-cte: base demorou, tento de novo"); await new Promise((ok) => setTimeout(ok, 5000 * (t + 1))); return null; });
+    if (!L) throw new Error("base_pedidos não respondeu"); todos.push(...L.filter((x) => /flog/i.test(x.transportadora || ""))); if (L.length < 1000) break; ult = L[L.length - 1].pedido; }
   const fech = new Set(); for (let k = 0; k < todos.length; k += 150) (await chamar(`intelipost_fechados?select=pedido&pedido=in.(${todos.slice(k, k + 150).map((x) => encodeURIComponent('"' + x.pedido + '"')).join(",")})`).catch(() => [])).forEach((x) => fech.add(x.pedido));
   const abertos = todos.filter((l) => !fech.has(l.pedido) && !(/\bentregue\b|cancelad|entrega realizada/i.test(`${l.status_intelipost || ""} ${l.micro_status || ""}`) || l.data_entrega));
   log(`flog-cte: ${abertos.length} pedidos Flog em aberto · senha Flog ${chaveDe("Flog Transportes") ? "sim" : "não"}`);
