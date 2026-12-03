@@ -3249,9 +3249,14 @@ ${extra}
   function desenharHistorico() {
     if (tHist === null) { carregarHistorico(); return; }
     const fs = ["transp", "canal", "uf"].map((k) => gSel[k]);
+    // filtro próprio por transportadora (Brenda 03/12), soma com os filtros do topo
+    const selH = $("t-hist-transp"), tpH = selH ? selH.value : "";
+    if (selH) { const ts = [...new Set(tHist.flatMap((h) => (h.dados || []).map((x) => x[0]).filter(Boolean)))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+      const novo = '<option value="">Todas</option>' + ts.map((t) => `<option${t === tpH ? " selected" : ""}>${esc(t)}</option>`).join("");
+      if (selH.dataset.n !== String(ts.length)) { selH.innerHTML = novo; selH.dataset.n = ts.length; } }
     const linhas = tHist.map((h) => {
       const s = [0, 0, 0, 0, 0, 0];
-      (h.dados || []).forEach((x) => { if ((fs[0].size && !fs[0].has(x[0])) || (fs[1].size && !fs[1].has(x[1])) || (fs[2].size && !fs[2].has(x[2]))) return; for (let i = 0; i < 6; i++) s[i] += x[3 + i] || 0; });
+      (h.dados || []).forEach((x) => { if (tpH && x[0] !== tpH) return; if ((fs[0].size && !fs[0].has(x[0])) || (fs[1].size && !fs[1].has(x[1])) || (fs[2].size && !fs[2].has(x[2]))) return; for (let i = 0; i < 6; i++) s[i] += x[3 + i] || 0; });
       const [vol, ab, atr, risco, ok, entAtr] = s;
       return { dia: h.dia, vol, ab, atr, risco, ok, entAtr, sla: ok + entAtr ? ok / (ok + entAtr) : null, geral: ok + entAtr + ab ? (ok + ab - atr) / (ok + entAtr + ab) : null };
     });
@@ -3266,12 +3271,13 @@ ${extra}
       <td class="num neutro"><b>${p1(x.sla)}</b></td><td class="num cinza-t">${p1(x.geral)}</td></tr>`).join("");
   }
   let tHistLinhas = [];
+  $("t-hist-transp") && $("t-hist-transp").addEventListener("change", desenharHistorico);
   $("t-hist-extrair").addEventListener("click", () => {
     if (!tHistLinhas.length) return toast("Nada para exportar.", true);
     const linhas = [["Dia", "Volume", "Em aberto", "Atrasados", "Em risco", "Entregues no prazo", "Entregues c/ atraso", "SLA entrega %", "SLA geral %"]]
       .concat(tHistLinhas.map((x) => [br(x.dia), x.vol, x.ab, x.atr, x.risco, x.ok, x.entAtr, x.sla === null ? "" : +(x.sla * 100).toFixed(1), x.geral === null ? "" : +(x.geral * 100).toFixed(1)]));
     const ws = XLSX.utils.aoa_to_sheet(linhas); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Histórico");
-    XLSX.writeFile(wb, `historico_${hojeISO()}.xlsx`);
+    XLSX.writeFile(wb, `historico_${$("t-hist-transp") && $("t-hist-transp").value ? $("t-hist-transp").value.replace(/[^\w]+/g, "_") + "_" : ""}${hojeISO()}.xlsx`);
   });
 
   // ---------------- entregas e SLA ----------------
