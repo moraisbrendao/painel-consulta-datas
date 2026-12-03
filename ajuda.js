@@ -41,7 +41,7 @@
     ], ""],
 
     ["uf", "Atrasos por UF", "Mapa do Brasil com o percentual de atraso por estado, cidades e transportadoras de cada estado.", "Para descobrir onde está o atraso e quem atende cada região.", [
-      "Botão <b>🔥 Mapa de calor</b> (página à parte): escolha a transportadora e o indicador: % de atraso, atrasados, SLA, atraso médio ou pedidos. Passe o mouse numa mancha para ver a cidade e clique para listar. Embaixo, <b>Onde a boa média esconde problema</b> lista cidades/estados com SLA 5+ pontos abaixo do SLA geral da própria transportadora.",
+      "Botão <b>🔥 Mapa de calor</b> (página à parte): escolha a transportadora e o indicador: % de atraso, atrasados, SLA, atraso médio ou pedidos. Passe o mouse numa mancha para ver a cidade e clique para listar. O botão <b>🔴 Só os atrasos</b> mostra só as cidades com pedidos atrasados (mancha = nº de atrasados, cor = atraso médio) e a tabela <b>Onde estão os atrasos</b> (em aberto atrasados e entregues com atraso, por cidade ou estado). Embaixo, <b>Onde a boa média esconde problema</b> lista cidades/estados com SLA 5+ pontos abaixo do SLA geral da própria transportadora.",
       "No mapa, a <b>bolinha vermelha</b> marca a cidade com mais atrasados de cada estado (maior = mais atrasos). Clique num estado: o mapa dá <b>zoom</b> nele e mostra todas as cidades com atraso, com o nome das 8 maiores. Clique numa bolinha para filtrar a cidade; Já no zoom, role a <b>rodinha do mouse</b> (ou ＋/－) para aproximar mais e arraste para mover; <b>⤺ Ver o Brasil inteiro</b> volta. Cidades escritas com e sem acento contam juntas.",
       "Clique num estado no mapa (ou use <b>Ranking e tabela</b>).",
       "Embaixo aparecem <b>Quem atende e por quais séries</b> e <b>Cidades</b>.",

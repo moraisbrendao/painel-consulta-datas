@@ -22,7 +22,7 @@
   const grava = (k, v) => { try { localStorage.setItem("painel.tpa." + k, v); } catch (_) {} };
   const abrir = (tit, L) => window.__abrirListaCard && window.__abrirListaCard(`${tit} (${L.length})`, L);
 
-  let todas = [], T = ler("t", ""), periodo = +ler("per", "28"), grupo = ler("grp", "dia"), cfPor = ler("cfpor", "transp"), mMet = ler("met", "patr"), mNivel = ler("niv", "cid"), TC = ler("tc", ""), todasC = [];
+  let todas = [], T = ler("t", ""), periodo = +ler("per", "28"), grupo = ler("grp", "dia"), cfPor = ler("cfpor", "transp"), mMet = ler("met", "patr"), mNivel = ler("niv", "cid"), mFoco = ler("foco", "tudo"), TC = ler("tc", ""), todasC = [];
   const LISTAS = new Map(); let nLista = 0;
   const guarda = (L) => { const k = "l" + ++nLista; LISTAS.set(k, L); return k; };
   const celula = (n, L, tit, cls = "num neutro") => (n ? `<td class="${cls} clic" data-tpl="${guarda(L)}" data-tpt="${esc(tit)}">${fmt(n)}</td>` : `<td class="${cls}">0</td>`);
@@ -79,22 +79,32 @@
     $("u-calor").innerHTML = `<section class="cartao" id="tpa-mapa">
         <div class="cartao-topo"><div><h2>🔥 Mapa de calor da performance</h2>
           <p class="sub">Onde cada transportadora está perdendo performance. A cor mostra o indicador escolhido; o tamanho da mancha, a quantidade de pedidos. Os filtros do topo valem aqui.</p>
-          <label class="lbl-linha tpa-calor-t">Transportadora <select id="tpc-t"></select></label></div>
+          <label class="lbl-linha tpa-calor-t">Transportadora <select id="tpc-t"></select></label>
+          <div class="tpa-seg tpa-foco" id="tpa-foco"><button type="button" data-foco="tudo">Todos os pedidos</button><button type="button" data-foco="atr">🔴 Só os atrasos</button></div></div>
           <div class="tpa-seg" id="tpa-met"><button type="button" data-m="patr">% de atraso</button><button type="button" data-m="atr">Atrasados</button><button type="button" data-m="sla">SLA</button><button type="button" data-m="med">Atraso médio</button><button type="button" data-m="vol">Pedidos</button></div></div>
         <div class="tpa-mapa-grade">
           <div class="tpa-mapa-box" id="tpa-mapa-box"></div>
           <div class="tpa-lado" id="tpa-lado"></div>
         </div>
+        <div id="tpa-so-atr" hidden>
+          <div class="cartao-topo tpa-perde-topo"><div><h3 class="tpa-h3">Onde estão os atrasos</h3><p class="sub" id="tpa-a-sub"></p></div>
+            <div class="tpa-seg"><button type="button" data-n="cid">Cidades</button><button type="button" data-n="uf">Estados</button></div></div>
+          <div class="tabela-wrap tabela-alta"><table class="tabela-range"><thead><tr><th>UF</th><th id="tpa-a-cid">Cidade</th><th class="num">Atrasados</th><th class="num">Em aberto atrasados</th><th class="num">Entregues com atraso</th>
+            <th class="num">% dos pedidos</th><th class="num">Atraso médio</th><th>Transportadora com mais atrasos</th></tr></thead><tbody id="tpa-a-l"></tbody></table></div>
+        </div>
+        <div id="tpa-perde">
         <div class="cartao-topo tpa-perde-topo"><div><h3 class="tpa-h3">Onde a boa média esconde problema</h3>
           <p class="sub" id="tpa-perde-sub"></p></div>
           <div class="tpa-seg" id="tpa-niv"><button type="button" data-n="cid">Cidades</button><button type="button" data-n="uf">Estados</button></div></div>
         <div class="tabela-wrap tabela-alta"><table class="tabela-range"><thead><tr><th>Transportadora</th><th>UF</th><th id="tpa-p-cid">Cidade</th><th class="num">Pedidos</th><th class="num">Atrasados</th>
           <th class="num">SLA aqui</th><th class="num">SLA geral da transportadora</th><th class="num">Diferença</th><th class="num">Atraso médio</th></tr></thead><tbody id="tpa-p-l"></tbody></table></div>
+        </div>
       </section>`;
     $("tpa-mapa").addEventListener("click", (e) => {
       const c = e.target.closest("[data-tpl]"); if (c) return abrir(c.dataset.tpt, LISTAS.get(c.dataset.tpl) || []);
       const m = e.target.closest("[data-m]"); if (m) { mMet = m.dataset.m; grava("met", mMet); return desenharCalor(); }
       const n = e.target.closest("[data-n]"); if (n) { mNivel = n.dataset.n; grava("niv", mNivel); return desenharCalor(); }
+      const f = e.target.closest("[data-foco]"); if (f) { mFoco = f.dataset.foco; grava("foco", mFoco); return desenharCalor(); }
       const t = e.target.closest("[data-tpsel]"); if (t) { TC = t.dataset.tpsel; grava("tc", TC); desenharCalor(); $("tpa-mapa").scrollIntoView({ behavior: "smooth", block: "start" }); }
     });
     $("tpc-t").addEventListener("change", (e) => { TC = e.target.value; grava("tc", TC); desenharCalor(); });
@@ -255,7 +265,7 @@
         cv.style.cursor = "pointer"; dica.hidden = false; dica.style.left = e.clientX - box.getBoundingClientRect().left + 12 + "px"; dica.style.top = e.clientY - box.getBoundingClientRect().top + 12 + "px";
         dica.innerHTML = `<b>${esc(m.nome)} · ${m.uf}</b><br>${fmt(m.s.n)} pedidos · ${fmt(m.s.atr.length)} atrasados<br>% atraso ${pctTxt(m.s.patr)} · SLA ${pctTxt(m.s.sla)} · atraso médio ${d1(m.s.med)} d`; box._hover = m; });
       cv.addEventListener("mouseleave", () => { dica.hidden = true; });
-      cv.addEventListener("click", () => { const m = box._hover; if (m && !dica.hidden) abrir(`${TC ? TC + " · " : ""}${m.nome} · ${m.uf}`, m.s.L); });
+      cv.addEventListener("click", () => { const m = box._hover; if (m && !dica.hidden) abrir(`${TC ? TC + " · " : ""}${m.nome} · ${m.uf}${mFoco === "atr" ? " · atrasados" : ""}`, mFoco === "atr" ? m.s.atr : m.s.L); });
     }
     const svg = box.querySelector("svg.tpa-br"), cv = box.querySelector("canvas");
     if (!ajuste) ajuste = ajustar(svg);
@@ -263,15 +273,17 @@
     const porC = new Map(), porU = new Map();
     V.forEach((r) => { const u = String(r.uf || "").trim().toUpperCase(); if (!u) return; (porU.get(u) || porU.set(u, []).get(u)).push(r);
       const k = r._cidK || u + "|" + semAcento(r.cidade); if (!r.cidade || !C[k]) return; (porC.get(k) || porC.set(k, { k, nome: r.cidade, uf: u, L: [] }).get(k)).L.push(r); });
-    const cids = [...porC.values()].map((c) => ({ ...c, s: stats(c.L) }));
+    // Brenda 03/12: "Só os atrasos" → só as cidades com atraso; mancha pelo nº de atrasados, cor pelo atraso médio
+    const SA = mFoco === "atr";
+    const cids = [...porC.values()].map((c) => ({ ...c, s: stats(c.L) })).filter((c) => !SA || c.s.atr.length);
     const max = { n: Math.max(1, ...cids.map((c) => c.s.n)), atr: Math.max(1, ...cids.map((c) => c.s.atr.length)) };
     // canvas do tamanho da caixa
     const larg = box.clientWidth || 600, alt = larg * (vb[3] / vb[2]), dpr = window.devicePixelRatio || 1;
     cv.width = Math.round(larg * dpr); cv.height = Math.round(alt * dpr); cv.style.width = larg + "px"; cv.style.height = alt + "px";
     const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, larg, alt);
     const k = larg / vb[2], pontos = [];
-    if (ajuste) cids.sort((a, b) => a.s.n - b.s.n).forEach((c) => {
-      const [lo, la] = C[c.k], x = ajuste.x[0] * lo + ajuste.x[1], y = ajuste.y[0] * la + ajuste.y[1], r = 7 + 30 * Math.sqrt(c.s.n / max.n), rgb = cor(ruim(c.s, max));
+    if (ajuste) cids.sort((a, b) => (SA ? a.s.atr.length - b.s.atr.length : a.s.n - b.s.n)).forEach((c) => {
+      const [lo, la] = C[c.k], x = ajuste.x[0] * lo + ajuste.x[1], y = ajuste.y[0] * la + ajuste.y[1], r = 7 + 30 * Math.sqrt(SA ? c.s.atr.length / max.atr : c.s.n / max.n), rgb = cor(SA ? (c.s.med || 0) / 15 : ruim(c.s, max));
       const g = ctx.createRadialGradient((x - vb[0]) * k, (y - vb[1]) * k, 0, (x - vb[0]) * k, (y - vb[1]) * k, r * k);
       g.addColorStop(0, `rgba(${rgb},0.85)`); g.addColorStop(0.5, `rgba(${rgb},0.6)`); g.addColorStop(1, `rgba(${rgb},0)`);
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc((x - vb[0]) * k, (y - vb[1]) * k, r * k, 0, Math.PI * 2); ctx.fill();
@@ -279,18 +291,36 @@
     });
     box._pontos = pontos;
     // rótulos dos estados com mais pedidos
-    const ufs = [...porU.entries()].map(([u, L]) => ({ u, s: stats(L) })).sort((a, b) => b.s.n - a.s.n);
+    const ufs = [...porU.entries()].map(([u, L]) => ({ u, s: stats(L) })).sort((a, b) => (SA ? b.s.atr.length - a.s.atr.length : b.s.n - a.s.n));
     let rot = "";
     ufs.slice(0, 10).forEach(({ u, s }) => { const p = svg.querySelector(`path[data-uf="${u}"]`); if (!p) return; const b = p.getBBox(), cx = b.x + b.width / 2, cy = b.y + b.height / 2;
-      const t = `${u}: ${valTxt(s)}`, w = t.length * 5.6 + 8, rgb = cor(ruim(s, { n: ufs[0].s.n, atr: Math.max(1, ...ufs.map((x) => x.s.atr.length)) }));
+      if (SA && !s.atr.length) return;
+      const t = `${u}: ${SA ? fmt(s.atr.length) + " atras." : valTxt(s)}`, w = t.length * 5.6 + 8, rgb = cor(SA ? (s.med || 0) / 15 : ruim(s, { n: ufs[0].s.n, atr: Math.max(1, ...ufs.map((x) => x.s.atr.length)) }));
       rot += `<g class="tpa-uf"><rect x="${cx - w / 2}" y="${cy - 8}" width="${w}" height="15" rx="4" style="fill:rgba(${rgb},.9)"/><text x="${cx}" y="${cy + 3}" text-anchor="middle">${esc(t)}</text></g>`; });
     box.querySelector("svg.tpa-rot").innerHTML = rot;
-    const s = stats(V), l = LEG[mMet];
+    const s = stats(V), l = SA ? ["0 d", "7 d", "15 d ou mais (atraso médio)"] : LEG[mMet];
     $("tpa-lado").innerHTML = `<div class="tpa-lado-n"><small>Pedidos</small><b>${fmt(s.n)}</b></div><div class="tpa-lado-n"><small>Atrasados</small><b class="vermelho-t">${fmt(s.atr.length)}</b><small>${pctTxt(s.patr)} dos pedidos</small></div>
       <div class="tpa-lado-n"><small>SLA geral</small><b>${pctTxt(s.sla)}</b><small>atraso médio ${d1(s.med)} dias</small></div>
       <div class="tpa-escala"><span class="tpa-grad"></span><div><small>${l[2]}</small><small>${l[1]}</small><small>${l[0]}</small></div></div>
-      <p class="sub">Passe o mouse numa mancha para ver a cidade; clique para listar os pedidos.</p>`;
-    perde(V);
+      <p class="sub">${SA ? "Só os atrasos: o tamanho da mancha é o nº de atrasados da cidade e a cor, o atraso médio. Clique para listar os atrasados." : "Passe o mouse numa mancha para ver a cidade; clique para listar os pedidos."}</p>`;
+    $("tpa-so-atr").hidden = !SA; $("tpa-perde").hidden = SA;
+    if (SA) soAtrasos(V); else perde(V);
+  }
+  // Brenda 03/12: ranking só dos atrasos por cidade (ou estado)
+  function soAtrasos(V) {
+    const G = new Map(); V.forEach((r) => { const k = mNivel === "uf" ? r.uf || "?" : (r.uf || "?") + "|" + (r.cidade || "?"); (G.get(k) || G.set(k, []).get(k)).push(r); });
+    const out = []; G.forEach((L, k) => { const s = stats(L); if (!s.atr.length) return;
+      const ab = s.atr.filter((r) => !r._fechado), en = s.atr.filter((r) => r._fechado), pt = new Map(); s.atr.forEach((r) => pt.set(tNome(r), (pt.get(tNome(r)) || 0) + 1));
+      const [tp, tn] = [...pt.entries()].sort((a, b) => b[1] - a[1])[0];
+      out.push({ uf: k.split("|")[0], cid: mNivel === "uf" ? "" : k.split("|")[1], s, ab, en, tp, tn }); });
+    out.sort((a, b) => b.s.atr.length - a.s.atr.length);
+    const tot = out.reduce((a, x) => a + x.s.atr.length, 0);
+    $("tpa-a-cid").hidden = mNivel === "uf";
+    $("tpa-a-sub").textContent = tot ? `${fmt(tot)} pedidos atrasados (em aberto + entregues com atraso) em ${fmt(out.length)} ${mNivel === "uf" ? "estados" : "cidades"}. Mais atrasos primeiro; clique num número para listar.` : "Nenhum atraso nos filtros atuais.";
+    $("tpa-a-l").innerHTML = out.slice(0, 100).map((x) => { const tit = `${x.cid ? x.cid + " · " : ""}${x.uf}`;
+      return `<tr><td>${esc(x.uf)}</td>${mNivel === "uf" ? "" : `<td>${esc(x.cid)}</td>`}${celula(x.s.atr.length, x.s.atr, tit + " · atrasados", "num vermelho-t")}${celula(x.ab.length, x.ab, tit + " · em aberto atrasados", "num vermelho-t")}${celula(x.en.length, x.en, tit + " · entregues com atraso")}
+        <td class="num neutro">${pctTxt(x.s.patr)}</td><td class="num neutro">${d1(x.s.med)} d</td><td class="clic" data-tpsel="${esc(x.tp)}">${esc(x.tp)} <small class="neutro">(${fmt(x.tn)})</small></td></tr>`; }).join("")
+      || `<tr><td colspan="8" class="vazio">Nada para mostrar.</td></tr>`;
   }
   // cidades/estados onde a transportadora vai bem pior que a média dela
   function perde(V) {
@@ -328,7 +358,9 @@
     if (TC && !nomes.has(TC)) TC = "";
     $("tpc-t").innerHTML = `<option value="">Todas (${fmt(todasC.length)} pedidos)</option>` + [...nomes.entries()].sort((a, b) => b[1] - a[1]).map(([t, n]) => `<option value="${esc(t)}"${t === TC ? " selected" : ""}>${esc(t)} (${fmt(n)})</option>`).join("");
     document.querySelectorAll("#tpa-met [data-m]").forEach((b) => b.classList.toggle("ativo", b.dataset.m === mMet));
-    document.querySelectorAll("#tpa-niv [data-n]").forEach((b) => b.classList.toggle("ativo", b.dataset.n === mNivel));
+    document.querySelectorAll("#tpa-mapa [data-n]").forEach((b) => b.classList.toggle("ativo", b.dataset.n === mNivel));
+    document.querySelectorAll("#tpa-foco [data-foco]").forEach((b) => b.classList.toggle("ativo", b.dataset.foco === mFoco));
+    $("tpa-met").hidden = mFoco === "atr";
     mapa(TC ? todasC.filter((r) => tNome(r) === TC) : todasC);
   }
   let pend = null, pendC = null;
