@@ -4389,6 +4389,7 @@ ${extra}
   const cfEntregueIP = (x) => /^entregue/i.test(String(x.status_intelipost || "").trim());
   const CF_CARD = {
     atualizar: (x) => sitSSW(x.situacao, x.transportadora) === "entregue" && !cfEntregueIP(x),
+    bento: (x) => !!(x.detalhe && x.detalhe.bento_ssw) && x.situacao === "entregue" && !cfEntregueIP(x),   // Brenda 03/12: Bento, entregue por parceiro no SSW
     nao: (x) => sitSSW(x.situacao, x.transportadora) === "nao entregue",
     semcte: (x) => /sem cte|sem permissao/.test(sitSSW(x.situacao, x.transportadora)),
     fora: (x) => /fora do ssw|sem nf/.test(sitSSW(x.situacao, x.transportadora)),

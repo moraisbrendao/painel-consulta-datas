@@ -1608,6 +1608,21 @@ async function conferirLote() {
   await gravar(final.concat(semNf.map((l) => ({ pedido: l.pedido, situacao: "sem nf", ultimo_evento: null, data_evento: null, data_entrega: null, detalhe: l.detalhe || null }))));
   res.forEach((r) => (cont[r.situacao] = (cont[r.situacao] || 0) + 1));
   await pJad; await pTransiga; await pFormato; await pSites;
+  // Brenda 03/12: parceiros da Bento Brasil usam o SSW. Notas da Bento ainda não entregues no site dela também são procuradas no SSW
+  // (CNPJ da série, sem senha); "entregue" de qualquer transportadora lá vale → card "Bento entregue no SSW · baixar na Intelipost".
+  try {
+    const BF = []; for (let de = 0; ; de += 1000) { const P = await chamar(`conferencia_ssw?select=pedido,nf,transportadora,detalhe,situacao&transportadora=ilike.*bento*&situacao=neq.entregue&order=pedido&limit=1000&offset=${de}`).catch(() => []); BF.push(...P); if (P.length < 1000) break; }
+    const gB = new Map();
+    for (const l of BF) { const [num, ser] = String(l.nf || "").split("-").map((x) => (x || "").trim()); const cs = cnpjDaSerie(ser); if (!num || !cs) continue; (gB.get(cs) || gB.set(cs, []).get(cs)).push({ ...l, n: sem0(num) }); }
+    let achB = 0, conf = 0; const linB = [];
+    for (const [cnpj, itens] of gB) for (let i = 0; i < itens.length; i += 100) {
+      const parte = itens.slice(i, i + 100), m = await lote(cnpj, "", [...new Set(parte.map((x) => x.n))]); conf += parte.length;
+      for (const x of parte) { const r = pegaLote(m, x); if (!r || r.situacao !== "entregue") continue; achB++;
+        linB.push({ pedido: x.pedido, situacao: "entregue", ultimo_evento: `ENTREGUE NO SSW${r.sigla ? " (" + String(r.sigla).toUpperCase().slice(0, 20) + ")" : ""} · PARCEIRO DA BENTO`.slice(0, 60), data_evento: r.data_evento || null, data_entrega: r.data_entrega || r.data_evento || null,
+          detalhe: { ...(x.detalhe || {}), fonte: "SSW (parceiro da Bento)", bento_ssw: true, ...(r.sigla ? { sigla: r.sigla } : {}) } }); } }
+    for (let i = 0; i < linB.length; i += 100) await chamar("rpc/gravar_conferencia", "POST", { linhas: linB.slice(i, i + 100) }).catch((e) => log("Não gravei Bento/SSW:", e.message.slice(0, 120)));
+    log(`Bento no SSW (parceiros): ${conf} notas não entregues no site da Bento procuradas no SSW · ${achB} entregues no SSW`);
+  } catch (e) { log("Bento no SSW parou:", String(e.message).slice(0, 80)); }
   log("Conferência em lote:", Object.entries(cont).map(([k, v]) => `${k} ${v}`).join(" · "), `· sem NF/série ${semNf.length} · ${Math.round((Date.now() - t0) / 1000)} s no total`);
 }
 if (MODO === "lote") {
