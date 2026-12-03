@@ -1783,3 +1783,4 @@ table.col-fixa td input { max-width: 100%; box-sizing: border-box; }
 #pagina-retlink #rl-tp a { cursor: pointer; text-decoration: underline; font-weight: 700; }
 #pagina-retlink .btn.mini { padding: 3px 8px; font-size: 12px; }
 #pagina-retlink .kpi.ambar .kpi-num { color: var(--ambar); }
+#pagina-retlink .rl-btns { white-space: nowrap; } #pagina-retlink .rl-btns .btn + .btn { margin-left: 4px; }
