@@ -116,11 +116,11 @@
         return `<tr><td><b>${esc(t)}</b></td>${COLS.map((k) => `<td class="num">${n[k] ? `<a data-rlt="${esc(t)}" data-rlk="${k}">${fmt(n[k])}</a>` : "0"}</td>`).join("")}<td class="num">${pc}</td>
           <td><button class="btn contorno mini" type="button" data-rlmsg="${esc(t)}" title="Copia uma mensagem de cobrança com as NFs de promessa vencida, sem data e sem resposta">⧉ Mensagem</button></td></tr>`; }).join("");
   }
-  function mensagem(t) {
-    const V = L.filter((r) => r.transp === t), bl = (k, tit) => { const a = V.filter(F[k]); return a.length ? `\n*${tit}* (${a.length}):\n` + a.map((r) => `• NF ${r.nf || r.pedido}${r.nova_data ? " · data dada " + br(r.nova_data) : ""}`).join("\n") + "\n" : ""; };
-    const corpo = bl("vencida", "Datas que vocês passaram e já venceram") + bl("semdata", "Responderam sem nova data") + bl("semresp", "Ainda sem resposta no link");
-    if (!corpo) return null;
-    return `Olá, time ${t}! Tudo bem?\nPrecisamos da ajuda de vocês com estes pedidos da Multimóveis. Por favor, atualizem no link de retornos com a nova data de entrega:\n${corpo}\nObrigada!`;
+  function mensagem(t) {   // Brenda 03/12: só as quantidades, sem listar as notas (elas veem as notas no link)
+    const V = L.filter((r) => r.transp === t), n = (k) => V.filter(F[k]).length, pl = (q) => `${q} pedido${q === 1 ? "" : "s"}`;
+    const linhas = [[n("vencida"), "com a data que vocês passaram já vencida"], [n("semdata"), "respondidos sem nova data"], [n("semresp"), "ainda sem resposta no link"]].filter(([q]) => q).map(([q, t2]) => `• *${pl(q)}* ${t2}`);
+    if (!linhas.length) return null;
+    return `Olá, time ${t}! Tudo bem?\nPrecisamos da ajuda de vocês com pedidos da Multimóveis. Por favor, atualizem no link de retornos com a nova data de entrega:\n\n${linhas.join("\n")}\n\nObrigada!`;
   }
   async function carregar() {
     if (carregando || !sb()) return; carregando = true;
