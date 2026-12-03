@@ -1876,8 +1876,10 @@ if (MODO === "aguardando" || MODO === "aguardando-teste") {   // aba Alterar ped
 // Resultado só no banco (robo_estado "flog:cte"); o painel baixa o Excel (menu da conta). No registro público só contagens.
 if (MODO === "flog-cte") {
   await entrarSupabase(); await carregarSenhasDB();
-  const todos = []; for (let de = 0; ; de += 1000) { const L = await chamar(`base_aberta?select=pedido,nf,transportadora,status_intelipost,micro_status,data_entrega,prev_atual&transportadora=ilike.*flog*&order=pedido&limit=1000&offset=${de}`); todos.push(...L); if (L.length < 1000) break; }
-  const abertos = todos.filter((l) => !(/\bentregue\b|cancelad|entrega realizada/i.test(`${l.status_intelipost || ""} ${l.micro_status || ""}`) || l.data_entrega));
+  // (a view base_aberta deu tempo esgotado em 03/12: lê base_pedidos e tira os fechados da Intelipost aqui)
+  const todos = []; for (let de = 0; ; de += 1000) { const L = await chamar(`base_pedidos?select=pedido,nf,transportadora,status_intelipost,micro_status,data_entrega&transportadora=ilike.*flog*&order=pedido&limit=1000&offset=${de}`); todos.push(...L); if (L.length < 1000) break; }
+  const fech = new Set(); for (let k = 0; k < todos.length; k += 150) (await chamar(`intelipost_fechados?select=pedido&pedido=in.(${todos.slice(k, k + 150).map((x) => encodeURIComponent('"' + x.pedido + '"')).join(",")})`).catch(() => [])).forEach((x) => fech.add(x.pedido));
+  const abertos = todos.filter((l) => !fech.has(l.pedido) && !(/\bentregue\b|cancelad|entrega realizada/i.test(`${l.status_intelipost || ""} ${l.micro_status || ""}`) || l.data_entrega));
   log(`flog-cte: ${abertos.length} pedidos Flog em aberto · senha Flog ${chaveDe("Flog Transportes") ? "sim" : "não"}`);
   const dorme = (ms) => new Promise((ok) => setTimeout(ok, ms)), PAUSA = Number(process.env.SSW_PAUSA || 2000), iso = (d) => { const [dd, mm, aa] = d.split("/"); return `${aa.length === 2 ? "20" + aa : aa}-${mm}-${dd}`; };
   const pegar = async (url, opts) => { for (const esp of [0, 3, 10, 20]) { if (esp) { log(`flog-cte: SSW bloqueou; espero ${esp} min`); await dorme(esp * 60000); } const pg = await pagina(url, opts); if (pg.status !== 403 && pg.status !== 429) return pg; } throw new Error("SSW bloqueado"); };
