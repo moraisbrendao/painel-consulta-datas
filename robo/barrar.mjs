@@ -297,6 +297,18 @@ async function ajustaFm(chamar, r, x, soma) {
   Object.defineProperty(o, "_html", { value: r._html, enumerable: false }); return o;
 }
 
+// milk run (Brenda 03/12, mesma regra da Conferência SSW): Dominalog/Tempo Justo/Trans Sua/Transvanio/Rajlog nas séries 25, 34 e 35:
+// "entregue" só vale se quem emitiu o CT-e (detalhe do SSW: "transportando a sua mercadoria") é a própria transportadora; CT-e da Rajlog é o milk run
+const REGRA_RAJ = (t, serie) => /dominalog|tempo\s*justo|trans\s*sua|transvanio|rajlog/i.test(t || "") && ["25", "34", "35"].includes(String(serie));
+function ajustaRaj(r, alvo, x, soma) {
+  const serie = String(x.serie || String(x.nf).split("-")[1] || "").replace(/^0+/, "");
+  if (!REGRA_RAJ(alvo, serie) || !r || r.situacao !== "entregue") return r;
+  if (r.transp && (mesmaTransp(r.transp, alvo) || (/rajlog/i.test(alvo) && /rajlog/i.test(r.transp)))) return r;
+  soma(`milk run série ${serie}: entregue de outra transportadora descartado`);
+  const o = { ...r, situacao: "nao entregue", evento: `ENTREGUE POR ${String(r.transp || "OUTRA").toUpperCase()} (NÃO É A ${String(alvo).toUpperCase()})`.slice(0, 80), data_evento: null };
+  Object.defineProperty(o, "_html", { value: r._html, enumerable: false }); return o;
+}
+
 export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirArquivo }) {
   const L = [];
   for (let de = 0; ; de += 1000) { const P = await chamar(`barrar_entrega?select=*&na_planilha=eq.true&portal_status=is.null&order=ticket_criado.asc.nullslast&limit=1000&offset=${de}`); L.push(...P); if (P.length < 1000) break; }
@@ -340,7 +352,7 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
         }
       }
       let rastreio = alvo ? await rastrear({ ...x, transp_pedido: alvo }, R) : { situacao: null, fonte: null, sem_transp: true, ...(semAlvo ? { sem_alvo: semAlvo } : {}) };
-      if (alvo) rastreio = await ajustaFm(chamar, rastreio, x, soma);
+      if (alvo) rastreio = ajustaRaj(await ajustaFm(chamar, rastreio, x, soma), alvo, x, soma);
       rastreio.alvo = alvo; rastreio.alvo_e_redesp = !!tk.redesp; rastreio.transp_ticket = tk.transp; rastreio.redesp_ticket = tk.redesp;
       if (!rastreio.transp && alvo && rastreio.fonte && !/^(sem cte|sem nf|sem permissao)$/.test(rastreio.situacao || "")) rastreio.transp = alvo;
       const pt = await lerPortal(p, x.nf, R);
@@ -394,7 +406,9 @@ export async function aplicarBarrar({ chamar, log, ctx, soTicket = false, soAuto
   // regra (Brenda, 18/11): sozinho o robô só atua em devolução, entregue ou "não recebeu"; o que uma pessoa escolheu e aprovou no painel ele sempre aplica
   // Brenda 03/12: entregue aprovado pelo robô com rastreio de first mile (DLOG/Zarpelog/TSL, séries 35/36) conferido antes da regra → não aplica
   const fmVelho = (x) => { const r = x.rastreio || {}, se = String(x.serie || String(x.nf).split("-")[1] || "").replace(/^0+/, "");
-    return /^rob/i.test(x.decisao_por || "") && x.decisao_opcao === "Entregue" && FM_SERIE(se) && !r.tsl_rj && [r.transp, r.evento, r.fonte, r.alvo].some((t) => FM.test(String(t || ""))); };
+    if (!/^rob/i.test(x.decisao_por || "") || x.decisao_opcao !== "Entregue" || /Flog/.test(x.decisao_por || "")) return false;
+    if (FM_SERIE(se) && !r.tsl_rj && [r.transp, r.evento, r.fonte, r.alvo].some((t) => FM.test(String(t || "")))) return true;
+    return REGRA_RAJ(r.alvo, se) && !(r.transp && (mesmaTransp(r.transp, r.alvo) || (/rajlog/i.test(r.alvo) && /rajlog/i.test(r.transp)))); };
   const pode = (x) => fmVelho(x) ? false : !/^rob/i.test(x.decisao_por || "") ? true : x.decisao === "barrar" ? (PAL_DEVOLUCAO.test(sa((x.rastreio || {}).evento)) || /segregado|barrada/i.test(x.decisao_por || "")) : (x.decisao_opcao || OP_NAO_RECEBEU) === OP_NAO_RECEBEU || (ENTREGUE_ATUA && x.decisao_opcao === "Entregue" && ((x.rastreio || {}).situacao === "entregue" || /Flog: mercadoria entregue/.test(x.decisao_por || "")));
   const fora = L.filter((x) => !pode(x)); if (fora.length) log(`barrar-portal: ${fora.length} aprovada(s) fora da regra do robô (ficam para a Brenda)`);
   for (const x of fora) await chamar(`barrar_entrega?nf=eq.${encodeURIComponent(x.nf)}`, "PATCH", { portal_status: null, portal_msg: "O robô não atua neste caso (só devolução, entregue ou \"não recebeu\"): verificar à mão.", portal_em: new Date().toISOString() }).catch(() => {});
