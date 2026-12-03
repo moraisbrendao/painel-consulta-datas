@@ -6,7 +6,7 @@ const MODO = process.env.MODO || "diag";
 let ultimaLinha = "";
 const log = (...a) => { const t = a.map((x) => String(x).replace(/\d{5,}/g, "#####")).join(" "); ultimaLinha = t; console.log(t); };
 // aviso verde no painel: robô começou / terminou (só nome do robô, horário e a última linha do registro, que já é mascarada)
-const ANDAMENTO = { aguardando: process.env.TRANSP === "AT" ? "Fila Aguardando entrega AT" : process.env.TRANSP === "AE" ? "Fila Aguardando entrega" : process.env.TRANSP === "marcados" ? "Aguardando entrega: marcados como entregues" : "Fila Aguardando entrega (AE e AT)", "conferencia-tudo": "Conferir tudo agora (SSW)", "repo-itens": "Itens da reposição (Multi360)", "repo-pre": "Reposição pré: analisando o portal", "repo-pre-solicitar": "Reposição pré: solicitando reposição", "at": "Assistência Técnica: peças e rastreio", "repo-sla": "SLA dos tickets de reposição (Multi360)", "debitos-lista": "Débitos: lendo os tickets no 360", "debitos-acao": /^real$/i.test(process.env.TRANSP || "") ? "Débitos: executando a ação no 360" : undefined, barrar: "Barrar entrega: conferir", faltas: "Falta de volumes: retornos", "barrar-portal": "Barrar entrega: portal", transportadora: "Conferência de uma transportadora", naoloc: "Nota não localizada", "naoloc-teste": "Nota não localizada (teste)" }[MODO];
+const ANDAMENTO = { aguardando: process.env.TRANSP === "AT" ? "Fila Aguardando entrega AT" : process.env.TRANSP === "AE" ? "Fila Aguardando entrega" : process.env.TRANSP === "marcados" ? "Aguardando entrega: marcados como entregues" : "Fila Aguardando entrega (AE e AT)", "conferencia-tudo": "Conferir tudo agora (SSW)", "repo-itens": "Itens da reposição (Multi360)", "repo-pre": "Reposição pré: analisando o portal", "repo-pre-solicitar": "Reposição pré: solicitando reposição", "at": "Assistência Técnica: peças e rastreio", "repo-sla": "SLA dos tickets de reposição (Multi360)", "debitos-lista": "Débitos: lendo os tickets no 360", "flog-cte": "Flog: emissão do CT-e e previsão (SSW)", "debitos-acao": /^real$/i.test(process.env.TRANSP || "") ? "Débitos: executando a ação no 360" : undefined, barrar: "Barrar entrega: conferir", faltas: "Falta de volumes: retornos", "barrar-portal": "Barrar entrega: portal", transportadora: "Conferência de uma transportadora", naoloc: "Nota não localizada", "naoloc-teste": "Nota não localizada (teste)" }[MODO];
 if (ANDAMENTO) {
   const inicio = new Date().toISOString(); let fechou = false;
   try { await entrarSupabase(); await gravarEstado("andamento:" + MODO, { robo: ANDAMENTO, rodando: true, inicio }); } catch (_) {}
@@ -1871,4 +1871,40 @@ if (MODO === "repo-itens") {   // Reposição: itens/volumes e cobrança à tran
 if (MODO === "aguardando" || MODO === "aguardando-teste") {   // aba Alterar pedidos → Fila Aguardando entrega (robo/aguardando.mjs)
   await entrarSupabase();
   await (await import("./aguardando.mjs")).rodar({ chamar, log, jadlog, bento, transito, formato, EH_FORMATO, pagina, lerEntrega, lerResultado, cnpjDaSerie, chaveDe, todasChaves, carregarSenhasDB, sohTexto, EH_JADLOG, EH_BENTO, EH_TRANSITO, MODO });
+}
+// 03/12 (Brenda): Flog — emissão do CT-e e previsão de entrega pelo rastreio (SSW) de TODOS os pedidos Flog em aberto.
+// Resultado só no banco (robo_estado "flog:cte"); o painel baixa o Excel (menu da conta). No registro público só contagens.
+if (MODO === "flog-cte") {
+  await entrarSupabase(); await carregarSenhasDB();
+  const todos = []; for (let de = 0; ; de += 1000) { const L = await chamar(`base_aberta?select=pedido,nf,transportadora,status_intelipost,micro_status,data_entrega,prev_atual&transportadora=ilike.*flog*&order=pedido&limit=1000&offset=${de}`); todos.push(...L); if (L.length < 1000) break; }
+  const abertos = todos.filter((l) => !(/\bentregue\b|cancelad|entrega realizada/i.test(`${l.status_intelipost || ""} ${l.micro_status || ""}`) || l.data_entrega));
+  log(`flog-cte: ${abertos.length} pedidos Flog em aberto · senha Flog ${chaveDe("Flog Transportes") ? "sim" : "não"}`);
+  const dorme = (ms) => new Promise((ok) => setTimeout(ok, ms)), PAUSA = Number(process.env.SSW_PAUSA || 2000), iso = (d) => { const [dd, mm, aa] = d.split("/"); return `${aa.length === 2 ? "20" + aa : aa}-${mm}-${dd}`; };
+  const pegar = async (url, opts) => { for (const esp of [0, 3, 10, 20]) { if (esp) { log(`flog-cte: SSW bloqueou; espero ${esp} min`); await dorme(esp * 60000); } const pg = await pagina(url, opts); if (pg.status !== 403 && pg.status !== 429) return pg; } throw new Error("SSW bloqueado"); };
+  const linhas = [], cont = {}, rotulos = {}; let n = 0; const t0 = Date.now();
+  for (const l of abertos) {
+    const [num, ser] = String(l.nf || "").split("-").map((x) => (x || "").trim()), c = cnpjDaSerie(ser);
+    const r = { pedido: l.pedido, nf: l.nf, situacao: null, cte_emissao: null, previsao: null, ultimo_evento: null, data_evento: null, entrega: null };
+    if (!num || !c) { r.situacao = "sem série/CNPJ"; } else try {
+      const pg = await pegar("https://ssw.inf.br/2/resultSSW", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ cnpj: c, NR: sem0(num), chave: chaveDe(l.transportadora) || chaveDe("Flog") }).toString() });
+      const e = lerEntrega(pg.txt), p1 = lerResultado(pg.txt);
+      r.situacao = e.situacao; r.ultimo_evento = e.ultimo_evento || null; r.data_evento = e.data_evento || null; r.entrega = e.data_entrega || null; r.previsao = p1.previsao || null;
+      const det = (pg.txt.match(/opx\('(\/2\/ssw_SSWDetalhado\?[^']+)'\)/) || [])[1];
+      if (det && !/sem cte|sem permissao/.test(e.situacao)) {
+        await dorme(PAUSA); const d = await pegar("https://ssw.inf.br" + det.replace(/&amp;/g, "&")); const ls = sohTexto(d.txt), p2 = lerResultado(d.txt); if (p2.previsao) r.previsao = p2.previsao;
+        // emissão do CT-e: data do evento de emissão no histórico; se não tiver o rótulo, a data mais antiga do histórico
+        const ehD = (x) => /^\d{2}\/\d{2}\/\d{2,4}\b/.test(x), iE = ls.findIndex((x) => /emitid|emiss[aã]o/i.test(x) && !/previs/i.test(x));
+        let dE = null; if (iE >= 0) { dE = (ls[iE].match(/\d{2}\/\d{2}\/\d{2,4}/) || [])[0] || null; for (let k = iE - 1; !dE && k >= Math.max(0, iE - 4); k--) if (ehD(ls[k])) dE = ls[k].match(/\d{2}\/\d{2}\/\d{2,4}/)[0]; }
+        const ds = ls.filter(ehD).map((x) => iso(x.match(/\d{2}\/\d{2}\/\d{2,4}/)[0])).sort();
+        r.cte_emissao = dE ? iso(dE) : ds[0] || null; r.cte_fonte = dE ? "evento de emissão" : ds[0] ? "1º evento do histórico" : null;
+        if (n < 3) ls.filter((x) => /^[A-ZÀ-Ú][A-ZÀ-Ú \-\/.]{6,60}$/.test(x)).forEach((x) => (rotulos[x] = (rotulos[x] || 0) + 1));
+      }
+    } catch (e) { r.situacao = "erro"; if (/bloqueado/.test(e.message)) { log("flog-cte: SSW continua bloqueando; paro aqui"); linhas.push(r); break; } }
+    cont[r.situacao] = (cont[r.situacao] || 0) + 1; linhas.push(r);
+    if (++n % 100 === 0) log(`flog-cte: ${n} de ${abertos.length} em ${Math.round((Date.now() - t0) / 60000)} min · ${JSON.stringify(cont)}`);
+    await dorme(PAUSA);
+  }
+  log(`flog-cte: rótulos do histórico (amostra): ${Object.keys(rotulos).slice(0, 25).join(" | ")}`);
+  log(`flog-cte: fim · ${linhas.length} consultados · ${JSON.stringify(cont)} · com emissão do CT-e ${linhas.filter((x) => x.cte_emissao).length} · com previsão ${linhas.filter((x) => x.previsao).length}`);
+  await gravarEstado("flog:cte", { em: new Date().toISOString(), total: abertos.length, linhas });
 }

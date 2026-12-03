@@ -444,6 +444,17 @@
     if ((v.sem_pedido_360 || []).length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(v.sem_pedido_360.map((n) => ({ "Nota-Série": n }))), "Sem pedido no 360");
     XLSX.writeFile(wb, `tickets_fechados_360_${String(v.em || "").slice(0, 10)}.xlsx`);
   });
+  // 03/12 (Brenda): Flog — emissão do CT-e e previsão pelo rastreio SSW (robô flog-cte grava em robo_estado)
+  document.addEventListener("click", async (ev) => { if (!ev.target.closest("[data-flog-cte]")) return;
+    const r = await sb().from("robo_estado").select("valor").eq("nome", "flog:cte").maybeSingle();
+    if (r.error || !r.data) return toast("Ainda não tem consulta da Flog (o robô ainda está rodando).", true);
+    const v = r.data.valor || {}, br = (d) => (d ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : "");
+    const SIT = { "nao entregue": "Em trânsito", entregue: "Entregue", "sem cte": "Sem CT-e no rastreio", "sem permissao": "Rastreio pede senha", erro: "Erro na consulta" };
+    const L = (v.linhas || []).map((x) => ({ "Pedido Intelipost": x.pedido, "Nota-Série": x.nf, "Emissão do CT-e (rastreio)": br(x.cte_emissao), "Previsão de entrega (rastreio)": br(x.previsao),
+      "Situação no rastreio": SIT[x.situacao] || x.situacao || "", "Último evento": x.ultimo_evento || "", "Data do último evento": br(x.data_evento), "Data de entrega": br(x.entrega), "Origem da data do CT-e": x.cte_fonte || "" }));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(L.length ? L : [{ Aviso: "Nada consultado" }]), "Flog SSW");
+    XLSX.writeFile(wb, `flog_cte_previsao_${String(v.em || "").slice(0, 10)}.xlsx`);
+  });
   // 28/11 (Brenda): cards pretos para analisar (padrão) com opção de cards brancos — só nesta aba, não o fundo
   function rppTema(escuro) { try { localStorage.setItem("painel.rpp.cards", escuro ? "preto" : "branco"); } catch (_) {}
     const box = document.getElementById("rp-repopre"); if (box) box.classList.toggle("rpp-escuro", escuro);
