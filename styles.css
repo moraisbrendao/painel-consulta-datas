@@ -1785,3 +1785,12 @@ table.col-fixa td input { max-width: 100%; box-sizing: border-box; }
 #pagina-retlink .kpi.ambar .kpi-num { color: var(--ambar); }
 #pagina-retlink .rl-btns { white-space: nowrap; } #pagina-retlink .rl-btns .btn + .btn { margin-left: 4px; }
 .t-hist-tp { font-size: 13px; display: inline-flex; gap: 6px; align-items: center; margin-right: 8px; } .t-hist-tp select { padding: 5px 8px; border-radius: 8px; border: 1px solid var(--linha, #d6dbe6); }
+/* Tabela do histórico: variação de um dia para o outro (03/12) */
+.t-hist-var .thv-cab { font-weight: 700; font-size: 13.5px; margin: 4px 0 8px; } .t-hist-var .thv-cab .s { font-weight: 400; color: var(--suave, #667); font-size: 12px; }
+.t-hist-var .thv-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.thv-card { border: 1px solid var(--linha, #e3e6ee); border-radius: 10px; padding: 10px 12px; background: #fff; }
+.thv-tit { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--suave, #667); }
+.thv-num { font-size: 24px; font-weight: 800; margin: 2px 0; }
+.thv-card.ruim .thv-num { color: #c62828; } .thv-card.bom .thv-num { color: #2e7d32; } .thv-card.igual .thv-num { color: #5b6475; }
+.thv-sub { font-size: 12px; color: #444; } .thv-svg { width: 100%; height: 60px; margin-top: 6px; }
+.thv-eixo { display: flex; justify-content: space-between; font-size: 11px; color: var(--suave, #667); }

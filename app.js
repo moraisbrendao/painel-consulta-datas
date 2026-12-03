@@ -3261,6 +3261,7 @@ ${extra}
       return { dia: h.dia, vol, ab, atr, risco, ok, entAtr, sla: ok + entAtr ? ok / (ok + entAtr) : null, geral: ok + entAtr + ab ? (ok + ab - atr) / (ok + entAtr + ab) : null };
     });
     tHistLinhas = linhas;
+    desenharVarHist(linhas);
     const outros = ["serie", "origem", "status", "micro"].some((k) => gSel[k].size) || $("g-nf").value.trim() || $("g-de").value || $("g-ate").value;
     $("t-hist-sub").textContent = tHistErro || (linhas.length
       ? `Foto do 1º arquivo da base enviado em cada dia · ${fmt(linhas.length)} dia(s) registrado(s)${outros ? " · aqui só valem os filtros de transportadora, canal e UF" : ""}`
@@ -3269,6 +3270,30 @@ ${extra}
     $("t-hist-linhas").innerHTML = linhas.map((x) => `<tr><td>${ddmm(x.dia)}</td><td class="num neutro">${fmt(x.vol)}</td><td class="num neutro">${fmt(x.ab)}</td>
       <td class="num vermelho-t">${fmt(x.atr)}</td><td class="num laranja-t">${fmt(x.risco)}</td><td class="num verde-t">${fmt(x.ok)}</td><td class="num neutro">${fmt(x.entAtr)}</td>
       <td class="num neutro"><b>${p1(x.sla)}</b></td><td class="num cinza-t">${p1(x.geral)}</td></tr>`).join("");
+  }
+  // Brenda 03/12: "de ontem pra hoje aumentou X% os atrasos e Y% os volumes em aberto" + gráfico dos últimos dias.
+  // Dias com foto incompleta (volume < 50% da mediana, ex.: 28/11 e 16/11) ficam fora da comparação e do gráfico.
+  function desenharVarHist(linhas) {
+    const box = $("t-hist-var"); if (!box) return;
+    const vs = linhas.map((x) => x.vol).filter((v) => v > 0).sort((a, b) => a - b), med = vs.length ? vs[vs.length >> 1] : 0;
+    const ok = linhas.filter((x) => x.vol >= med * 0.5).slice(0, 15).reverse();   // do mais antigo para hoje
+    if (ok.length < 2) { box.innerHTML = ""; return; }
+    const H = ok[ok.length - 1], O = ok[ok.length - 2];
+    const pct = (a, b) => (b ? ((a - b) / b) * 100 : null), f1 = (v) => (v > 0 ? "+" : "") + v.toFixed(1).replace(".", ",") + "%";
+    const card = (tit, k, cor, ruimSobe) => {
+      const v = pct(H[k], O[k]), sobe = v > 0, cls = v === null || Math.abs(v) < 0.05 ? "igual" : sobe === ruimSobe ? "ruim" : "bom";
+      const W = 260, Hh = 60, xs = ok.map((x) => x[k]), mn = Math.min(...xs), mx = Math.max(...xs), y = (v2) => Hh - 6 - (mx === mn ? 0.5 : (v2 - mn) / (mx - mn)) * (Hh - 14), x = (i) => 4 + (i * (W - 8)) / (ok.length - 1);
+      const pts = xs.map((v2, i) => `${x(i).toFixed(1)},${y(v2).toFixed(1)}`).join(" ");
+      return `<div class="thv-card ${cls}"><div class="thv-tit">${tit}</div>
+        <div class="thv-num">${v === null ? "—" : `${sobe ? "▲" : v < 0 ? "▼" : "●"} ${f1(v)}`}</div>
+        <div class="thv-sub">${ddmm(O.dia)}: <b>${fmt(O[k])}</b> → ${ddmm(H.dia)}: <b>${fmt(H[k])}</b> (${H[k] - O[k] >= 0 ? "+" : ""}${fmt(H[k] - O[k])})</div>
+        <svg viewBox="0 0 ${W} ${Hh}" class="thv-svg" role="img" aria-label="${tit} nos últimos ${ok.length} dias"><polyline points="${pts}" fill="none" stroke="${cor}" stroke-width="2"/>
+          ${xs.map((v2, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v2).toFixed(1)}" r="${i === xs.length - 1 ? 4 : 2.2}" fill="${cor}"><title>${ddmm(ok[i].dia)}: ${fmt(v2)}${i ? " (" + f1(pct(v2, xs[i - 1]) || 0) + " no dia)" : ""}</title></circle>`).join("")}</svg>
+        <div class="thv-eixo"><span>${ddmm(ok[0].dia)}</span><span>${ddmm(H.dia)}</span></div></div>`;
+    };
+    const tp = $("t-hist-transp") && $("t-hist-transp").value;
+    box.innerHTML = `<div class="thv-cab">De um dia para o outro${tp ? " · " + esc(tp) : ""} <span class="s">(último dia com foto completa × o anterior; gráfico dos últimos ${ok.length} dias, passe o mouse nos pontos)</span></div>
+      <div class="thv-grade">${card("Atrasados", "atr", "#c62828", true)}${card("Em aberto", "ab", "#1d5fbf", true)}${card("Em risco", "risco", "#c98a00", true)}${card("Volume", "vol", "#5b6475", false)}</div>`;
   }
   let tHistLinhas = [];
   $("t-hist-transp") && $("t-hist-transp").addEventListener("change", desenharHistorico);
