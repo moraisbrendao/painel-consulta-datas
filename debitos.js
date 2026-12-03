@@ -51,7 +51,7 @@
     todas: (d) => NA.has(d),
     dados: (d) => ND.has(d) && d.ticket_rep > 0 && !repFechada(d) && !regra(d).length && !fim(d),
     feito: (d) => fim(d),
-    erro: (d) => d.acao_status === "erro",
+    erro: (d) => d.acao_status === "erro" && aberto(d) && (FQ_AN.test(d.fila_deb || "") || FQ_DADOS.test(d.fila_deb || "")),
     semdeb: (d) => d.na_lista && d.ticket_rep > 0 && !d.ticket_deb,
   };
   const passa = (d) => {
