@@ -1772,3 +1772,14 @@ table.col-fixa td input { max-width: 100%; box-sizing: border-box; }
 .a10-obs { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #btn-pv-a10 { margin-left: 4px; }
 .btn.verde { background: #16a34a; color: #fff; border-color: #16a34a; margin-top: 4px; }
+/* Retornos dos links (03/12) */
+#pagina-retlink .rl-verm { color: var(--vermelho); font-weight: 600; }
+#pagina-retlink .rl-roxo { color: var(--roxo); font-weight: 600; }
+#pagina-retlink .rl-verde { color: var(--verde); font-weight: 600; }
+#pagina-retlink .rl-chip { display: inline-block; background: #fdecec; color: #b42318; border-radius: 10px; padding: 0 6px; font-size: 11px; font-weight: 700; }
+#pagina-retlink .rl-obs { font-size: 12px; background: #f6f7fb; border-radius: 6px; padding: 3px 6px; margin-top: 3px; white-space: pre-wrap; max-width: 320px; }
+#pagina-retlink .rl-acao { max-width: 260px; font-size: 13px; }
+#pagina-retlink .s { font-size: 11.5px; color: var(--suave, #667); }
+#pagina-retlink #rl-tp a { cursor: pointer; text-decoration: underline; font-weight: 700; }
+#pagina-retlink .btn.mini { padding: 3px 8px; font-size: 12px; }
+#pagina-retlink .kpi.ambar .kpi-num { color: var(--ambar); }

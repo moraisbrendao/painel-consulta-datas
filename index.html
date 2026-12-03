@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=549">
+  <link rel="stylesheet" href="styles.css?v=550">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -42,6 +42,7 @@
       <button class="menu-item so-log" data-pagina="canais"><span class="menu-icone">◎</span>Análise de canais</button>
       <button class="menu-item so-log" data-pagina="drop"><span class="menu-icone">📦</span>Dropshipping <span id="menu-drop" class="menu-cont" hidden></span></button>
       <button class="menu-item so-log" data-pagina="preventivo"><span class="menu-icone">◷</span>Preventivo</button>
+      <button class="menu-item so-log" data-pagina="retlink"><span class="menu-icone">🔗</span>Retornos dos links</button>
       <button class="menu-item so-log" data-pagina="a10" hidden><span class="menu-icone">🎯</span>Atrasos +10 dias <span id="menu-a10" class="menu-cont" hidden></span></button>
       <button class="menu-item" data-pagina="reclame" hidden><span class="menu-icone">📢</span>Reclame Aqui <span id="menu-ra" class="menu-cont" hidden></span></button>
       <button class="menu-item so-log" data-pagina="cobmassa" hidden><span class="menu-icone">📣</span>Cobrança em massa</button>
@@ -852,6 +853,40 @@
     </main>
 
     <!-- ============ OCORRÊNCIAS ============ -->
+    <main class="conteudo" id="pagina-retlink" hidden>
+      <section class="filtros-cartao filtros-ger" aria-label="Filtros">
+        <span class="filtros-rot">⛉ Filtros</span>
+        <label>Busca<input id="rl-busca" type="search" placeholder="NF, pedido, cidade ou observação"></label>
+        <label>Transportadora<select id="rl-transp"><option value="">Todas</option></select></label>
+        <label>Motivo<select id="rl-motivo"><option value="">Todos</option></select></label>
+        <label>Período<select id="rl-dias"><option value="7">Últimos 7 dias</option><option value="15">Últimos 15 dias</option><option value="30" selected>Últimos 30 dias</option><option value="60">Últimos 60 dias</option></select></label>
+      </section>
+      <div class="titulo-pagina com-acoes">
+        <div>
+          <h1>Retornos dos links</h1>
+          <p class="sub">Tudo o que as transportadoras responderam nos links, separado pelo que <b>você precisa fazer</b>. Vale a <b>última resposta</b> de cada pedido; a coluna "O que fazer" diz a ação.</p>
+          <p id="rl-info" class="info-base">Abra a página para carregar.</p>
+        </div>
+        <div class="acoes-robo">
+          <button id="rl-atualizar" class="btn amarelo" type="button">↻ Atualizar</button>
+          <button id="rl-xl" class="btn contorno" type="button">⬇ Excel do card</button>
+        </div>
+      </div>
+      <section class="kpis" id="rl-cards"></section>
+      <section class="cartao">
+        <h2>Por transportadora <small class="s">clique num número para ver os pedidos · ⧉ copia a mensagem de cobrança</small></h2>
+        <div class="tabela-wrap">
+          <table class="tabela-pedidos"><thead><tr><th>Transportadora</th><th>Promessa vencida</th><th>Sem data</th><th>Remarcou 2+</th><th>Volume</th><th>Na entrega</th><th>Viu e não respondeu</th><th>No prazo</th><th>Cumpriu</th><th>Entregou depois</th><th>% cumpridas</th><th></th></tr></thead><tbody id="rl-tp"></tbody></table>
+        </div>
+      </section>
+      <section class="cartao">
+        <h2 id="rl-titulo">Retornos</h2>
+        <div class="tabela-wrap">
+          <table class="tabela-pedidos rl-tab"><thead><tr><th>Transportadora</th><th>NF</th><th>Cidade</th><th>Prometido</th><th>Nova data</th><th>Motivo / observação da TP</th><th>Respondeu</th><th>O que fazer</th></tr></thead><tbody id="rl-linhas"></tbody></table>
+          <p id="rl-vazio" class="vazio" hidden>Nada aqui.</p>
+        </div>
+      </section>
+    </main>
     <main class="conteudo" id="pagina-debitos" hidden>
       <section class="filtros-cartao filtros-ger" aria-label="Filtros">
         <span class="filtros-rot">⛉ Filtros</span>
@@ -2005,32 +2040,33 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=549"></script>
-  <script src="mapa-brasil.js?v=549"></script>
-  <script src="cidades-br.js?v=549"></script>
-  <script src="transp-analises.js?v=549"></script>
-  <script src="colunas.js?v=549"></script>
-  <script src="reclame.js?v=549"></script>
-  <script src="debitos.js?v=549"></script>
-  <script src="atraso10.js?v=549"></script>
-  <script src="troca-notas.js?v=549"></script>
-  <script src="app.js?v=549"></script>
-  <script src="ordenar.js?v=549"></script>
-  <script src="menu.js?v=549"></script>
-  <script src="ajuda.js?v=549"></script>
-  <script src="documentos.js?v=549"></script>
-  <script src="barrar.js?v=549"></script>
-  <script src="naoloc.js?v=549"></script>
-  <script src="faltas.js?v=549"></script>
-  <script src="repopre.js?v=549"></script>
-  <script src="at.js?v=549"></script>
-  <script src="motor.js?v=549"></script>
-  <script src="retornos-semana.js?v=549"></script>
-  <script src="links.js?v=549"></script>
-  <script src="cobranca-massa.js?v=549"></script>
-  <script src="gargalos.js?v=549"></script>
-  <script src="filas.js?v=549"></script>
-  <script src="filtros.js?v=549"></script>
-  <script src="alerta-link.js?v=549"></script>
+  <script src="config.js?v=550"></script>
+  <script src="mapa-brasil.js?v=550"></script>
+  <script src="cidades-br.js?v=550"></script>
+  <script src="transp-analises.js?v=550"></script>
+  <script src="colunas.js?v=550"></script>
+  <script src="reclame.js?v=550"></script>
+  <script src="debitos.js?v=550"></script>
+  <script src="atraso10.js?v=550"></script>
+  <script src="troca-notas.js?v=550"></script>
+  <script src="app.js?v=550"></script>
+  <script src="ordenar.js?v=550"></script>
+  <script src="menu.js?v=550"></script>
+  <script src="ajuda.js?v=550"></script>
+  <script src="documentos.js?v=550"></script>
+  <script src="barrar.js?v=550"></script>
+  <script src="naoloc.js?v=550"></script>
+  <script src="faltas.js?v=550"></script>
+  <script src="repopre.js?v=550"></script>
+  <script src="at.js?v=550"></script>
+  <script src="motor.js?v=550"></script>
+  <script src="retornos-semana.js?v=550"></script>
+  <script src="links.js?v=550"></script>
+  <script src="retlink.js?v=550"></script>
+  <script src="cobranca-massa.js?v=550"></script>
+  <script src="gargalos.js?v=550"></script>
+  <script src="filas.js?v=550"></script>
+  <script src="filtros.js?v=550"></script>
+  <script src="alerta-link.js?v=550"></script>
 </body>
 </html>

@@ -79,6 +79,12 @@
     ], "A nova data passa a valer como vencimento do pedido. \"🤖 data do SSW\" quer dizer que o robô preencheu pela previsão do SSW; se você mudar à mão, ele não mexe mais."],
 
 
+    ["retlink", "Retornos dos links", "Tudo o que as transportadoras responderam nos links, separado pelo que a Logística precisa fazer.", "Todo dia, para cobrar as transportadoras.", [
+      "Os cards separam a <b>última resposta</b> de cada pedido: <b>Promessa vencida</b>, <b>Respondeu sem data</b>, <b>Remarcou 2+ vezes</b>, <b>Volume com problema</b>, <b>Problema na entrega</b>, <b>Nova data hoje/amanhã</b>, <b>No prazo</b>, <b>Viu e não respondeu</b>, <b>Cumpriu</b> e <b>Entregou depois</b>.",
+      "Na lista, a coluna <b>O que fazer</b> diz a ação de cada pedido (cobrar a data, pedir a nova data, abrir reposição, falar com o cliente…).",
+      "Quadro <b>Por transportadora</b>: clique num número para ver os pedidos; <b>⧉ Mensagem</b> copia a cobrança com as NFs de promessa vencida, sem data e sem resposta.",
+      "Filtros de transportadora, motivo, busca e período (7 a 60 dias). <b>Excel do card</b> baixa a lista do card escolhido.",
+    ], "Pedido entregue ou cancelado sai dos cards de ação e vai para Cumpriu / Entregou depois. \"Viu e não respondeu\" precisa da base carregada."],
     ["reposicao", "Reposição", "Indicadores de reposição pré e pós-entrega, por mês, transportadora e motivo.", "Para o acompanhamento mensal de reposições.", [
       "Clique em <b>⇪ Subir tabela de acompanhamento</b> e escolha a TABELA DE ACOMPANHAMENTO (BI, aba Export).",
       "Para os dados da nova NF e transportadora da reposição, suba também o detalhamento de tickets (Severino › Ajuste Intelipost).",
@@ -147,7 +153,7 @@
       "Para alguém ver só a Consulta SAC, adicione o e-mail em <b>Logins do SAC</b>.",
     ], ""],
   ];
-  const ICONE = { rotina: "★", gerencial: "▦", entregas: "✓", transp: "🚚", uf: "⌖", canais: "◎", preventivo: "◷", responsaveis: "👤", reposicao: "↻", alterar: "✎", conferencia: "☑", documentos: "🗎", barrar: "⛔", sac: "☎", logins: "🔑" };
+  const ICONE = { rotina: "★", gerencial: "▦", entregas: "✓", transp: "🚚", uf: "⌖", canais: "◎", preventivo: "◷", retlink: "🔗", responsaveis: "👤", reposicao: "↻", alterar: "✎", conferencia: "☑", documentos: "🗎", barrar: "⛔", sac: "☎", logins: "🔑" };
   const sec = ([id, tit, serve, quando, passos, atencao]) => `
     <details class="cartao aj-sec" data-aj="${id}"${id === "rotina" ? " open" : ""}>
       <summary><span class="aj-ic">${ICONE[id] || "•"}</span><b>${tit}</b><span class="sub"> · ${serve}</span></summary>
