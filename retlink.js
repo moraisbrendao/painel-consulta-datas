@@ -115,7 +115,7 @@
       .map(({ t, n }) => { const pc = n.cumpriu + n.atrasou ? Math.round((100 * n.cumpriu) / (n.cumpriu + n.atrasou)) + "%" : "—";
         return `<tr><td><b>${esc(t)}</b></td>${COLS.map((k) => `<td class="num">${n[k] ? `<a data-rlt="${esc(t)}" data-rlk="${k}">${fmt(n[k])}</a>` : "0"}</td>`).join("")}<td class="num">${pc}</td>
           <td class="rl-btns"><button class="btn contorno mini" type="button" data-rlmsg="${esc(t)}" title="Copia a cobrança com a quantidade de pedidos de promessa vencida, sem data e sem resposta">⧉ Mensagem</button>
-            <button class="btn contorno mini" type="button" data-rlrota="${esc(t)}" title="Copia a mensagem pedindo quantas notas vão sair em rota amanhã">📦 Rota de amanhã</button></td></tr>`; }).join("");
+            <button class="btn contorno mini" type="button" data-rlrota="${esc(t)}" title="Copia a mensagem perguntando quantas notas saem em rota hoje">📦 Rota de hoje</button></td></tr>`; }).join("");
   }
   function mensagem(t) {   // Brenda 03/12: só as quantidades, sem listar as notas (elas veem as notas no link)
     const V = L.filter((r) => r.transp === t), n = (k) => V.filter(F[k]).length, pl = (q) => `${q} pedido${q === 1 ? "" : "s"}`;
@@ -154,13 +154,13 @@
     const c = e.target.closest("[data-rl]"); if (c) { card = c.dataset.rl; return desenhar(); }
     const t = e.target.closest("[data-rlt]"); if (t) { $("rl-transp").value = t.dataset.rlt; card = t.dataset.rlk; desenhar(); $("rl-titulo").scrollIntoView({ behavior: "smooth" }); return; }
     const m = e.target.closest("[data-rlmsg]"); if (m) { const txt = mensagem(m.dataset.rlmsg); if (!txt) return toast("Nada para cobrar dessa transportadora agora."); try { await navigator.clipboard.writeText(txt); toast("Mensagem copiada: cole no WhatsApp ou e-mail."); } catch (_) { window.prompt("Copie a mensagem:", txt); } return; }
-    const ro = e.target.closest("[data-rlrota]"); if (ro) { const txt = window.__msgRota(ro.dataset.rlrota); try { await navigator.clipboard.writeText(txt); toast("Mensagem da rota de amanhã copiada."); } catch (_) { window.prompt("Copie a mensagem:", txt); } return; }
+    const ro = e.target.closest("[data-rlrota]"); if (ro) { const txt = window.__msgRota(ro.dataset.rlrota); try { await navigator.clipboard.writeText(txt); toast("Mensagem da rota de hoje copiada."); } catch (_) { window.prompt("Copie a mensagem:", txt); } return; }
     if (e.target.closest("#rl-atualizar")) return carregar();
     if (e.target.closest("#rl-xl")) return excel();
   });
   // Brenda 03/12: pedir às TPs quantas notas saem em rota amanhã (e os números)
-  window.__msgRota = (t) => { const d = new Date(Date.now() - 3 * 3600e3 + 864e5), dd2 = d.toISOString().slice(0, 10).split("-").reverse().slice(0, 2).join("/");
-    return `Olá, time ${t}! Tudo bem? 😊\nPara a gente se programar aqui na Multimóveis, vocês conseguem nos informar *quantas notas nossas vão sair em rota amanhã (${dd2})*?\nSe possível, mandem também o *número das notas* (pode ser em lista ou planilha). Assim a gente já avisa os clientes e acompanha as entregas junto com vocês.\nObrigada! 🙏`; };
+  window.__msgRota = (t) => { const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10).split("-").reverse().slice(0, 2).join("/");   // Brenda 03/12: rota de HOJE
+    return `Olá, time ${t}! Tudo bem? 😊\nPara a gente se programar aqui na Multimóveis, vocês conseguem nos informar *quantas notas nossas saem em rota hoje (${hoje})*?\nSe possível, mandem também o *número das notas* (pode ser em lista ou planilha). Assim a gente já avisa os clientes e acompanha as entregas junto com vocês.\nObrigada! 🙏`; };
   // fica dentro do Preventivo (Brenda 03/12): botão ao lado de "🔗 Links" e "← Voltar ao Preventivo"
   $("btn-pv-retlink") && $("btn-pv-retlink").addEventListener("click", () => { const b = document.querySelector('.menu-item[data-pagina="retlink"]'); if (b) b.click(); const p = document.querySelector('.menu-item[data-pagina="preventivo"]'); if (p) p.classList.add("ativo"); });
   $("rl-voltar").addEventListener("click", () => { const p = document.querySelector('.menu-item[data-pagina="preventivo"]'); if (p) p.click(); });
