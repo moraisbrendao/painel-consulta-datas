@@ -84,6 +84,8 @@
     .card { background: var(--cartao); border: 1px solid var(--linha); border-radius: 12px; padding: 10px 12px; text-align: left; font-weight: 400; color: var(--texto); }
     .card b { display: block; font-size: 22px; line-height: 1.1; }
     .card span { font-size: 12.5px; color: var(--suave); }
+    .card .c-extra { display: block; font-size: 11.5px; color: #b42318; margin-top: 2px; }
+    .alt-n { font-size: 12px; color: #b42318; font-weight: 600; margin-top: 2px; }
     .card.ativo { background: var(--amarelo); border-color: var(--amarelo); }
     .card.c-crit { border-color: #fca5a5; background: #fef2f2; animation: pisca-crit 1.4s ease-in-out infinite; }
     .ped.critico { border: 2px solid #ef4444 !important; animation: pisca-crit 1.4s ease-in-out infinite; }
@@ -217,7 +219,7 @@
     const MOTIVOS = GRUPOS_MOT.flatMap((g) => g[1]);
     const optsMot = (sel) => GRUPOS_MOT.map(([g, ms]) => `<optgroup label="${g}">${ms.map((m) => `<option${sel === m ? " selected" : ""}>${m}</option>`).join("")}</optgroup>`).join("");
     const token = new URLSearchParams(location.hash.slice(1)).get("t") || "";
-    let ret = [], itens = [], hoje = "", filtro = "", chips = new Map(), sel = new Set(), V = [], feitos = new Map(); const rasc = new Map(); const ocInv = new Map(); const ocIns = new Map(); const brSt = new Map(); /* parte 124 */ /* parte 118: pedido → ocorrência pedida pelo link */ const crit = new Map();   // parte 113: pedido → motivo do crítico   // o que já foi digitado (não some ao buscar)
+    let ret = [], itens = [], hoje = "", filtro = "", chips = new Map(), sel = new Set(), V = [], feitos = new Map(); const rasc = new Map(); const ocInv = new Map(); const ocIns = new Map(); const brSt = new Map(); /* parte 124 */ /* parte 118: pedido → ocorrência pedida pelo link */ const crit = new Map(); const alt = new Map();   // parte 125: alterações de data e datas não cumpridas por pedido   // parte 113: pedido → motivo do crítico   // o que já foi digitado (não some ao buscar)
 
     async function rpc(nome, corpo) {
       const r = await fetch(`${CFG.SUPABASE_URL}/rest/v1/rpc/${nome}`, { method: "POST", headers: { apikey: CFG.SUPABASE_ANON_KEY, Authorization: "Bearer " + CFG.SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
@@ -249,6 +251,7 @@
         try { (await rpc("link_oc_invalidas", { p_token: token }) || []).forEach((o) => ocInv.set(o.pedido, o.criado_em)); } catch (_) {}
         try { ocIns.clear(); (await rpc("link_oc_status", { p_token: token }) || []).forEach((o) => ocIns.set(o.pedido, o)); } catch (_) {}   // parte 118
         try { brSt.clear(); (await rpc("link_barrar_status", { p_token: token }) || []).forEach((o) => brSt.set(o.pedido, o)); } catch (_) {}   // parte 124 (Brenda 03/12)
+        try { alt.clear(); (await rpc("link_alteracoes", { p_token: token }) || []).forEach((a) => alt.set(a.pedido, a)); } catch (_) {}   // parte 125 (Brenda 03/12)
         try { crit.clear(); (await rpc("link_criticos", { p_token: token }) || []).forEach((c) => crit.set(c.pedido, c)); } catch (_) {}   // parte 113 (Brenda 30/11)   // parte 103
         // parte 96 (Brenda 27/11): pedido que a transportadora já respondeu vai para o card "Pedidos retornados"
         const jaRet = new Set(ret.filter((x) => x.situacao === "aberto").map((x) => x.pedido));
@@ -268,6 +271,7 @@
       ["", "Pedidos na lista", () => true, ""],
       ["crit", "🚨 Pedidos críticos: atenção especial", (x) => crit.has(x.pedido), "c-verm c-crit"],
       ["sem", "Sem nova data", (x) => !feitos.has(x.pedido), ""],
+      ["furo", "Datas não cumpridas", (x) => !!x.nova_antiga || (alt.get(x.pedido) || {}).furos > 0, "c-verm"],
       ["venc", "Vencidos", (x) => atraso(x) > 0 || !!x.nova_antiga, "c-verm"],
       ["hoje", "Vencem hoje / amanhã", (x) => { const d = atraso(x); return d !== null && d <= 0 && !x.nova_antiga; }, ""],
       ["oc", "Mensagem da Multimóveis esperando vocês", (x) => !!x.oc_msg && x.oc_lado !== "transp", "c-roxo"],
@@ -278,7 +282,10 @@
     ];
     function desenharCards() {
       $("cards").innerHTML = CARDS.filter(([k, , f]) => !k || k === "sem" || k === "salvo" || k === "ret" || k === filtro || itens.some(f))
-        .map(([k, nome, f, cls]) => `<button type="button" class="card ${cls}${filtro === k ? " ativo" : ""}" data-f="${k}"><b>${k === "ret" ? ret.length : itens.filter(f).length}</b><span>${nome}</span></button>`).join("");
+        .map(([k, nome, f, cls]) => { const n = k === "ret" ? ret.length : itens.filter(f).length;
+          const extra = k === "furo" ? (() => { const L = itens.filter(f), fu = L.reduce((a, x) => a + Math.max((alt.get(x.pedido) || {}).furos || 0, x.nova_antiga ? 1 : 0), 0), al = L.reduce((a, x) => a + ((alt.get(x.pedido) || {}).alt || 0), 0);
+            return `<small class="c-extra">${fu} data${fu === 1 ? "" : "s"} não cumprida${fu === 1 ? "" : "s"} · ${al} alteraç${al === 1 ? "ão" : "ões"} de data</small>`; })() : "";
+          return `<button type="button" class="card ${cls}${filtro === k ? " ativo" : ""}" data-f="${k}"><b>${n}</b><span>${nome}</span>${extra}</button>`; }).join("");
     }
     function desenhar() {
       desenharCards();
@@ -295,7 +302,8 @@
         if (modoRet) return linhaRet(x, ra, chip);
         return `<div class="ped${fs ? " salvo" : ""}${sel.has(x.pedido) ? " marcado" : ""}${crit.has(x.pedido) && !fs ? " critico" : ""}" data-p="${esc(x.pedido)}">
           <div><label><input type="checkbox" class="ck" aria-label="Selecionar"${sel.has(x.pedido) ? " checked" : ""}><b class="num">NF ${esc(x.nf || "—")}</b></label>${x.micro ? `<div class="s">${esc(x.micro)}</div>` : ""}${x.nf_repo ? `<div class="repo">Nota de reposição: ${esc(x.nf_repo)}${x.repo_tipo ? " · " + (/^parc/i.test(x.repo_tipo) ? "Parcial" : /^tot/i.test(x.repo_tipo) ? "Total" : esc(x.repo_tipo)) : ""}</div>` : ""}</div>
-          <div><div>${esc([x.cidade, x.uf].filter(Boolean).join(" / ") || "—")}</div>${x.cep ? `<div class="s">CEP ${esc(String(x.cep).padStart(8, "0").replace(/^(\d{5})(\d{3})$/, "$1-$2"))}</div>` : ""}<div class="s">Prometido ${br(x.prometido)}</div>${x.nova_antiga ? `<div class="s">Data que vocês passaram: ${br(x.nova_antiga)} (já passou)</div>` : ""}</div>
+          <div><div>${esc([x.cidade, x.uf].filter(Boolean).join(" / ") || "—")}</div>${x.cep ? `<div class="s">CEP ${esc(String(x.cep).padStart(8, "0").replace(/^(\d{5})(\d{3})$/, "$1-$2"))}</div>` : ""}<div class="s">Prometido ${br(x.prometido)}</div>${x.nova_antiga ? `<div class="s">Data que vocês passaram: ${br(x.nova_antiga)} (já passou)</div>` : ""}${(() => { const a = alt.get(x.pedido); if (!a) return ""; const fu = Math.max(a.furos || 0, x.nova_antiga ? 1 : 0);
+            return `<div class="alt-n">${fu ? `❌ ${fu} data${fu === 1 ? "" : "s"} não cumprida${fu === 1 ? "" : "s"}` : ""}${fu && a.alt ? " · " : ""}${a.alt ? `🔁 ${a.alt} alteraç${a.alt === 1 ? "ão" : "ões"} de data` : ""}</div>`; })()}</div>
           <div class="campos">
             <input type="date" class="dt" min="${hoje}" max="${maxData()}" value="${esc(ra.nova_data || "")}" aria-label="Nova data de entrega">
             <select class="mt" aria-label="Motivo"><option value="">Motivo…</option>${optsMot(ra.motivo)}</select>

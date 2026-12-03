@@ -5532,3 +5532,26 @@ begin
 end $$;
 revoke all on function public.link_barrar_status(text) from public;
 grant execute on function public.link_barrar_status(text) to anon, authenticated;
+
+-- parte 125 (Brenda 03/12): no link da transportadora, por pedido em aberto: quantas vezes a nova data foi alterada
+-- e quantas datas prometidas já passaram sem entrega (não cumpridas). Conta todas as fontes (link, painel, robô) do retornos_hist.
+create or replace function public.link_alteracoes(p_token text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare l public.transp_links; hoje date := (now() at time zone 'America/Sao_Paulo')::date; r jsonb;
+begin
+  l := public._link_de(p_token);
+  with b as (
+    select x.pedido from public.base_pedidos x
+     where x.transportadora = any (l.transportadoras) and x.data_expedicao is not null
+       and coalesce(x.status_intelipost, '') not ilike 'entregue%' and coalesce(x.status_intelipost, '') not ilike 'cancelado%'
+       and not exists (select 1 from public.intelipost_fechados f where f.pedido = x.pedido)),
+  h as (select rh.pedido, count(*) filter (where rh.nova_data is distinct from rh.nova_data_antes) as alt,
+               count(distinct rh.nova_data) filter (where rh.nova_data < hoje) as furos
+          from public.retornos_hist rh where rh.nova_data is not null and rh.pedido in (select pedido from b)
+         group by rh.pedido)
+  select coalesce(jsonb_agg(jsonb_build_object('pedido', h.pedido, 'alt', h.alt, 'furos', h.furos)), '[]'::jsonb) into r
+    from h where h.alt > 0 or h.furos > 0;
+  return r;
+end $$;
+revoke all on function public.link_alteracoes(text) from public;
+grant execute on function public.link_alteracoes(text) to anon, authenticated;
