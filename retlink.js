@@ -156,6 +156,9 @@
     if (e.target.closest("#rl-atualizar")) return carregar();
     if (e.target.closest("#rl-xl")) return excel();
   });
+  // fica dentro do Preventivo (Brenda 03/12): botão ao lado de "🔗 Links" e "← Voltar ao Preventivo"
+  $("btn-pv-retlink") && $("btn-pv-retlink").addEventListener("click", () => { const b = document.querySelector('.menu-item[data-pagina="retlink"]'); if (b) b.click(); const p = document.querySelector('.menu-item[data-pagina="preventivo"]'); if (p) p.classList.add("ativo"); });
+  $("rl-voltar").addEventListener("click", () => { const p = document.querySelector('.menu-item[data-pagina="preventivo"]'); if (p) p.click(); });
   ["rl-transp", "rl-motivo"].forEach((id) => $(id).addEventListener("change", desenhar));
   $("rl-busca").addEventListener("input", desenhar);
   $("rl-dias").addEventListener("change", carregar);

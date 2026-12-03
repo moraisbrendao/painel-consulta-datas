@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=550">
+  <link rel="stylesheet" href="styles.css?v=551">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -42,7 +42,7 @@
       <button class="menu-item so-log" data-pagina="canais"><span class="menu-icone">◎</span>Análise de canais</button>
       <button class="menu-item so-log" data-pagina="drop"><span class="menu-icone">📦</span>Dropshipping <span id="menu-drop" class="menu-cont" hidden></span></button>
       <button class="menu-item so-log" data-pagina="preventivo"><span class="menu-icone">◷</span>Preventivo</button>
-      <button class="menu-item so-log" data-pagina="retlink"><span class="menu-icone">🔗</span>Retornos dos links</button>
+      <button class="menu-item so-log" data-pagina="retlink" hidden><span class="menu-icone">🔗</span>Retornos dos links</button>
       <button class="menu-item so-log" data-pagina="a10" hidden><span class="menu-icone">🎯</span>Atrasos +10 dias <span id="menu-a10" class="menu-cont" hidden></span></button>
       <button class="menu-item" data-pagina="reclame" hidden><span class="menu-icone">📢</span>Reclame Aqui <span id="menu-ra" class="menu-cont" hidden></span></button>
       <button class="menu-item so-log" data-pagina="cobmassa" hidden><span class="menu-icone">📣</span>Cobrança em massa</button>
@@ -662,7 +662,7 @@
       </section>
 
       <div class="titulo-pagina">
-        <h1><span id="pv-tit">Preventivo</span> <button id="btn-pv-links" class="btn amarelo mini" type="button" title="Página só com os links das transportadoras">🔗 Links das transportadoras</button> <button id="btn-pv-a10" class="btn vermelho-cont mini" type="button" title="Controle diário dos pedidos com mais de 10 dias de atraso">🎯 Atrasos +10 dias <span id="pv-a10-n"></span></button> <button id="btn-prev-resp" class="btn contorno mini" type="button" hidden>👤 Responsáveis</button></h1>
+        <h1><span id="pv-tit">Preventivo</span> <button id="btn-pv-links" class="btn amarelo mini" type="button" title="Página só com os links das transportadoras">🔗 Links das transportadoras</button> <button id="btn-pv-retlink" class="btn contorno mini" type="button" title="Tudo o que as transportadoras responderam nos links, separado pelo que fazer">📨 Retornos dos links</button> <button id="btn-pv-a10" class="btn vermelho-cont mini" type="button" title="Controle diário dos pedidos com mais de 10 dias de atraso">🎯 Atrasos +10 dias <span id="pv-a10-n"></span></button> <button id="btn-prev-resp" class="btn contorno mini" type="button" hidden>👤 Responsáveis</button></h1>
         <p id="info-base" class="sub">Carregando…</p>
         <p id="info-intelipost" class="info-base"></p>
         <p id="info-tickets" class="info-base"></p>
@@ -863,7 +863,7 @@
       </section>
       <div class="titulo-pagina com-acoes">
         <div>
-          <h1>Retornos dos links</h1>
+          <h1>Preventivo · 📨 Retornos dos links <button id="rl-voltar" class="btn amarelo mini" type="button">← Voltar ao Preventivo</button></h1>
           <p class="sub">Tudo o que as transportadoras responderam nos links, separado pelo que <b>você precisa fazer</b>. Vale a <b>última resposta</b> de cada pedido; a coluna "O que fazer" diz a ação.</p>
           <p id="rl-info" class="info-base">Abra a página para carregar.</p>
         </div>
@@ -2040,33 +2040,33 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=550"></script>
-  <script src="mapa-brasil.js?v=550"></script>
-  <script src="cidades-br.js?v=550"></script>
-  <script src="transp-analises.js?v=550"></script>
-  <script src="colunas.js?v=550"></script>
-  <script src="reclame.js?v=550"></script>
-  <script src="debitos.js?v=550"></script>
-  <script src="atraso10.js?v=550"></script>
-  <script src="troca-notas.js?v=550"></script>
-  <script src="app.js?v=550"></script>
-  <script src="ordenar.js?v=550"></script>
-  <script src="menu.js?v=550"></script>
-  <script src="ajuda.js?v=550"></script>
-  <script src="documentos.js?v=550"></script>
-  <script src="barrar.js?v=550"></script>
-  <script src="naoloc.js?v=550"></script>
-  <script src="faltas.js?v=550"></script>
-  <script src="repopre.js?v=550"></script>
-  <script src="at.js?v=550"></script>
-  <script src="motor.js?v=550"></script>
-  <script src="retornos-semana.js?v=550"></script>
-  <script src="links.js?v=550"></script>
-  <script src="retlink.js?v=550"></script>
-  <script src="cobranca-massa.js?v=550"></script>
-  <script src="gargalos.js?v=550"></script>
-  <script src="filas.js?v=550"></script>
-  <script src="filtros.js?v=550"></script>
-  <script src="alerta-link.js?v=550"></script>
+  <script src="config.js?v=551"></script>
+  <script src="mapa-brasil.js?v=551"></script>
+  <script src="cidades-br.js?v=551"></script>
+  <script src="transp-analises.js?v=551"></script>
+  <script src="colunas.js?v=551"></script>
+  <script src="reclame.js?v=551"></script>
+  <script src="debitos.js?v=551"></script>
+  <script src="atraso10.js?v=551"></script>
+  <script src="troca-notas.js?v=551"></script>
+  <script src="app.js?v=551"></script>
+  <script src="ordenar.js?v=551"></script>
+  <script src="menu.js?v=551"></script>
+  <script src="ajuda.js?v=551"></script>
+  <script src="documentos.js?v=551"></script>
+  <script src="barrar.js?v=551"></script>
+  <script src="naoloc.js?v=551"></script>
+  <script src="faltas.js?v=551"></script>
+  <script src="repopre.js?v=551"></script>
+  <script src="at.js?v=551"></script>
+  <script src="motor.js?v=551"></script>
+  <script src="retornos-semana.js?v=551"></script>
+  <script src="links.js?v=551"></script>
+  <script src="retlink.js?v=551"></script>
+  <script src="cobranca-massa.js?v=551"></script>
+  <script src="gargalos.js?v=551"></script>
+  <script src="filas.js?v=551"></script>
+  <script src="filtros.js?v=551"></script>
+  <script src="alerta-link.js?v=551"></script>
 </body>
 </html>
