@@ -94,6 +94,10 @@
     .card.ativo b { color: #1d2433; }
     .alerta { grid-column: 1 / -1; border-radius: 8px; padding: 8px 10px; font-size: 14px; }
     .alerta.barrar { background: var(--vermelho-f); color: var(--vermelho); font-weight: 700; border: 1px solid #f3b2ad; }
+    .alerta.barrar .br-st { margin-top: 8px; font-weight: 600; font-size: 13px; }
+    .alerta.barrar .br-st.ok { color: #1e7b3a; }
+    .btn-barrar { font: inherit; font-size: 13px; font-weight: 700; background: var(--vermelho); color: #fff; border: 0; border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+    .btn-barrar:disabled { opacity: .6; cursor: default; }
     .alerta.oc { background: #f1e8fc; color: #4b1f86; border: 1px solid #d6c0f3; white-space: pre-wrap; word-break: break-word; }
     .alerta.oc b { display: block; font-size: 12.5px; margin-bottom: 2px; }
     .alerta.oc .oci { white-space: normal; margin-top: 8px; }
@@ -213,7 +217,7 @@
     const MOTIVOS = GRUPOS_MOT.flatMap((g) => g[1]);
     const optsMot = (sel) => GRUPOS_MOT.map(([g, ms]) => `<optgroup label="${g}">${ms.map((m) => `<option${sel === m ? " selected" : ""}>${m}</option>`).join("")}</optgroup>`).join("");
     const token = new URLSearchParams(location.hash.slice(1)).get("t") || "";
-    let ret = [], itens = [], hoje = "", filtro = "", chips = new Map(), sel = new Set(), V = [], feitos = new Map(); const rasc = new Map(); const ocInv = new Map(); const ocIns = new Map(); /* parte 118: pedido → ocorrência pedida pelo link */ const crit = new Map();   // parte 113: pedido → motivo do crítico   // o que já foi digitado (não some ao buscar)
+    let ret = [], itens = [], hoje = "", filtro = "", chips = new Map(), sel = new Set(), V = [], feitos = new Map(); const rasc = new Map(); const ocInv = new Map(); const ocIns = new Map(); const brSt = new Map(); /* parte 124 */ /* parte 118: pedido → ocorrência pedida pelo link */ const crit = new Map();   // parte 113: pedido → motivo do crítico   // o que já foi digitado (não some ao buscar)
 
     async function rpc(nome, corpo) {
       const r = await fetch(`${CFG.SUPABASE_URL}/rest/v1/rpc/${nome}`, { method: "POST", headers: { apikey: CFG.SUPABASE_ANON_KEY, Authorization: "Bearer " + CFG.SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
@@ -244,6 +248,7 @@
         hoje = r.hoje; ret = (r.retornados || []).filter((x) => x.situacao !== "entregue" && x.situacao !== "cancelado");   // Brenda 01/12: entregue/cancelado saem do link
         try { (await rpc("link_oc_invalidas", { p_token: token }) || []).forEach((o) => ocInv.set(o.pedido, o.criado_em)); } catch (_) {}
         try { ocIns.clear(); (await rpc("link_oc_status", { p_token: token }) || []).forEach((o) => ocIns.set(o.pedido, o)); } catch (_) {}   // parte 118
+        try { brSt.clear(); (await rpc("link_barrar_status", { p_token: token }) || []).forEach((o) => brSt.set(o.pedido, o)); } catch (_) {}   // parte 124 (Brenda 03/12)
         try { crit.clear(); (await rpc("link_criticos", { p_token: token }) || []).forEach((c) => crit.set(c.pedido, c)); } catch (_) {}   // parte 113 (Brenda 30/11)   // parte 103
         // parte 96 (Brenda 27/11): pedido que a transportadora já respondeu vai para o card "Pedidos retornados"
         const jaRet = new Set(ret.filter((x) => x.situacao === "aberto").map((x) => x.pedido));
@@ -390,7 +395,7 @@
         : c.tipo === "atraso20" ? `O pedido já tem ocorrência ou reposição em andamento, mas está com <b>${dd(a)} de atraso</b>.`
         : `Ainda não foram informadas 3 datas (${n ? `vocês informaram ${n === 1 ? "1 data" : n + " datas"}` : "nenhuma data informada"}), mas o pedido já está com <b>${dd(a)} de atraso</b>.`; };
     function alertasPed(x) {
-      return `${crit.has(x.pedido) ? `<div class="alerta crit">🚨 <b>PEDIDO CRÍTICO</b> · ${critTxt(crit.get(x.pedido))} Este cliente já está esperando há muito tempo: por favor, cuidem deste pedido com todo carinho e informem uma data que vocês consigam cumprir. 🙏</div>` : ""}${x.barrar ? `<div class="alerta barrar">⛔ Pedido em BARRAR ENTREGA pela Multimóveis: não sair para entrega, segure a mercadoria e confirme o barrar no portal.<div style="font-weight:400;font-size:13px;margin-top:2px">O pedido sairá da tela na próxima atualização dessa página após a confirmação no portal do transportador.</div></div>` : ""}
+      return `${crit.has(x.pedido) ? `<div class="alerta crit">🚨 <b>PEDIDO CRÍTICO</b> · ${critTxt(crit.get(x.pedido))} Este cliente já está esperando há muito tempo: por favor, cuidem deste pedido com todo carinho e informem uma data que vocês consigam cumprir. 🙏</div>` : ""}${x.barrar ? `<div class="alerta barrar">⛔ Pedido em BARRAR ENTREGA pela Multimóveis: não sair para entrega, segure a mercadoria e confirme o barrar no portal.<div style="font-weight:400;font-size:13px;margin-top:2px">O pedido sairá da tela na próxima atualização dessa página após a confirmação no portal do transportador.</div>${brBloco(x)}</div>` : ""}
           ${x.oc_msg && x.oc_lado !== "transp" ? `<div class="alerta oc"><b class="oc-tit">💬 RETORNO OCORRÊNCIA</b><b>Última mensagem da Multimóveis${x.oc_em ? " (" + br(x.oc_em) + ")" : ""}${x.oc_motivo ? " · " + esc(x.oc_motivo) : ""}: aguardando vocês</b>${esc(x.oc_msg)}${ocBotao(x)}</div>` : ""}
           ${x.oc_msg && x.oc_lado === "transp" ? `<div class="alerta oc oct"><b class="oc-tit">🕓 OCORRÊNCIA EM ANDAMENTO · aguardando a Multimóveis</b><b>Última mensagem foi de vocês${x.oc_em ? " (" + br(x.oc_em) + ")" : ""}${x.oc_motivo ? " · " + esc(x.oc_motivo) : ""}</b>${esc(x.oc_msg)}${ocBotao(x)}</div>` : ""}`;
     }
@@ -403,6 +408,13 @@
     // parte 118 (Brenda 02/12): a transportadora pede a ocorrência e o robô da Multimóveis insere no portal
     const OCN_MOTIVOS = [["Destinatário ausente", "Cliente ausente / estabelecimento fechado"], ["Endereço não localizado", "Endereço não localizado"],
       ["Mudança de endereço", "Cliente mudou-se"], ["Recusa", "Cliente recusou a entrega"], ["Confirmação de dados", "Precisamos confirmar dados (endereço, telefone…)"]];
+    // parte 124 (Brenda 03/12): a transportadora confirma pelo link que segurou a mercadoria → robô marca BARRADO no portal
+    function brBloco(x) {
+      const p = esc(x.pedido), o = brSt.get(x.pedido);
+      if (o && o.situacao === "registrado") return `<div class="br-st ok">✓ Barrar registrado no portal. Obrigado!</div>`;
+      if (o && o.situacao === "aguardando") return `<div class="br-st">⏳ Barrar confirmado em ${hmOc(o.em)}. Nosso robô vai registrar no portal em alguns minutos.</div>`;
+      return `<div class="br-st">${o && o.situacao === "erro" ? "⚠ Não conseguimos registrar no portal. Pode tentar de novo; se repetir, a Logística da Multimóveis vai olhar. " : ""}<button type="button" class="btn-barrar" data-brl="${p}">✋ Mercadoria segurada: barrar no portal</button></div>`;
+    }
     function ocnBloco(x) {
       const p = esc(x.pedido), o = ocIns.get(x.pedido);
       if (o && o.situacao === "inserida") return `<div class="ocn"><span class="ocn-st ok">✓ Ocorrência inserida no portal (${esc(o.motivo)}). Acompanhe o retorno do SAC no <b>portal do transportador</b>, em Ocorrências.</span></div>`;
@@ -415,6 +427,14 @@
     }
     function hmOc(t) { try { return new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (_) { return ""; } }
     $("lista").addEventListener("click", async (e) => {
+      const bl = e.target.closest("[data-brl]"); if (bl) {
+        const p = bl.dataset.brl;
+        if (!confirm("Confirma que a mercadoria deste pedido está SEGURADA e não vai sair para entrega?\n\nNosso robô vai registrar o BARRAR no portal do transportador.")) return;
+        bl.disabled = true; bl.textContent = "Enviando…";
+        try { const r = await rpc("link_barrar_confirmar", { p_token: token, p_pedido: p }); brSt.set(p, { pedido: p, em: (r && r.em) || new Date().toISOString(), situacao: "aguardando" }); desenhar(); }
+        catch (err) { bl.disabled = false; bl.textContent = "✋ Mercadoria segurada: barrar no portal"; alert(/link_barrar_confirmar|PGRST202|schema cache/i.test(err.message || "") ? "Esta opção ainda não está ativa. Avise a Logística da Multimóveis." : err.message); }
+        return;
+      }
       const nb = e.target.closest("[data-ocn]"); if (nb) { const f = $("lista").querySelector(`[data-ocn-form="${CSS.escape(nb.dataset.ocn)}"]`); if (f) { f.hidden = false; nb.hidden = true; } return; }
       const nn = e.target.closest("[data-ocn-nao]"); if (nn) { const p = nn.dataset.ocnNao; $("lista").querySelector(`[data-ocn-form="${CSS.escape(p)}"]`).hidden = true; $("lista").querySelector(`[data-ocn="${CSS.escape(p)}"]`).hidden = false; return; }
       const ne = e.target.closest("[data-ocn-env]"); if (ne) {

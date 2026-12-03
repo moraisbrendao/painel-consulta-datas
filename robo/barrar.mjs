@@ -340,7 +340,7 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
 }
 
 // Aplica no portal só o que alguém da Logística aprovou no painel (decisao preenchida)
-export async function aplicarBarrar({ chamar, log, ctx, soTicket = false, soAuto = false }) {
+export async function aplicarBarrar({ chamar, log, ctx, soTicket = false, soAuto = false, soLink = false }) {
   if (soTicket) {
     // notas que já foram clicadas no portal (feito, ou "continua na lista" que a Brenda confirmou que deu certo) e sem prints no ticket
     const L = await chamar("barrar_entrega?select=nf,ticket,decisao,decisao_opcao,decisao_motivo,decisao_por,print_path,print_rastreio,rastreio,portal_status,portal_msg&na_planilha=eq.true&decisao=in.(barrar,nao_barrar)&portal_status=not.is.null&or=(ticket_status.is.null,ticket_status.eq.erro)&limit=100");
@@ -356,10 +356,10 @@ export async function aplicarBarrar({ chamar, log, ctx, soTicket = false, soAuto
     }
     log(`barrar-ticket: prints no ticket ${ok} · erro ${er}`); return;
   }
-  const L = await chamar("barrar_entrega?select=nf,ticket,decisao,decisao_opcao,decisao_motivo,decisao_por,print_path,print_rastreio,rastreio&na_planilha=eq.true&portal_status=is.null&decisao=in.(barrar,nao_barrar)&limit=500" + (soAuto ? "&decisao_por=like.rob*" : ""));
+  const L = await chamar("barrar_entrega?select=nf,ticket,decisao,decisao_opcao,decisao_motivo,decisao_por,print_path,print_rastreio,rastreio&na_planilha=eq.true&portal_status=is.null&decisao=in.(barrar,nao_barrar)&limit=500" + (soAuto ? "&decisao_por=like.rob*" : "") + (soLink ? "&decisao_por=like." + encodeURIComponent("Transportadora pelo link*") : ""));
   // 26/11: notas que deram "não está mais na lista" tentam de novo (a busca do portal às vezes demora e a tabela vinha vazia)
   const COLS_AP = "nf,ticket,decisao,decisao_opcao,decisao_motivo,decisao_por,print_path,print_rastreio,rastreio";
-  const deNovo = await chamar(`barrar_entrega?select=${COLS_AP}&na_planilha=eq.true&portal_status=eq.erro&or=(${encodeURIComponent('portal_msg.like."Nota não está mais*"')},portal_msg.like.*Timeout*,${encodeURIComponent('portal_msg.like."O portal não respondeu*"')})&decisao=in.(barrar,nao_barrar)&limit=500` + (soAuto ? "&decisao_por=like.rob*" : "")).catch(() => []);
+  const deNovo = await chamar(`barrar_entrega?select=${COLS_AP}&na_planilha=eq.true&portal_status=eq.erro&or=(${encodeURIComponent('portal_msg.like."Nota não está mais*"')},portal_msg.like.*Timeout*,${encodeURIComponent('portal_msg.like."O portal não respondeu*"')})&decisao=in.(barrar,nao_barrar)&limit=500` + (soAuto ? "&decisao_por=like.rob*" : "") + (soLink ? "&decisao_por=like." + encodeURIComponent("Transportadora pelo link*") : "")).catch(() => []);
   if (deNovo.length) { log(`barrar-portal: ${deNovo.length} nota(s) com "não está na lista" ou tempo esgotado vão ser tentadas de novo`); L.push(...deNovo); }
   // regra (Brenda, 18/11): sozinho o robô só atua em devolução, entregue ou "não recebeu"; o que uma pessoa escolheu e aprovou no painel ele sempre aplica
   const pode = (x) => !/^rob/i.test(x.decisao_por || "") ? true : x.decisao === "barrar" ? (PAL_DEVOLUCAO.test(sa((x.rastreio || {}).evento)) || /segregado|barrada/i.test(x.decisao_por || "")) : (x.decisao_opcao || OP_NAO_RECEBEU) === OP_NAO_RECEBEU || (ENTREGUE_ATUA && x.decisao_opcao === "Entregue" && ((x.rastreio || {}).situacao === "entregue" || /Flog: mercadoria entregue/.test(x.decisao_por || "")));
@@ -453,16 +453,18 @@ async function comentarTicket(x, m360, baixarArquivo, M, chamar) {
   const arquivos = [];
   if (x.print_rastreio) arquivos.push({ name: `rastreio-${x.nf}.png`, mimeType: "image/png", buffer: await baixarArquivo("barrar", x.print_rastreio) });
   if (x.print_path) arquivos.push({ name: `anotacao-${x.nf}.png`, mimeType: "image/png", buffer: await baixarArquivo("barrar", x.print_path) });
-  if (!arquivos.length) throw new Error("sem print para anexar");
+  const peloLink = /^Transportadora pelo link/i.test(x.decisao_por || "");
+  if (!arquivos.length && !peloLink) throw new Error("sem print para anexar");
   const r = x.rastreio || {};
   // Brenda 28/11: no ticket só o motivo, curto (ex.: "Recusa não pode receber mercadoria"), sem NF nem "prints em anexo"
   const curto = (t) => { let v = String(t || "").replace(/^\s*(motivo|rastreio)[^:]*:\s*/i, "").replace(/^\s*(recebedor|destinat[aá]rio)\s+/i, "").replace(/\s*\/\s*/g, " ").replace(/\bnao\b/gi, "não").replace(/\s+/g, " ").replace(/[.\s]+$/, "").trim().slice(0, 120);
     v = v.toLowerCase(); return v ? v[0].toUpperCase() + v.slice(1) : ""; };
-  const texto = x.decisao === "barrar" && /^rob.*(segregado|barrada)/i.test(x.decisao_por || "")
+  const texto = peloLink ? "Transportadora confirmou pelo link que segurou a mercadoria (barrar entrega)"
+    : x.decisao === "barrar" && /^rob.*(segregado|barrada)/i.test(x.decisao_por || "")
     ? curto(x.decisao_motivo) || "Pedido segregado"
     : x.decisao === "barrar"
     ? curto(r.evento) || "Devolução"
     : curto(x.decisao_motivo) || curto(x.decisao_opcao || OP_NAO_RECEBEU);
   await M.comentarioInterno(m360, x.ticket, texto, arquivos);
-  await chamar(`barrar_entrega?nf=eq.${encodeURIComponent(x.nf)}`, "PATCH", { ticket_status: "feito", ticket_msg: `Comentário interno com ${arquivos.length} print(s).`, ticket_em: new Date().toISOString() });
+  await chamar(`barrar_entrega?nf=eq.${encodeURIComponent(x.nf)}`, "PATCH", { ticket_status: "feito", ticket_msg: arquivos.length ? `Comentário interno com ${arquivos.length} print(s).` : "Comentário interno (confirmado pela transportadora no link).", ticket_em: new Date().toISOString() });
 }

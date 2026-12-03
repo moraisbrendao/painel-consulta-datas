@@ -5465,3 +5465,70 @@ notify pgrst, 'reload schema';
 -- parte 123 (Brenda 02/12): aba Débitos — card "Reposição parcial em nome do cliente" (NF de reposição anexada com destinatário que não é transportadora)
 alter table public.debitos add column if not exists nf_cli text;
 notify pgrst, 'reload schema';
+
+-- parte 124 (Brenda 03/12): link da transportadora › pedido em Barrar entrega → botão "Barrar no portal"
+-- A transportadora confirma que segurou a mercadoria; a nota vira decisão BARRAR (decisao_por "Transportadora pelo link (…)")
+-- e o robô "barrar-portal" (só as do link) marca ✓ no portal e comenta no ticket do 360. Disparo no máximo a cada 3 min.
+create table if not exists public.link_barrar_pedidos (
+  pedido text primary key, nf text not null, link_nome text, em timestamptz not null default now()
+);
+alter table public.link_barrar_pedidos enable row level security;
+revoke all on public.link_barrar_pedidos from anon;
+grant select on public.link_barrar_pedidos to authenticated;
+drop policy if exists "logado le" on public.link_barrar_pedidos;
+create policy "logado le" on public.link_barrar_pedidos for select to authenticated using (true);
+
+create or replace function public.link_barrar_confirmar(p_token text, p_pedido text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare l public.transp_links; b record; v_k text; ult timestamptz; tk text;
+begin
+  l := public._link_de(p_token);
+  select pedido, nf, transportadora into b from public.base_pedidos
+   where pedido = p_pedido and transportadora = any (l.transportadoras) limit 1;
+  if b.pedido is null then raise exception 'Pedido não encontrado para esta transportadora.'; end if;
+  v_k := public.chave_nf(b.nf);
+  update public.barrar_entrega set decisao = 'barrar', decisao_opcao = null,
+         decisao_motivo = 'Transportadora confirmou pelo link que segurou a mercadoria',
+         decisao_por = 'Transportadora pelo link (' || left(l.nome, 40) || ')', decisao_em = now(),
+         portal_status = null, portal_msg = null, portal_em = null
+   where nf = v_k and na_planilha
+     and coalesce(portal_status, '') <> 'feito' and coalesce(decisao, '') <> 'nao_barrar';
+  if not found then raise exception 'Este pedido não está mais em Barrar entrega (ou já foi registrado).'; end if;
+  insert into public.link_barrar_pedidos (pedido, nf, link_nome) values (b.pedido, v_k, left(l.nome, 60))
+    on conflict (pedido) do update set nf = excluded.nf, link_nome = excluded.link_nome, em = now();
+  -- chama o robô (só as notas do link), no máximo a cada 3 minutos; as que chegarem nesse meio vão na próxima rodada
+  select atualizado_em into ult from public.robo_estado where nome = 'link:barrar_disparo';
+  if ult is null or ult < now() - interval '3 minutes' then
+    insert into public.robo_estado (nome, valor, atualizado_em) values ('link:barrar_disparo', '{}'::jsonb, now())
+      on conflict (nome) do update set atualizado_em = now();
+    begin select decrypted_secret into tk from vault.decrypted_secrets where name = 'github_robo_token' limit 1;
+    exception when others then tk := null; end;
+    if tk is not null then
+      perform net.http_post(
+        url := 'https://api.github.com/repos/moraisbrendao/painel-consulta-datas/actions/workflows/robo-ssw.yml/dispatches',
+        headers := jsonb_build_object('Authorization', 'Bearer ' || tk, 'Accept', 'application/vnd.github+json',
+                                      'User-Agent', 'painel-preventivo', 'Content-Type', 'application/json'),
+        body := jsonb_build_object('ref', 'main', 'inputs', jsonb_build_object('modo', 'barrar-portal', 'transp', 'link')));
+    end if;
+  end if;
+  return jsonb_build_object('ok', true, 'em', now());
+end $$;
+revoke all on function public.link_barrar_confirmar(text, text) from public;
+grant execute on function public.link_barrar_confirmar(text, text) to anon, authenticated;
+
+-- situação dos barrar confirmados pelo link (aguardando o robô / registrado no portal / erro)
+create or replace function public.link_barrar_status(p_token text)
+returns table (pedido text, em timestamptz, situacao text)
+language plpgsql security definer set search_path = public as $$
+declare l public.transp_links;
+begin
+  l := public._link_de(p_token);
+  return query
+  select p.pedido, p.em,
+         case when z.portal_status = 'feito' then 'registrado' when z.portal_status = 'erro' then 'erro' else 'aguardando' end
+    from public.link_barrar_pedidos p
+    join public.barrar_entrega z on z.nf = p.nf and z.decisao_por like 'Transportadora pelo link%'
+   where p.link_nome = left(l.nome, 60) and p.em > now() - interval '15 days';
+end $$;
+revoke all on function public.link_barrar_status(text) from public;
+grant execute on function public.link_barrar_status(text) to anon, authenticated;
