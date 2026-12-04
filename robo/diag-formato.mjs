@@ -51,6 +51,8 @@ for (const l of L) {
   log("linhas ~ (formato):", t.split(/\n+/).map((x) => x.trim()).filter(Boolean).filter((x) => seguro(x)[0] === "~").map((x) => x.replace(/\d/g, "9").replace(/[A-Za-zÀ-ú]{4,}/g, (w) => /^(entreg|recebid|baixa|ocorr|data|hora|situa|status|pend|devol|insuc|ausen|endere|recus|previs|cliente|ol[áa])/i.test(w) ? w : "x")).slice(0, 12).join(" | "));
   log("textos:", seguro(t).slice(0, 60).join(" | ").slice(0, 2000));
   log("links:", (await pg.$$eval("a[href], iframe, form", (es) => es.map((e) => (e.getAttribute("href") || e.getAttribute("src") || e.getAttribute("action") || "").slice(0, 80)))).filter((x) => !/^(consnota|conscte|relpedidosc|relconc|geracopcli|relfollowup|bolcli|logout|#)/.test(x)).slice(0, 15).join(" | "));
+  log("comprovante? palavras na página:", ["canhot", "comprov", "imagem", "foto", "digitaliz", "baixa", "recebedor", "assinat"].map((w) => `${w}:${(t.match(new RegExp(w, "gi")) || []).length}`).join(" "));
+  log("comprovante? links/botões:", (await pg.$$eval("a, button, input[type=button], input[type=image], img, [onclick]", (es) => es.map((e) => `${e.tagName}|${(e.textContent || e.value || e.alt || e.title || "").trim().slice(0, 30)}|${(e.getAttribute("href") || e.getAttribute("src") || e.getAttribute("onclick") || "").replace(/\d{4,}/g, "#").slice(0, 70)}`))).filter((x) => /canhot|comprov|imag|foto|digitaliz|\.(jpe?g|png|pdf)|window\.open|popup/i.test(x)).slice(0, 25).join(" || ") || "(nenhum)");
   await pg.goto("https://www.transformato.com.br/consnota.asp", { waitUntil: "networkidle" }).catch(() => {});
 }
 { // Follow-Up das Entregas: relatório por período
