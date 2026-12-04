@@ -309,6 +309,18 @@ function ajustaRaj(r, alvo, x, soma) {
   Object.defineProperty(o, "_html", { value: r._html, enumerable: false }); return o;
 }
 
+// Brenda 04/12: só vale o rastreio da transportadora que entrega (alvo). Se o SSW mostra que quem está com a mercadoria é OUTRA
+// (ex.: a de transferência entregou ao redespacho), não serve: "entregue" vira não entregue e outros status viram "sem CT-e da alvo".
+function outraTransp(r, alvo, soma) {
+  if (!r || !r.transp || !r.situacao || /^(sem cte|sem nf|sem permissao)$/.test(r.situacao) || r.fonte !== "SSW") return r;
+  if (mesmaTransp(r.transp, alvo) !== false) return r;
+  soma("rastreio de outra transportadora descartado");
+  const o = r.situacao === "entregue"
+    ? { ...r, situacao: "nao entregue", evento: `ENTREGUE POR ${String(r.transp).toUpperCase()} (NÃO É A ${String(alvo).toUpperCase()})`.slice(0, 80), data_evento: null }
+    : { ...r, situacao: "sem cte", evento: `SÓ CT-E DA ${String(r.transp).toUpperCase()} (NÃO É A ${String(alvo).toUpperCase()})`.slice(0, 80), data_evento: null };
+  Object.defineProperty(o, "_html", { value: r._html, enumerable: false }); return o;
+}
+
 export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirArquivo }) {
   const L = [];
   for (let de = 0; ; de += 1000) { const P = await chamar(`barrar_entrega?select=*&na_planilha=eq.true&portal_status=is.null&order=ticket_criado.asc.nullslast&limit=1000&offset=${de}`); L.push(...P); if (P.length < 1000) break; }
@@ -318,7 +330,9 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
   if (process.env.TRANSP === "segregado") { L.splice(0, L.length, ...L.filter((x) => !x.decisao && /SEGREGAD/.test(sa((x.portal || {}).anotacao) + " " + sa((x.rastreio || {}).evento)))); log(`barrar: com segregado na última conferência → ${L.length} nota(s)`); }
   // planilha nova (Brenda 24/11): nota conferida antes do último envio da planilha é conferida de novo, sem esperar 3 h
   const envio = Date.parse(((await chamar("barrar_info?select=enviado_em&limit=1").catch(() => []))[0] || {}).enviado_em || "") || 0;
-  const falta = L.filter((x) => (envio && x.conferido_em && Date.parse(x.conferido_em) < envio) || process.env.TRANSP === "refazer" || process.env.TRANSP === "segregado" || /^h:/.test(process.env.TRANSP || "") || !x.conferido_em || Date.now() - new Date(x.conferido_em).getTime() > 3 * 3600e3).slice(0, limite);
+  // Brenda 04/12: decisão automática do robô de antes da regra do redespacho é reconferida já (sem esperar 3 h)
+  const antesRegra = (x) => /^rob/i.test(x.decisao_por || "") && !/Flog/.test(x.decisao_por || "") && (x.rastreio || {}).regra !== "0412";
+  const falta = L.filter((x) => antesRegra(x) || (envio && x.conferido_em && Date.parse(x.conferido_em) < envio) || process.env.TRANSP === "refazer" || process.env.TRANSP === "segregado" || /^h:/.test(process.env.TRANSP || "") || !x.conferido_em || Date.now() - new Date(x.conferido_em).getTime() > 3 * 3600e3).slice(0, limite);
   log(`barrar: ${L.length} notas na planilha sem ação no portal · ${falta.length} para conferir`);
   if (!falta.length) return;
   await R.carregarSenhasDB();
@@ -339,7 +353,11 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
     try {
       let tk = { transp: null, redesp: null };
       if (m360 && x.ticket) { try { tk = await M.lerTranspTicket(m360, x.ticket); } catch (e) { soma("ticket do 360 não abriu"); } }
-      let alvo = tk.redesp || tk.transp || null, semAlvo = null;
+      // Brenda 04/12 (ticket 101570, série 7): igual à Conferência SSW, o REDESPACHO da base vale primeiro, em todas as séries;
+      // depois o redespacho do ticket; só sem redespacho vale a transportadora (de transferência) do ticket
+      const bB = await daBase(chamar, x.nf), rdBase = String(bB.rd || "").trim(), temRdBase = !!rdBase && !/^(sem\b|-$|n\/?a$)/i.test(rdBase);
+      let alvo = (temRdBase ? rdBase : null) || tk.redesp || tk.transp || null, semAlvo = null;
+      if (temRdBase && rdBase !== (tk.redesp || tk.transp)) soma("redespacho da base no lugar do ticket");
       // Brenda 03/12: mesma regra da Conferência SSW — séries 35/36: DLOG, Zarpelog e TSL só fazem first mile (drop) → o rastreio delas não vale
       // (exceção TSL com entrega no RJ); usa o redespacho da base; sem redespacho = verificar à mão
       const serie = String(x.serie || String(x.nf).split("-")[1] || "").replace(/^0+/, "");
@@ -352,8 +370,8 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
         }
       }
       let rastreio = alvo ? await rastrear({ ...x, transp_pedido: alvo }, R) : { situacao: null, fonte: null, sem_transp: true, ...(semAlvo ? { sem_alvo: semAlvo } : {}) };
-      if (alvo) rastreio = ajustaRaj(await ajustaFm(chamar, rastreio, x, soma), alvo, x, soma);
-      rastreio.alvo = alvo; rastreio.alvo_e_redesp = !!tk.redesp; rastreio.transp_ticket = tk.transp; rastreio.redesp_ticket = tk.redesp;
+      if (alvo) rastreio = outraTransp(ajustaRaj(await ajustaFm(chamar, rastreio, x, soma), alvo, x, soma), alvo, soma);
+      rastreio.alvo = alvo; rastreio.alvo_e_redesp = !!(temRdBase || tk.redesp); rastreio.alvo_fonte = temRdBase ? "redespacho da base" : tk.redesp ? "redespacho do ticket" : "transportadora do ticket"; rastreio.regra = "0412"; rastreio.transp_ticket = tk.transp; rastreio.redesp_ticket = tk.redesp;
       if (!rastreio.transp && alvo && rastreio.fonte && !/^(sem cte|sem nf|sem permissao)$/.test(rastreio.situacao || "")) rastreio.transp = alvo;
       const pt = await lerPortal(p, x.nf, R);
       let print_path = x.print_path, print_rastreio = x.print_rastreio || null;
@@ -367,7 +385,7 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
       // Flog: por enquanto só sugere barrar (a Brenda aprova) até termos exemplos para testar (Brenda, 24/11 15:52)
       // 26/11 (Brenda): Flog com anotação de mercadoria barrada/cancelada/segregada → o robô aprova sozinho (flogAuto); segregado só no rastreio da Flog continua sugestão
       const autoDom = s.dominalog && (s.flogAuto || nomeSeg(rastreio, pt) !== "Flog") && !x.decisao && !!(print_path || print_rastreio);
-      const desfaz = !auto && !autoDom && /^robô \(entregue automático\)$/.test(x.decisao_por || "") && !(s.sugestao === "nao_barrar" && s.opcao === "Entregue");
+      const desfaz = !auto && !autoDom && /^rob/i.test(x.decisao_por || "") && !/Flog/.test(x.decisao_por || "") && !(s.sugestao === x.decisao && (x.decisao === "barrar" || s.opcao === x.decisao_opcao));
       if (desfaz) soma("aprovação automática de entregue desfeita");
       await chamar(`barrar_entrega?nf=eq.${encodeURIComponent(x.nf)}`, "PATCH", { rastreio, portal: pt, ...(desfaz ? { decisao: null, decisao_opcao: null, decisao_motivo: null, decisao_por: null, decisao_em: null } : {}), mesma_transp: mesma, sugestao: s.sugestao, sugestao_opcao: s.opcao, sugestao_motivo: s.motivo, conferido_em: new Date().toISOString(), print_path, print_rastreio,
         ...(auto ? { decisao: "nao_barrar", decisao_opcao: "Entregue", decisao_motivo: s.motivo, decisao_por: s.flogEntregue ? "robô (Flog: mercadoria entregue)" : "robô (entregue automático)", decisao_em: new Date().toISOString() } : {}),
@@ -409,7 +427,10 @@ export async function aplicarBarrar({ chamar, log, ctx, soTicket = false, soAuto
     if (!/^rob/i.test(x.decisao_por || "") || x.decisao_opcao !== "Entregue" || /Flog/.test(x.decisao_por || "")) return false;
     if (FM_SERIE(se) && !r.tsl_rj && [r.transp, r.evento, r.fonte, r.alvo].some((t) => FM.test(String(t || "")))) return true;
     return REGRA_RAJ(r.alvo, se) && !(r.transp && (mesmaTransp(r.transp, r.alvo) || (/rajlog/i.test(r.alvo) && /rajlog/i.test(r.transp)))); };
-  const pode = (x) => fmVelho(x) ? false : !/^rob/i.test(x.decisao_por || "") ? true : x.decisao === "barrar" ? (PAL_DEVOLUCAO.test(sa((x.rastreio || {}).evento)) || /segregado|barrada/i.test(x.decisao_por || "")) : (x.decisao_opcao || OP_NAO_RECEBEU) === OP_NAO_RECEBEU || (ENTREGUE_ATUA && x.decisao_opcao === "Entregue" && ((x.rastreio || {}).situacao === "entregue" || /Flog: mercadoria entregue/.test(x.decisao_por || "")));
+  // Brenda 04/12: decisão do robô (entregue/segregado) feita antes da regra do redespacho → não aplica; a reconferência refaz
+  const velho = (x) => /^rob/i.test(x.decisao_por || "") && !/Flog/.test(x.decisao_por || "") && (x.rastreio || {}).regra !== "0412";
+  const pode = (x) => fmVelho(x) || velho(x) ? false : !/^rob/i.test(x.decisao_por || "") ? true : x.decisao === "barrar" ? (PAL_DEVOLUCAO.test(sa((x.rastreio || {}).evento)) || /segregado|barrada/i.test(x.decisao_por || "")) : (x.decisao_opcao || OP_NAO_RECEBEU) === OP_NAO_RECEBEU || (ENTREGUE_ATUA && x.decisao_opcao === "Entregue" && ((x.rastreio || {}).situacao === "entregue" || /Flog: mercadoria entregue/.test(x.decisao_por || "")));
+  { const v = L.filter(velho); if (v.length) { log(`barrar-portal: ${v.length} decisão(ões) do robô de antes da regra do redespacho (04/12) ficam para a reconferência`); L.splice(0, L.length, ...L.filter((x) => !velho(x))); } }
   const fora = L.filter((x) => !pode(x)); if (fora.length) log(`barrar-portal: ${fora.length} aprovada(s) fora da regra do robô (ficam para a Brenda)`);
   for (const x of fora) await chamar(`barrar_entrega?nf=eq.${encodeURIComponent(x.nf)}`, "PATCH", { portal_status: null, portal_msg: "O robô não atua neste caso (só devolução, entregue ou \"não recebeu\"): verificar à mão.", portal_em: new Date().toISOString() }).catch(() => {});
   L.splice(0, L.length, ...L.filter(pode));
