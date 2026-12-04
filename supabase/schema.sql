@@ -5616,3 +5616,96 @@ end $$;
 
 revoke all on function public.salvar_transp_acesso(jsonb), public.excluir_transp_acesso(bigint), public.importar_transp_acessos(jsonb) from public, anon;
 grant execute on function public.salvar_transp_acesso(jsonb), public.excluir_transp_acesso(bigint), public.importar_transp_acessos(jsonb) to authenticated;
+-- parte 127 (04/12): Integrações — acesso de leitura para sistemas parceiros (Scallia) aos pedidos do E-loggia.
+-- O parceiro recebe um TOKEN (gerado na página Integrações, só administradores). No banco fica só o sha256 do token.
+-- O que sai: pedido, NF, canal, origem, transportadora, status, datas, rastreio, reposição, ocorrência e barrar entrega.
+-- NUNCA sai: nome, CPF/CNPJ, endereço, telefone ou e-mail do cliente, nem observações/mensagens em texto livre.
+create table if not exists public.api_tokens (
+  id            bigserial primary key,
+  nome          text not null,
+  token_hash    text not null unique,
+  criado_por    text,
+  criado_em     timestamptz not null default now(),
+  revogado_em   timestamptz,
+  ultimo_uso    timestamptz,
+  usos          bigint not null default 0
+);
+alter table public.api_tokens enable row level security;
+revoke all on public.api_tokens from anon, authenticated;
+
+-- índices para juntar pela NF normalizada (NF-série)
+create index if not exists reposicoes_tk_chave_nf on public.reposicoes_tk (public.chave_nf(nf));
+create index if not exists ocorrencias_tk_chave_nf on public.ocorrencias_tk (public.chave_nf(nf));
+create index if not exists troca_notas_chave_nf on public.troca_notas (public.chave_nf(nf_ticket));
+create index if not exists barrar_entrega_chave_nf on public.barrar_entrega (public.chave_nf(nf));
+
+-- administradores: gerar (devolve o token UMA vez), listar e revogar
+create or replace function public.api_token_gerar(p_nome text)
+returns text language plpgsql security definer set search_path = public, extensions as $$
+declare t text := 'elg_' || encode(extensions.gen_random_bytes(24), 'hex');
+begin
+  if not public.e_admin() then raise exception 'Só administradores do painel geram tokens.'; end if;
+  if coalesce(trim(p_nome), '') = '' then raise exception 'Dê um nome ao acesso (ex.: Scallia).'; end if;
+  insert into api_tokens(nome, token_hash, criado_por) values (trim(p_nome), encode(extensions.digest(convert_to(t, 'UTF8'), 'sha256'), 'hex'), auth.jwt()->>'email');
+  return t;
+end $$;
+create or replace function public.api_token_listar()
+returns table(id bigint, nome text, criado_por text, criado_em timestamptz, revogado_em timestamptz, ultimo_uso timestamptz, usos bigint)
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.e_admin() then raise exception 'Só administradores.'; end if;
+  return query select a.id, a.nome, a.criado_por, a.criado_em, a.revogado_em, a.ultimo_uso, a.usos from api_tokens a order by a.criado_em desc;
+end $$;
+create or replace function public.api_token_revogar(p_id bigint)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.e_admin() then raise exception 'Só administradores.'; end if;
+  update api_tokens set revogado_em = now() where id = p_id and revogado_em is null;
+end $$;
+revoke all on function public.api_token_gerar(text), public.api_token_listar(), public.api_token_revogar(bigint) from public, anon;
+grant execute on function public.api_token_gerar(text), public.api_token_listar(), public.api_token_revogar(bigint) to authenticated;
+
+-- leitura pelo parceiro: POST /rest/v1/rpc/api_pedidos  {"p_token":"elg_...","p_depois":"","p_limite":500}
+-- ou um pedido/NF: {"p_token":"elg_...","p_busca":"1977-35"}. Página em ordem de pedido; próxima página = p_depois com o "proximo" devolvido.
+create or replace function public.api_pedidos(p_token text, p_depois text default '', p_limite int default 500, p_busca text default null)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare v_id bigint; v_lim int := least(greatest(coalesce(p_limite, 500), 1), 1000); r jsonb; v_ult text;
+begin
+  select id into v_id from api_tokens where revogado_em is null and token_hash = encode(extensions.digest(convert_to(coalesce(p_token, ''), 'UTF8'), 'sha256'), 'hex');
+  if v_id is null then perform pg_sleep(0.5); raise exception 'Token inválido ou revogado.'; end if;
+  update api_tokens set ultimo_uso = now(), usos = usos + 1 where id = v_id;
+  with pg as (
+    select b.* from base_pedidos b
+     where (p_busca is null and b.pedido > coalesce(p_depois, ''))
+        or (p_busca is not null and (b.pedido = trim(p_busca) or public.chave_nf(b.nf) = public.chave_nf(p_busca)))
+     order by b.pedido limit case when p_busca is null then v_lim else 20 end
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'pedido', b.pedido, 'nf', b.nf, 'canal', b.canal, 'origem', b.origem, 'uf', b.uf, 'cidade', b.cidade,
+      'transportadora', b.transportadora, 'redespacho', nullif(b.extra->>'redespacho', ''),
+      'status_intelipost', b.status_intelipost, 'micro_status', b.micro_status,
+      'data_criacao', b.data_criacao, 'data_expedicao', b.data_expedicao, 'prometido', b.prev_original, 'previsao_atual', b.prev_atual,
+      'data_entrega', b.data_entrega, 'range_atrasos', b.range_atrasos,
+      'nova_data', t.nova_data,
+      'rastreio', (select jsonb_build_object('situacao', c.situacao, 'ultimo_evento', c.ultimo_evento, 'data_evento', c.data_evento, 'data_entrega', c.data_entrega,
+                    'previsao', c.detalhe->>'previsao', 'fonte', coalesce(c.detalhe->>'fonte', 'SSW'), 'consultado_em', c.consultado_em)
+                   from conferencia_ssw c where c.pedido = b.pedido),
+      'reposicoes', (select coalesce(jsonb_agg(jsonb_build_object('ticket', rp.ticket, 'tipo', rp.tipo, 'motivo', rp.motivo, 'fila', rp.fila, 'status', rp.status, 'criado_em', rp.criado_em,
+                       'nf_nova', tn.nf_nova, 'nf_nova_emissao', tn.data_emissao) order by rp.criado_em), '[]'::jsonb)
+                     from reposicoes_tk rp left join troca_notas tn on tn.ticket = rp.ticket
+                     where public.chave_nf(rp.nf) = public.chave_nf(b.nf)),
+      'ocorrencias', (select coalesce(jsonb_agg(jsonb_build_object('motivo', o.motivo, 'status', o.status, 'status_macro', o.status_macro, 'status_micro', o.status_micro,
+                       'criado_em', o.criado_em, 'ultima_mensagem_de', o.solicitante, 'ultima_mensagem_em', o.mensagem_em) order by o.criado_em), '[]'::jsonb)
+                      from ocorrencias_tk o where public.chave_nf(o.nf) = public.chave_nf(b.nf)),
+      'barrar_entrega', (select jsonb_build_object('ticket', be.ticket, 'ticket_criado', be.ticket_criado, 'sugestao', be.sugestao, 'decisao', be.decisao, 'decisao_em', be.decisao_em,
+                          'portal_status', be.portal_status, 'portal_em', be.portal_em, 'rastreio_situacao', be.rastreio->>'situacao')
+                         from barrar_entrega be where public.chave_nf(be.nf) = public.chave_nf(b.nf) limit 1)
+    ) order by b.pedido), '[]'::jsonb), max(b.pedido)
+    into r, v_ult
+    from pg b left join tratativas t on t.pedido = b.pedido;
+  return jsonb_build_object('pedidos', r, 'quantidade', jsonb_array_length(r),
+    'proximo', case when p_busca is null and jsonb_array_length(r) = v_lim then v_ult end,
+    'base_atualizada_em', (select max(enviado_em) from base_info), 'gerado_em', now());
+end $$;
+revoke all on function public.api_pedidos(text, text, int, text) from public;
+grant execute on function public.api_pedidos(text, text, int, text) to anon, authenticated;

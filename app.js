@@ -178,7 +178,7 @@
       try { volta = localStorage.getItem("painel.pagina") || "gerencial"; voltaAp = localStorage.getItem("painel.ap") || ""; } catch (_) {}
       if (volta === "ocorrencias") { volta = "alterar"; voltaAp = "oc"; }   // Ocorrências agora fica dentro de Alterar pedidos
       const botaoMenu = document.querySelector(`.menu-item[data-pagina="${volta}"]`);
-      if (!botaoMenu || (volta === "logins" && !document.body.dataset.admin) || volta === "sac") volta = "gerencial";
+      if (!botaoMenu || ((volta === "logins" || volta === "integracoes") && !document.body.dataset.admin) || volta === "sac") volta = "gerencial";
       if (!podePag(volta)) volta = primeiraPag();
       irPara(volta);
       carregarGerencial();   // a Visão Gerencial não depende do resto: começa junto
@@ -4512,7 +4512,7 @@ ${extra}
     if (perfil !== "sac" && !podePag(pag)) { toast("Você não tem acesso a essa aba. Fale com a administradora do painel.", true); pag = primeiraPag(); }
     paginaAtual = pag;
     try { localStorage.setItem("painel.pagina", pag); } catch (_) {}
-    $("topo-pagina").textContent = { gerencial: "Visão Gerencial", entregas: "Entregas e SLA", uf: "Atrasos por UF", canais: "Análise de canais", drop: "Dropshipping", a10: "Atrasos +10 dias", reclame: "Reclame Aqui", debitos: "Débitos", retlink: "Retornos dos links", linksrast: "Links de rastreio", cobmassa: "Cobrança em massa", transp: "Transportadoras", divtp: "Transportadora divergente", alterar: "Severino", preventivo: "Preventivo", ocorrencias: "Ocorrências", responsaveis: "Responsáveis", reposicao: "Reposição", at: "Assistência Técnica", conferencia: "Conferência SSW", documentos: "Gerar XML", barrar: "Barrar entrega", retornos: "Cobrança do dia", ajuda: "Passo a passo", sac: "Consulta SAC", logins: "Logins" }[pag] || "";
+    $("topo-pagina").textContent = { gerencial: "Visão Gerencial", entregas: "Entregas e SLA", uf: "Atrasos por UF", canais: "Análise de canais", drop: "Dropshipping", a10: "Atrasos +10 dias", reclame: "Reclame Aqui", debitos: "Débitos", retlink: "Retornos dos links", linksrast: "Links de rastreio", integracoes: "Integrações", cobmassa: "Cobrança em massa", transp: "Transportadoras", divtp: "Transportadora divergente", alterar: "Severino", preventivo: "Preventivo", ocorrencias: "Ocorrências", responsaveis: "Responsáveis", reposicao: "Reposição", at: "Assistência Técnica", conferencia: "Conferência SSW", documentos: "Gerar XML", barrar: "Barrar entrega", retornos: "Cobrança do dia", ajuda: "Passo a passo", sac: "Consulta SAC", logins: "Logins" }[pag] || "";
     document.querySelectorAll(".menu-item").forEach((x) => x.classList.toggle("ativo", x.dataset.pagina === pag));
     document.querySelectorAll("main.conteudo").forEach((m) => (m.hidden = m.id !== "pagina-" + pag));
     let repClaro = false; try { repClaro = localStorage.getItem("painel.rep.tema") === "claro"; } catch (_) {}

@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=561">
+  <link rel="stylesheet" href="styles.css?v=562">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -57,6 +57,7 @@
       <button class="menu-item" data-pagina="linksrast"><span class="menu-icone">🔐</span>Links de rastreio</button>
       <button class="menu-item" data-pagina="sac"><span class="menu-icone">☎</span>Consulta SAC</button>
       <button class="menu-item so-log" data-pagina="ajuda"><span class="menu-icone">❔</span>Passo a passo</button>
+      <button class="menu-item so-admin" data-pagina="integracoes"><span class="menu-icone">🔌</span>Integrações</button>
       <button class="menu-item so-admin" data-pagina="logins"><span class="menu-icone">🔑</span>Logins</button>
     </nav>
     <div id="menu-fundo" class="menu-fundo" hidden></div>
@@ -1600,6 +1601,34 @@
       <div id="lr-grade" class="lr-grade"></div>
       <section id="lr-ssw" class="cartao lr-ssw"></section>
     </main>
+    <main class="conteudo" id="pagina-integracoes" hidden>
+      <div class="titulo-pagina com-acoes">
+        <div>
+          <h1>🔌 Integrações</h1>
+          <p class="sub">Acesso de <b>leitura</b> para sistemas parceiros (ex.: Scallia) consultarem os pedidos do E-loggia. Cada parceiro recebe um <b>token</b> próprio, que pode ser revogado a qualquer momento. Só administradores veem esta página.</p>
+        </div>
+      </div>
+      <section class="cartao it-sec">
+        <div class="cartao-topo"><h2>Acessos (tokens)</h2></div>
+        <div class="it-gerar"><label>Nome do parceiro<input id="it-nome" placeholder="Ex.: Scallia"></label><button id="it-gerar" class="btn amarelo" type="button">➕ Gerar token</button></div>
+        <div id="it-novo" class="it-novo" hidden></div>
+        <div class="tabela-wrap"><table class="tabela-pedidos"><thead><tr><th>Parceiro</th><th>Criado</th><th>Último uso</th><th>Consultas</th><th>Situação</th><th></th></tr></thead><tbody id="it-lista"><tr><td colspan="6">Carregando…</td></tr></tbody></table></div>
+      </section>
+      <section class="cartao it-sec">
+        <div class="cartao-topo"><h2>Como o parceiro consulta</h2></div>
+        <p class="sub">Requisição <b>POST</b> com JSON. A resposta vem em páginas de até 1.000 pedidos, em ordem de pedido. Para a próxima página, mande em <code>p_depois</code> o valor de <code>proximo</code>; quando <code>proximo</code> vier vazio, acabou.</p>
+        <pre class="it-code" id="it-exemplo"></pre>
+        <button id="it-copiar" class="btn contorno mini" type="button">⧉ Copiar instruções para o parceiro</button>
+        <h3>O que vem em cada pedido</h3>
+        <div class="tabela-wrap"><table class="tabela-pedidos"><thead><tr><th>Campo</th><th>O que é</th></tr></thead><tbody id="it-campos"></tbody></table></div>
+        <p class="sub"><b>Não sai</b> nenhum dado pessoal do cliente (nome, CPF/CNPJ, endereço, telefone, e-mail) nem observações e mensagens em texto livre.</p>
+      </section>
+      <section class="cartao it-sec">
+        <div class="cartao-topo"><h2>Testar</h2></div>
+        <div class="it-gerar"><label>Token<input id="it-tk" placeholder="elg_..." autocomplete="off"></label><label>Pedido ou NF (opcional)<input id="it-busca" placeholder="Ex.: 1977-35"></label><button id="it-testar" class="btn contorno" type="button">▶ Testar</button></div>
+        <pre class="it-code" id="it-resp" hidden></pre>
+      </section>
+    </main>
     <main class="conteudo" id="pagina-ajuda" hidden></main>
 
     <!-- ============ CONSULTA DOCUMENTO ============ -->
@@ -2065,34 +2094,35 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=561"></script>
-  <script src="mapa-brasil.js?v=561"></script>
-  <script src="cidades-br.js?v=561"></script>
-  <script src="transp-analises.js?v=561"></script>
-  <script src="colunas.js?v=561"></script>
-  <script src="reclame.js?v=561"></script>
-  <script src="debitos.js?v=561"></script>
-  <script src="atraso10.js?v=561"></script>
-  <script src="troca-notas.js?v=561"></script>
-  <script src="app.js?v=561"></script>
-  <script src="ordenar.js?v=561"></script>
-  <script src="menu.js?v=561"></script>
-  <script src="ajuda.js?v=561"></script>
-  <script src="documentos.js?v=561"></script>
-  <script src="barrar.js?v=561"></script>
-  <script src="naoloc.js?v=561"></script>
-  <script src="faltas.js?v=561"></script>
-  <script src="repopre.js?v=561"></script>
-  <script src="at.js?v=561"></script>
-  <script src="motor.js?v=561"></script>
-  <script src="retornos-semana.js?v=561"></script>
-  <script src="links.js?v=561"></script>
-  <script src="retlink.js?v=561"></script>
-  <script src="linksrast.js?v=561"></script>
-  <script src="cobranca-massa.js?v=561"></script>
-  <script src="gargalos.js?v=561"></script>
-  <script src="filas.js?v=561"></script>
-  <script src="filtros.js?v=561"></script>
-  <script src="alerta-link.js?v=561"></script>
+  <script src="config.js?v=562"></script>
+  <script src="mapa-brasil.js?v=562"></script>
+  <script src="cidades-br.js?v=562"></script>
+  <script src="transp-analises.js?v=562"></script>
+  <script src="colunas.js?v=562"></script>
+  <script src="reclame.js?v=562"></script>
+  <script src="debitos.js?v=562"></script>
+  <script src="atraso10.js?v=562"></script>
+  <script src="troca-notas.js?v=562"></script>
+  <script src="app.js?v=562"></script>
+  <script src="ordenar.js?v=562"></script>
+  <script src="menu.js?v=562"></script>
+  <script src="ajuda.js?v=562"></script>
+  <script src="documentos.js?v=562"></script>
+  <script src="barrar.js?v=562"></script>
+  <script src="naoloc.js?v=562"></script>
+  <script src="faltas.js?v=562"></script>
+  <script src="repopre.js?v=562"></script>
+  <script src="at.js?v=562"></script>
+  <script src="motor.js?v=562"></script>
+  <script src="retornos-semana.js?v=562"></script>
+  <script src="links.js?v=562"></script>
+  <script src="retlink.js?v=562"></script>
+  <script src="linksrast.js?v=562"></script>
+  <script src="integracoes.js?v=562"></script>
+  <script src="cobranca-massa.js?v=562"></script>
+  <script src="gargalos.js?v=562"></script>
+  <script src="filas.js?v=562"></script>
+  <script src="filtros.js?v=562"></script>
+  <script src="alerta-link.js?v=562"></script>
 </body>
 </html>
