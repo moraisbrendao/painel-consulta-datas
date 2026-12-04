@@ -667,6 +667,18 @@ if (MODO === "diag-scallia-js") {   // Brenda 04/12: onde a Scallia expõe o XML
   }
   log(`arquivos js lidos: ${vistos.size}`);
 }
+if (MODO === "diag-nfconf") {   // Brenda 04/12: uma NF (TRANSP = sha256 do número[:16]) na Conferência SSW + consulta ao vivo na Formato; só situação, datas e eventos da transportadora
+  const { createHash } = await import("node:crypto"); await entrarSupabase();
+  const hh = (t) => createHash("sha256").update(String(t || "")).digest("hex").slice(0, 16), alvo = process.env.TRANSP || "";
+  const C = []; for (let de = 0; ; de += 1000) { const L = await chamar(`conferencia_ssw?select=pedido,nf,transportadora,status_intelipost,situacao,ultimo_evento,data_evento,data_entrega,consultado_em,detalhe&order=pedido&limit=1000&offset=${de}`); C.push(...L.filter((x) => hh(String(x.nf || "").split("-")[0].trim()) === alvo)); if (L.length < 1000) break; }
+  log(`conferência: ${C.length} linha(s)`);
+  for (const l of C) { const d = l.detalhe || {};
+    log(`série ${String(l.nf).split("-")[1]} · transp ${l.transportadora} · status IP ${l.status_intelipost} · situação ${l.situacao} · evento ${l.ultimo_evento} · data evento ${l.data_evento} · entrega ${l.data_entrega} · consultado ${l.consultado_em} · fonte ${d.fonte || "-"} · previsão ${d.previsao || "-"}`);
+    (d.eventos || []).forEach((e) => log(`   ${e.data} · ${e.status}`));
+    if (EH_FORMATO.test(l.transportadora || "")) { const m = await formato([l], () => false).catch((e) => { log("formato erro", e.message); return new Map(); }); const r = m.get(l.pedido);
+      log(`AO VIVO Formato: ${r ? `situação ${r.situacao} · evento ${r.ultimo_evento || "-"} · data ${r.data_evento || "-"} · entrega ${r.data_entrega || "-"} · previsão ${r.previsao || "-"}` : "sem resultado"}`);
+      ((r && r.detalhe && r.detalhe.eventos) || []).forEach((e) => log(`   ao vivo: ${e.data} · ${e.status}`)); } }
+}
 if (MODO === "diag-canal") {   // Brenda 04/12: números agregados de um canal (input transp = regex do canal, padrão MADEIRA) para responder cobrança. Só contagens.
   await entrarSupabase();
   const alvo = new RegExp(process.env.TRANSP || "MADEIRA", "i"), hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
