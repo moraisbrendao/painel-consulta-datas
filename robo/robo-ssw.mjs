@@ -661,11 +661,12 @@ if (MODO === "diag-canal") {   // Brenda 04/12: números agregados de um canal (
   const B = (await lerChave("base_pedidos", "pedido,canal,uf,cidade,transportadora,status_intelipost,micro_status,prev_original,prev_atual,data_entrega,range_atrasos,rd:extra->>redespacho", "pedido")).filter((b) => alvo.test(b.canal || ""));
   log(`Canal ${alvo} · hoje ${hoje} · semana desde ${seg} · ${B.length} pedidos na base · canais que bateram: ${JSON.stringify([...new Set(B.map((b) => b.canal))])}`);
   const prom = (b) => String(b.prev_original || b.prev_atual || "").slice(0, 10);
-  const fechado = (b) => F.has(b.pedido) || /entreg|cancel/i.test(b.status_intelipost || "") || !!b.data_entrega;
+  const fechado = (b) => /^(entregue|cancelado)/i.test(String(b.status_intelipost || "").trim());   // mesma regra da tela (base_aberta_bi)
   const tp = (b) => { const r = String(b.rd || "").trim(); return r && !/^(sem\b|-$)/i.test(r) ? r : b.transportadora || "(sem)"; };
   const AB = B.filter((b) => !fechado(b)), atr = (b) => /^vencido/i.test(b.range_atrasos || "") || (prom(b) && prom(b) < hoje), A = AB.filter(atr);
   const conta = (L, f) => { const m = new Map(); L.forEach((b) => { const k = f(b); m.set(k, (m.get(k) || 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
   const pc = (a, b) => (b ? Math.round((1000 * a) / b) / 10 + "%" : "-");
+  log(`(desses em aberto, ${AB.filter((b) => F.has(b.pedido)).length} já constam fechados na Intelipost)`);
   log(`EM ABERTO ${AB.length} · ATRASADOS ${A.length} (${pc(A.length, AB.length)}) · vencem hoje ${AB.filter((b) => prom(b) === hoje).length} · vencem amanhã ${AB.filter((b) => prom(b) === new Date(Date.parse(hoje) + 864e5).toISOString().slice(0, 10)).length}`);
   log(`Atrasados por UF: ${conta(A, (b) => b.uf || "?").slice(0, 6).map(([k, n]) => `${k} ${n} (${pc(n, A.length)})`).join(" · ")}`);
   log(`Em aberto por UF: ${conta(AB, (b) => b.uf || "?").slice(0, 6).map(([k, n]) => `${k} ${n} (${pc(n, AB.length)})`).join(" · ")}`);
