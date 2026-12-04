@@ -7,7 +7,7 @@
   const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const toast = (m, erro) => { const t = $("toast"); if (!t) return; t.textContent = m; t.classList.toggle("erro", !!erro); t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 3500); };
   const sac = () => document.body.dataset.perfil === "sac";
-  const norm = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+  const norm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
   let dados = [], card = "entrega", carregado = false, vistos = new Set(), editando = null;
 
   const tipo = (a) => { const l = String(a.link || "").toLowerCase(), o = norm(a.obs);
