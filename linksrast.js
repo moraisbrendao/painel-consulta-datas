@@ -17,20 +17,20 @@
     return a.link ? ["Portal próprio", "lr-t-port"] : ["Instrução", "lr-t-inst"]; };
   const campo = (rot, v, id, segredo) => {
     if (!v) return "";
-    const mostra = segredo && !vistos.has(id) ? "••••••••" : esc(v);
-    return `<div class="lr-campo"><span class="lr-rot">${rot}</span><span class="lr-val${segredo ? " lr-senha" : ""}">${mostra}</span>` +
-      (segredo ? `<button class="lr-ic" data-lr-ver="${id}" type="button" title="Mostrar/esconder">👁</button>` : "") +
-      `<button class="lr-ic" data-lr-cp="${id}|${rot}" type="button" title="Copiar">⧉</button></div>`;
+    const mostra = segredo && !vistos.has(id) ? "••••••" : esc(v);
+    return `<div class="lr-campo"><span class="lr-rot">${rot}</span><span class="lr-val${segredo ? " lr-senha" : ""}" title="${segredo ? "" : esc(v)}">${mostra}</span><span class="lr-acs">` +
+      (segredo ? `<button class="lr-ic" data-lr-ver="${id}" type="button" title="Mostrar/esconder">${vistos.has(id) ? "🙈" : "👁"}</button>` : "") +
+      `<button class="lr-ic" data-lr-cp="${id}|${rot}" type="button" title="Copiar ${rot.toLowerCase()}">⧉</button></span></div>`;
   };
   function linhaAcesso(a) {
     const [t, c] = tipo(a);
     const link = a.link ? (/^https?:/i.test(a.link) ? a.link : "https://" + a.link) : "";
-    return `<div class="lr-acesso"><div class="lr-acesso-topo"><span class="lr-tag ${c}">${t}</span>` +
-      (link ? `<a class="btn amarelo mini" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Abrir ↗</a>` : "") +
-      (!sac() ? `<button class="lr-ic so-log" data-lr-ed="${a.id}" type="button" title="Editar">✎</button>` : "") + `</div>` +
-      (a.obs ? `<div class="lr-obs">${esc(a.obs)}</div>` : "") +
-      campo("Link", a.link, a.id + ":link") + campo("Domínio", a.dominio, a.id + ":dominio") + campo("CPF/CNPJ", a.cnpj, a.id + ":cnpj") +
-      campo("Login", a.login, a.id + ":login") + campo("Senha", a.senha, a.id + ":senha", true) + `</div>`;
+    const obs = a.obs && norm(a.obs) !== norm(t) ? a.obs : "";
+    const corpo = campo("Domínio", a.dominio, a.id + ":dominio") + campo("CNPJ", a.cnpj, a.id + ":cnpj") + campo("Login", a.login, a.id + ":login") + campo("Senha", a.senha, a.id + ":senha", true);
+    return `<div class="lr-acesso ${c}"><div class="lr-acesso-topo"><span class="lr-tag">${t}</span>` +
+      (!sac() ? `<button class="lr-ic so-log" data-lr-ed="${a.id}" type="button" title="Editar">✎</button>` : "") +
+      (link ? `<button class="lr-ic" data-lr-cp="${a.id}:link|Link" type="button" title="Copiar link">⧉</button><a class="lr-abrir" href="${esc(link)}" target="_blank" rel="noopener noreferrer" title="${esc(link)}">Abrir ↗</a>` : "") + `</div>` +
+      (obs ? `<div class="lr-obs" title="${esc(obs)}">${esc(obs)}</div>` : "") + (corpo ? `<div class="lr-corpo">${corpo}</div>` : "") + `</div>`;
   }
   function form(a) {
     const v = (k) => esc(a[k] || "");
@@ -55,9 +55,9 @@
       .map(([k, t, ex, cor]) => `<button class="kpi ${cor}${card === k ? " ativa" : ""}" data-lr-card="${k}" type="button"><span class="kpi-rot">${t}</span><b class="kpi-num">${conta(k)}</b><small>${ex}</small></button>`).join("");
     const G = [...grupos(card).entries()].map(([k, L]) => [k, L, L.some(ok) || norm(L[0].nome).includes(q)]).filter((x) => x[2]).sort((a, b) => a[0].localeCompare(b[0]));
     let h = "";
-    if (editando && editando.id === "") h += `<div class="cartao lr-box">${form(editando)}</div>`;
-    h += G.map(([k, L]) => `<div class="cartao lr-box"><div class="lr-nome">🚚 ${esc(L[0].nome)}${card === "todos" ? ` <small>${[...new Set(L.map((a) => (a.aba === "retirada" ? "retirada" : "entrega")))].join(" · ")}</small>` : ""}</div>` +
-      L.map((a) => (editando && String(editando.id) === String(a.id) ? form(editando) : linhaAcesso(a))).join("") + `</div>`).join("");
+    if (editando && editando.id === "") h += `<div class="lr-linha"><div class="lr-nome">Novo acesso</div><div class="lr-acessos"><div class="lr-acesso lr-editando">${form(editando)}</div></div></div>`;
+    h += G.map(([k, L]) => `<div class="lr-linha"><div class="lr-nome">${esc(L[0].nome)}<small>${L.length} acesso${L.length > 1 ? "s" : ""}${card === "todos" ? " · " + [...new Set(L.map((a) => (a.aba === "retirada" ? "retirada" : "entrega")))].join(" · ") : ""}</small></div><div class="lr-acessos">` +
+      L.map((a) => (editando && String(editando.id) === String(a.id) ? `<div class="lr-acesso lr-editando">${form(editando)}</div>` : linhaAcesso(a))).join("") + `</div></div>`).join("");
     $("lr-grade").innerHTML = h || `<div class="cartao">${carregado ? (dados.length ? "Nada encontrado com essa busca." : "Nenhum acesso cadastrado ainda. Clique em 📥 Importar planilha.") : "Carregando…"}</div>`;
     $("lr-ssw").hidden = card === "retirada";
   }
