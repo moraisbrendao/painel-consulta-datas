@@ -651,6 +651,35 @@ if (MODO === "diag-lnk") {   // Links das transportadoras: por que uma NF (TRANS
     log(`  respostas pelo link: ${resp == null ? "(parte 86 não rodada)" : resp.map((r) => `${r.em} ${r.motivo} → ${r.nova_data}`).join(" | ") || "nenhuma"}`);
   }
 }
+if (MODO === "diag-canal") {   // Brenda 04/12: números agregados de um canal (input transp = regex do canal, padrão MADEIRA) para responder cobrança. Só contagens.
+  await entrarSupabase();
+  const alvo = new RegExp(process.env.TRANSP || "MADEIRA", "i"), hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  const dd = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5), seg = (() => { const d = new Date(hoje + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); })();
+  const segAnt = new Date(Date.parse(seg) - 7 * 864e5).toISOString().slice(0, 10);
+  const lerChave = async (tab, cols, k) => { const out = []; for (let ult = ""; ;) { let x; for (let t = 1; ; t++) { try { x = await chamar(`${tab}?select=${cols}&order=${k}&limit=1000${ult ? `&${k}=gt.` + encodeURIComponent(ult) : ""}`); break; } catch (e) { if (t >= 5) throw e; await new Promise((ok) => setTimeout(ok, 4000 * t)); } } out.push(...x); if (x.length < 1000) break; ult = x[x.length - 1][k]; } return out; };
+  const F = new Set((await lerChave("intelipost_fechados", "pedido", "pedido")).map((x) => x.pedido));
+  const B = (await lerChave("base_pedidos", "pedido,canal,uf,cidade,transportadora,status_intelipost,micro_status,prev_original,prev_atual,data_entrega,range_atrasos,rd:extra->>redespacho", "pedido")).filter((b) => alvo.test(b.canal || ""));
+  log(`Canal ${alvo} · hoje ${hoje} · semana desde ${seg} · ${B.length} pedidos na base · canais que bateram: ${JSON.stringify([...new Set(B.map((b) => b.canal))])}`);
+  const prom = (b) => String(b.prev_original || b.prev_atual || "").slice(0, 10);
+  const fechado = (b) => F.has(b.pedido) || /entreg|cancel/i.test(b.status_intelipost || "") || !!b.data_entrega;
+  const tp = (b) => { const r = String(b.rd || "").trim(); return r && !/^(sem\b|-$)/i.test(r) ? r : b.transportadora || "(sem)"; };
+  const AB = B.filter((b) => !fechado(b)), atr = (b) => /^vencido/i.test(b.range_atrasos || "") || (prom(b) && prom(b) < hoje), A = AB.filter(atr);
+  const conta = (L, f) => { const m = new Map(); L.forEach((b) => { const k = f(b); m.set(k, (m.get(k) || 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
+  const pc = (a, b) => (b ? Math.round((1000 * a) / b) / 10 + "%" : "-");
+  log(`EM ABERTO ${AB.length} · ATRASADOS ${A.length} (${pc(A.length, AB.length)}) · vencem hoje ${AB.filter((b) => prom(b) === hoje).length} · vencem amanhã ${AB.filter((b) => prom(b) === new Date(Date.parse(hoje) + 864e5).toISOString().slice(0, 10)).length}`);
+  log(`Atrasados por UF: ${conta(A, (b) => b.uf || "?").slice(0, 6).map(([k, n]) => `${k} ${n} (${pc(n, A.length)})`).join(" · ")}`);
+  log(`Em aberto por UF: ${conta(AB, (b) => b.uf || "?").slice(0, 6).map(([k, n]) => `${k} ${n} (${pc(n, AB.length)})`).join(" · ")}`);
+  const sp = A.filter((b) => /^SP$/i.test(b.uf || "")), cap = sp.filter((b) => /^s[aã]o paulo$/i.test(String(b.cidade || "").trim()));
+  log(`SP atrasados: capital ${cap.length} · resto do estado ${sp.length - cap.length}`);
+  log(`Atrasados por transportadora: ${conta(A, tp).slice(0, 6).map(([k, n]) => `${k} ${n}`).join(" · ")}`);
+  log(`Atrasados por micro status: ${conta(A, (b) => b.micro_status || "?").slice(0, 6).map(([k, n]) => `${k} ${n}`).join(" · ")}`);
+  const fx = (b) => { const d = dd(prom(b), hoje); return d <= 2 ? "1-2 dias" : d <= 5 ? "3-5 dias" : d <= 10 ? "6-10 dias" : "+10 dias"; };
+  log(`Atrasados por dias de atraso: ${conta(A.filter((b) => prom(b)), fx).map(([k, n]) => `${k} ${n}`).join(" · ")}`);
+  const ent = (de, ate) => { const E = B.filter((b) => b.data_entrega && String(b.data_entrega).slice(0, 10) >= de && String(b.data_entrega).slice(0, 10) < ate); const ok = E.filter((b) => prom(b) && String(b.data_entrega).slice(0, 10) <= prom(b)); return `${E.length} entregues · ${ok.length} no prazo (${pc(ok.length, E.length)})`; };
+  log(`ENTREGAS esta semana (${seg} até hoje): ${ent(seg, "9999")} · semana passada: ${ent(segAnt, seg)}`);
+  const EsP = B.filter((b) => b.data_entrega && String(b.data_entrega).slice(0, 10) >= seg && /^SP$/i.test(b.uf || ""));
+  log(`Entregas esta semana em SP: ${EsP.length} · no prazo ${EsP.filter((b) => prom(b) && String(b.data_entrega).slice(0, 10) <= prom(b)).length}`);
+}
 if (MODO === "diag-gargalo") {   // onde a transportadora (input transp, padrão VM/Tempo Justo) tem mais atraso hoje: só contagens agregadas
   await entrarSupabase();
   const nrm = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
