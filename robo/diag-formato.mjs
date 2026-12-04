@@ -17,7 +17,7 @@ const T = [...await chamar("base_pedidos?select=nf,transportadora,micro_status&t
   ...await chamar("base_pedidos?select=nf,transportadora,micro_status&transportadora=ilike.*formato*&nf=not.is.null&micro_status=ilike.*AUSENTE*&limit=1").catch(() => [])];
 log("Formato na base:", T.length, "· por série:", Object.entries(T.reduce((a, l) => { const s = String(l.nf).split("-")[1] || "?"; a[s] = (a[s] || 0) + 1; return a; }, {})).map(([k, v]) => `${k}:${v}`).join(" "), "· por micro status:", Object.entries(T.reduce((a, l) => { const s = (l.micro_status || "?").slice(0, 25); a[s] = (a[s] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${k}:${v}`).join(" | "));
 // amostra variada: 2 por série, preferindo quem já saiu (micro status sem "aguard"/"emiss")
-const L = [];
+const L = [...T].sort((a, b) => (/^ENTREGUE$/i.test(b.micro_status || "") ? 1 : 0) - (/^ENTREGUE$/i.test(a.micro_status || "") ? 1 : 0)).slice(0, 4);
 log("NFs Formato:", L.length);
 const nav = await chromium.launch();
 const pg = await nav.newPage();
