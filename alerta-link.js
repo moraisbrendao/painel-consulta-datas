@@ -50,6 +50,7 @@
   // clicar abre os quadrinhos (separados). Alerta novo faz o sino balançar, não abre nada sozinho.
   let aberto = false;
   function desenhar() {
+    if (document.body.dataset.perfil === "sac") { const c = $("al-central"); if (c) c.innerHTML = ""; return; }
     let c = $("al-central");
     if (!email || !algumOn()) { if (c) c.remove(); return; }
     if (!c) { c = document.createElement("div"); c.id = "al-central"; document.body.appendChild(c); }
@@ -87,7 +88,7 @@
   const pedirNotif = () => { try { algumOn() && window.Notification && Notification.permission === "default" && Notification.requestPermission(); } catch (_) {} };
 
   async function buscar() {
-    const sb = window.__sb; if (!sb || !email) return;
+    const sb = window.__sb; if (!sb || !email || document.body.dataset.perfil === "sac") return;   // SAC não recebe alertas (Brenda 04/12)
     // ⏰ rota de amanhã
     const a = agoraBR();
     if (rotaPendente() && rotaAvisada !== a.dia) { rotaAvisada = a.dia; som(); notif("⏰ Rota de hoje", "Perguntar às transportadoras quantas notas saem em rota hoje."); abrir(); }

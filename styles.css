@@ -1821,3 +1821,7 @@ table.col-fixa td input { max-width: 100%; box-sizing: border-box; }
 .lr-larga { grid-column: 1 / -1; } .lr-form-bot { display: flex; gap: 8px; } .lr-excluir { margin-left: auto; color: #b91c1c; }
 .lr-ssw { margin-bottom: 20px; }
 @media (max-width: 760px) { .lr-linha { grid-template-columns: 1fr; } .lr-acessos { grid-template-columns: 1fr; } .lr-form { grid-template-columns: 1fr; } }
+
+/* SAC (04/12): sem avisos de robô, sem central de alertas e sem itens da Logística no menu da conta */
+body[data-perfil="sac"] #robo-avisos, body[data-perfil="sac"] #al-central, body[data-perfil="sac"] .al-sino,
+body[data-perfil="sac"] .conta-menu [data-flog-cte], body[data-perfil="sac"] .conta-menu [data-tk-fechados], body[data-perfil="sac"] .conta-menu [data-al-onoff] { display: none !important; }
