@@ -1,0 +1,136 @@
+// Links de rastreio (Brenda 04/12): um quadradinho por transportadora com link, domínio, CNPJ, login, senha e observação.
+// Dados na tabela transp_acessos (parte 126), nunca no código. Todos leem (inclusive SAC); só a Logística edita/importa.
+(function () {
+  const $ = (id) => document.getElementById(id);
+  if (!$("pagina-linksrast")) return;
+  const sb = () => window.__sb;
+  const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const toast = (m, erro) => { const t = $("toast"); if (!t) return; t.textContent = m; t.classList.toggle("erro", !!erro); t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 3500); };
+  const sac = () => document.body.dataset.perfil === "sac";
+  const norm = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+  let dados = [], card = "entrega", carregado = false, vistos = new Set(), editando = null;
+
+  const tipo = (a) => { const l = String(a.link || "").toLowerCase(), o = norm(a.obs);
+    if (/tms\.ssw|DETALHADO/.test(l + o)) return ["SSW detalhado", "lr-t-tms"];
+    if (/ssw\.inf\.br/.test(l)) return ["SSW", "lr-t-ssw"];
+    if (/track3r/.test(l)) return ["Track3r", "lr-t-port"];
+    return a.link ? ["Portal próprio", "lr-t-port"] : ["Instrução", "lr-t-inst"]; };
+  const campo = (rot, v, id, segredo) => {
+    if (!v) return "";
+    const mostra = segredo && !vistos.has(id) ? "••••••••" : esc(v);
+    return `<div class="lr-campo"><span class="lr-rot">${rot}</span><span class="lr-val${segredo ? " lr-senha" : ""}">${mostra}</span>` +
+      (segredo ? `<button class="lr-ic" data-lr-ver="${id}" type="button" title="Mostrar/esconder">👁</button>` : "") +
+      `<button class="lr-ic" data-lr-cp="${id}|${rot}" type="button" title="Copiar">⧉</button></div>`;
+  };
+  function linhaAcesso(a) {
+    const [t, c] = tipo(a);
+    const link = a.link ? (/^https?:/i.test(a.link) ? a.link : "https://" + a.link) : "";
+    return `<div class="lr-acesso"><div class="lr-acesso-topo"><span class="lr-tag ${c}">${t}</span>` +
+      (link ? `<a class="btn amarelo mini" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Abrir ↗</a>` : "") +
+      (!sac() ? `<button class="lr-ic so-log" data-lr-ed="${a.id}" type="button" title="Editar">✎</button>` : "") + `</div>` +
+      (a.obs ? `<div class="lr-obs">${esc(a.obs)}</div>` : "") +
+      campo("Link", a.link, a.id + ":link") + campo("Domínio", a.dominio, a.id + ":dominio") + campo("CPF/CNPJ", a.cnpj, a.id + ":cnpj") +
+      campo("Login", a.login, a.id + ":login") + campo("Senha", a.senha, a.id + ":senha", true) + `</div>`;
+  }
+  function form(a) {
+    const v = (k) => esc(a[k] || "");
+    return `<div class="lr-form" data-lr-form="${a.id || ""}">
+      <label>Transportadora<input data-k="nome" value="${v("nome")}"></label>
+      <label>Tipo<select data-k="aba"><option value="entrega"${a.aba !== "retirada" ? " selected" : ""}>Entregas</option><option value="retirada"${a.aba === "retirada" ? " selected" : ""}>Retirada no cliente</option></select></label>
+      <label>Link<input data-k="link" value="${v("link")}"></label>
+      <label>Domínio<input data-k="dominio" value="${v("dominio")}"></label>
+      <label>CPF/CNPJ<input data-k="cnpj" value="${v("cnpj")}"></label>
+      <label>Login<input data-k="login" value="${v("login")}" autocomplete="off"></label>
+      <label>Senha<input data-k="senha" value="${v("senha")}" autocomplete="off"></label>
+      <label class="lr-larga">Observação<textarea data-k="obs" rows="2">${v("obs")}</textarea></label>
+      <div class="lr-larga lr-form-bot"><button class="btn amarelo mini" data-lr-salvar type="button">Salvar</button><button class="btn contorno mini" data-lr-cancelar type="button">Cancelar</button>${a.id ? `<button class="btn contorno mini lr-excluir" data-lr-excluir="${a.id}" type="button">Excluir</button>` : ""}</div></div>`;
+  }
+
+  function desenhar() {
+    const q = norm($("lr-busca").value);
+    const ok = (a) => !q || norm([a.nome, a.dominio, a.link, a.obs, a.cnpj].join(" ")).includes(q);
+    const grupos = (aba) => { const m = new Map(); dados.filter((a) => (aba === "todos" || (a.aba || "entrega") === aba)).forEach((a) => { const k = norm(a.nome); if (!m.has(k)) m.set(k, []); m.get(k).push(a); }); return m; };
+    const conta = (aba) => grupos(aba).size;
+    $("lr-cards").innerHTML = [["entrega", "Entregas", "rastreio das entregas", "azul"], ["retirada", "Retirada no cliente", "coleta / devolução (NFD)", "roxo"], ["todos", "Todas", "todas as transportadoras", ""]]
+      .map(([k, t, ex, cor]) => `<button class="kpi ${cor}${card === k ? " ativa" : ""}" data-lr-card="${k}" type="button"><span class="kpi-rot">${t}</span><b class="kpi-num">${conta(k)}</b><small>${ex}</small></button>`).join("");
+    const G = [...grupos(card).entries()].map(([k, L]) => [k, L, L.some(ok) || norm(L[0].nome).includes(q)]).filter((x) => x[2]).sort((a, b) => a[0].localeCompare(b[0]));
+    let h = "";
+    if (editando && editando.id === "") h += `<div class="cartao lr-box">${form(editando)}</div>`;
+    h += G.map(([k, L]) => `<div class="cartao lr-box"><div class="lr-nome">🚚 ${esc(L[0].nome)}${card === "todos" ? ` <small>${[...new Set(L.map((a) => (a.aba === "retirada" ? "retirada" : "entrega")))].join(" · ")}</small>` : ""}</div>` +
+      L.map((a) => (editando && String(editando.id) === String(a.id) ? form(editando) : linhaAcesso(a))).join("") + `</div>`).join("");
+    $("lr-grade").innerHTML = h || `<div class="cartao">${carregado ? (dados.length ? "Nada encontrado com essa busca." : "Nenhum acesso cadastrado ainda. Clique em 📥 Importar planilha.") : "Carregando…"}</div>`;
+    $("lr-ssw").hidden = card === "retirada";
+  }
+
+  async function carregar() {
+    if (!sb()) return;
+    const { data, error } = await sb().from("transp_acessos").select("*").order("ordem").order("id");
+    carregado = true;
+    if (error) { dados = []; $("lr-info").textContent = /transp_acessos/.test(error.message || "") ? "Falta rodar a parte-126.sql no Supabase." : "Erro ao carregar: " + error.message; desenhar(); return; }
+    dados = data || [];
+    const ult = dados.map((a) => a.atualizado_em).sort().pop();
+    $("lr-info").textContent = `${dados.length} acessos · ${new Set(dados.map((a) => norm(a.nome))).size} transportadoras` + (ult ? ` · atualizado em ${new Date(ult).toLocaleString("pt-BR")}` : "");
+    desenhar();
+  }
+
+  // planilha: abas ENTREGAS e RETIRADA NO CLIENTE; cabeçalho com NOME/DOMINIO/CPF-CNPJ/LOGIN/SENHA/LINK/OBSERVAÇÃO; para na 1ª linha sem nome
+  function lerPlanilha(buf) {
+    const wb = XLSX.read(buf, { type: "array" }), out = [];
+    wb.SheetNames.forEach((nm) => {
+      const ws = wb.Sheets[nm], M = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "" });
+      const hi = M.findIndex((r) => r.some((c) => norm(c) === "NOME"));
+      if (hi < 0) return;
+      const H = M[hi].map(norm), col = (re) => H.findIndex((c) => re.test(c));
+      const C = { nome: col(/^NOME$/), dominio: col(/^DOMINIO/), cnpj: col(/CNPJ|CPF/), login: col(/^LOGIN|USUARIO/), senha: col(/^SENHA/), link: col(/^LINK/), obs: col(/^OBS/) };
+      const aba = /RETIRADA/.test(norm(nm)) ? "retirada" : "entrega";
+      for (let r = hi + 1; r < M.length; r++) {
+        const nome = String(M[r][C.nome] || "").trim(); if (!nome) break;
+        const o = { aba, nome };
+        for (const k of ["dominio", "cnpj", "login", "senha", "link", "obs"]) o[k] = C[k] >= 0 ? String(M[r][C[k]] || "").trim() : "";
+        if (C.link >= 0) { const cel = ws[XLSX.utils.encode_cell({ r, c: C.link })]; if (cel && cel.l && cel.l.Target) o.link = cel.l.Target; }
+        out.push(o);
+      }
+    });
+    return out;
+  }
+
+  document.addEventListener("click", async (e) => {
+    const t = e.target.closest("[data-lr-card],[data-lr-ver],[data-lr-cp],[data-lr-ed],[data-lr-salvar],[data-lr-cancelar],[data-lr-excluir]");
+    if (!t || !$("pagina-linksrast").contains(t)) return;
+    if (t.dataset.lrCard) { card = t.dataset.lrCard; desenhar(); return; }
+    if (t.dataset.lrVer) { const k = t.dataset.lrVer; vistos.has(k) ? vistos.delete(k) : vistos.add(k); desenhar(); return; }
+    if (t.dataset.lrCp) { const [id, rot] = t.dataset.lrCp.split("|"), [n, k] = id.split(":"), a = dados.find((x) => String(x.id) === n);
+      try { await navigator.clipboard.writeText(a[k] || ""); toast(`${rot} copiado.`); } catch (_) { toast("Não consegui copiar.", true); } return; }
+    if (t.dataset.lrEd) { editando = { ...dados.find((x) => String(x.id) === t.dataset.lrEd) }; desenhar(); return; }
+    if (t.hasAttribute("data-lr-cancelar")) { editando = null; desenhar(); return; }
+    if (t.hasAttribute("data-lr-salvar")) { const f = t.closest("[data-lr-form]"), p = { id: f.dataset.lrForm };
+      f.querySelectorAll("[data-k]").forEach((i) => (p[i.dataset.k] = i.value));
+      const { error } = await sb().rpc("salvar_transp_acesso", { p }); if (error) return toast(error.message, true);
+      editando = null; toast("Salvo."); carregar(); return; }
+    if (t.dataset.lrExcluir) { if (!confirm("Excluir este acesso?")) return;
+      const { error } = await sb().rpc("excluir_transp_acesso", { p_id: Number(t.dataset.lrExcluir) }); if (error) return toast(error.message, true);
+      editando = null; toast("Excluído."); carregar(); }
+  });
+  $("lr-novo").addEventListener("click", () => { editando = { id: "", aba: card === "retirada" ? "retirada" : "entrega" }; desenhar(); });
+  $("lr-busca").addEventListener("input", desenhar);
+  $("lr-arquivo").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    let L; try { L = lerPlanilha(await f.arrayBuffer()); } catch (err) { return toast("Não consegui ler a planilha: " + err.message, true); }
+    if (!L.length) return toast("Não achei a coluna NOME na planilha.", true);
+    if (!confirm(`Substituir todos os acessos por ${L.length} linhas da planilha (${L.filter((x) => x.aba === "entrega").length} entregas, ${L.filter((x) => x.aba === "retirada").length} retirada)?`)) return;
+    const { data, error } = await sb().rpc("importar_transp_acessos", { p_linhas: L });
+    if (error) return toast(error.message, true);
+    toast(`${data} acessos importados.`); carregar();
+  });
+
+  // CNPJ padrão por série (da planilha da Brenda) + passo a passo do SSW detalhado
+  const SERIES = [["21", "Filial SP TJ", "00.349.443/0014-07"], ["9, 22, 34", "Filial SP", "00.349.443/0004-35"], ["10", "Filial RJ", "00.349.443/0005-16"], ["11, 24, 25 e 27", "Filial MG e processo MG", "00.349.443/0007-88"],
+    ["14", "Filial PE", "00.349.443/0010-83"], ["17", "Filial PR", "00.349.443/0012-45"], ["4, 6, 7, 31", "Matriz", "00.349.443/0001-92"], ["23", "Filial PA", "00.349.443/0017-50"]];
+  $("lr-ssw").innerHTML = `<div class="cartao-topo"><h2>CNPJ padrão para consulta de rastreio no SSW</h2></div>
+    <p class="sub"><b>Rastreio detalhado (tms.ssw.inf.br):</b> ao entrar, clique na opção e digite <b>101</b>. Na segunda tela, informe a <b>série</b> e o <b>número da nota fiscal</b>.</p>
+    <div class="tabela-wrap"><table class="tabela-pedidos"><thead><tr><th>Série de saída</th><th>Filial</th><th>CNPJ</th><th></th></tr></thead><tbody>` +
+    SERIES.map(([s, f, c]) => `<tr><td>${s}</td><td>${f}</td><td>${c}</td><td><button class="lr-ic" data-lr-cnpj="${c}" type="button" title="Copiar">⧉</button></td></tr>`).join("") + `</tbody></table></div>`;
+  $("lr-ssw").addEventListener("click", async (e) => { const b = e.target.closest("[data-lr-cnpj]"); if (!b) return; try { await navigator.clipboard.writeText(b.dataset.lrCnpj); toast("CNPJ copiado."); } catch (_) {} });
+
+  new MutationObserver(() => { if (!$("pagina-linksrast").hidden) { if (!carregado) desenhar(); carregar(); } }).observe($("pagina-linksrast"), { attributes: true, attributeFilter: ["hidden"] });
+})();

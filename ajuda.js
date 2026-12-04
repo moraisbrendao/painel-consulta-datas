@@ -79,6 +79,12 @@
     ], "A nova data passa a valer como vencimento do pedido. \"🤖 data do SSW\" quer dizer que o robô preencheu pela previsão do SSW; se você mudar à mão, ele não mexe mais."],
 
 
+    ["linksrast", "Links de rastreio", "Menu 🔐 Links de rastreio (Logística e SAC): um quadradinho por transportadora com link, domínio, CPF/CNPJ, login, senha e observação.", "Sempre que precisar rastrear no site da transportadora.", [
+      "Cards <b>Entregas</b>, <b>Retirada no cliente</b> e <b>Todas</b> filtram os quadradinhos; a busca acha pelo nome, domínio, link ou observação.",
+      "<b>Abrir ↗</b> abre o site; <b>⧉</b> copia o campo; a senha fica escondida até clicar em <b>👁</b>.",
+      "Logística: <b>✎</b> edita, <b>➕ Novo acesso</b> cadastra e <b>📥 Importar planilha</b> substitui tudo pela planilha (abas ENTREGAS e RETIRADA NO CLIENTE). O SAC só consulta.",
+      "No fim da página: CNPJ padrão por série para consultar no SSW e o passo a passo do rastreio detalhado (opção 101)."
+    ], "As senhas ficam só no banco do painel (não no GitHub). Não repasse as senhas fora da empresa."],
     ["retlink", "Retornos dos links", "Dentro do Preventivo (botão 📨 Retornos dos links ao lado do título): tudo o que as transportadoras responderam nos links, separado pelo que a Logística precisa fazer.", "Todo dia, para cobrar as transportadoras.", [
       "Os cards separam a <b>última resposta</b> de cada pedido: <b>Promessa vencida</b>, <b>Respondeu sem data</b>, <b>Remarcou 2+ vezes</b>, <b>Volume com problema</b>, <b>Problema na entrega</b>, <b>Nova data hoje/amanhã</b>, <b>No prazo</b>, <b>Viu e não respondeu</b>, <b>Cumpriu</b> e <b>Entregou depois</b>.",
       "Na lista, a coluna <b>O que fazer</b> diz a ação de cada pedido (cobrar a data, pedir a nova data, abrir reposição, falar com o cliente…).",
@@ -153,7 +159,7 @@
       "Para alguém ver só a Consulta SAC, adicione o e-mail em <b>Logins do SAC</b>.",
     ], ""],
   ];
-  const ICONE = { rotina: "★", gerencial: "▦", entregas: "✓", transp: "🚚", uf: "⌖", canais: "◎", preventivo: "◷", retlink: "🔗", responsaveis: "👤", reposicao: "↻", alterar: "✎", conferencia: "☑", documentos: "🗎", barrar: "⛔", sac: "☎", logins: "🔑" };
+  const ICONE = { rotina: "★", gerencial: "▦", entregas: "✓", transp: "🚚", uf: "⌖", canais: "◎", preventivo: "◷", retlink: "🔗", linksrast: "🔐", responsaveis: "👤", reposicao: "↻", alterar: "✎", conferencia: "☑", documentos: "🗎", barrar: "⛔", sac: "☎", logins: "🔑" };
   const sec = ([id, tit, serve, quando, passos, atencao]) => `
     <details class="cartao aj-sec" data-aj="${id}"${id === "rotina" ? " open" : ""}>
       <summary><span class="aj-ic">${ICONE[id] || "•"}</span><b>${tit}</b><span class="sub"> · ${serve}</span></summary>

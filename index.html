@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=558">
+  <link rel="stylesheet" href="styles.css?v=559">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -54,6 +54,7 @@
       <button class="menu-item so-log" data-pagina="conferencia"><span class="menu-icone">☑</span>Conferência SSW</button>
       <button class="menu-item so-log" data-pagina="documentos"><span class="menu-icone">🗎</span>Gerar XML</button>
       <a class="menu-item so-log menu-link" href="https://torrecontrole-exped.vercel.app/filial-sp" target="_blank" rel="noopener noreferrer" title="Abre a Torre de Controle numa aba nova"><span class="menu-icone">🗼</span>Torre de Controle <span class="menu-ext">↗</span></a>
+      <button class="menu-item" data-pagina="linksrast"><span class="menu-icone">🔐</span>Links de rastreio</button>
       <button class="menu-item" data-pagina="sac"><span class="menu-icone">☎</span>Consulta SAC</button>
       <button class="menu-item so-log" data-pagina="ajuda"><span class="menu-icone">❔</span>Passo a passo</button>
       <button class="menu-item so-admin" data-pagina="logins"><span class="menu-icone">🔑</span>Logins</button>
@@ -1579,6 +1580,26 @@
     </main>
 
     <!-- ============ PASSO A PASSO ============ -->
+    <main class="conteudo" id="pagina-linksrast" hidden>
+      <section class="filtros-cartao filtros-ger" aria-label="Filtros">
+        <span class="filtros-rot">⛉ Filtros</span>
+        <label>Busca<input id="lr-busca" type="search" placeholder="Transportadora, domínio, link ou observação"></label>
+      </section>
+      <div class="titulo-pagina com-acoes">
+        <div>
+          <h1>🔐 Links de rastreio</h1>
+          <p class="sub">Onde rastrear cada transportadora: link, domínio, CNPJ, login, senha e observação. Clique em <b>⧉</b> para copiar e em <b>Abrir ↗</b> para abrir o site. A senha fica escondida até você clicar em 👁.</p>
+          <p id="lr-info" class="info-base">Abra a página para carregar.</p>
+        </div>
+        <div class="acoes-robo so-log">
+          <button id="lr-novo" class="btn amarelo" type="button">➕ Novo acesso</button>
+          <label class="btn contorno" title="Substitui tudo pela planilha (abas ENTREGAS e RETIRADA NO CLIENTE)">📥 Importar planilha<input id="lr-arquivo" type="file" accept=".xlsx,.xls" hidden></label>
+        </div>
+      </div>
+      <div id="lr-cards" class="kpis"></div>
+      <div id="lr-grade" class="lr-grade"></div>
+      <section id="lr-ssw" class="cartao lr-ssw"></section>
+    </main>
     <main class="conteudo" id="pagina-ajuda" hidden></main>
 
     <!-- ============ CONSULTA DOCUMENTO ============ -->
@@ -2044,33 +2065,34 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=558"></script>
-  <script src="mapa-brasil.js?v=558"></script>
-  <script src="cidades-br.js?v=558"></script>
-  <script src="transp-analises.js?v=558"></script>
-  <script src="colunas.js?v=558"></script>
-  <script src="reclame.js?v=558"></script>
-  <script src="debitos.js?v=558"></script>
-  <script src="atraso10.js?v=558"></script>
-  <script src="troca-notas.js?v=558"></script>
-  <script src="app.js?v=558"></script>
-  <script src="ordenar.js?v=558"></script>
-  <script src="menu.js?v=558"></script>
-  <script src="ajuda.js?v=558"></script>
-  <script src="documentos.js?v=558"></script>
-  <script src="barrar.js?v=558"></script>
-  <script src="naoloc.js?v=558"></script>
-  <script src="faltas.js?v=558"></script>
-  <script src="repopre.js?v=558"></script>
-  <script src="at.js?v=558"></script>
-  <script src="motor.js?v=558"></script>
-  <script src="retornos-semana.js?v=558"></script>
-  <script src="links.js?v=558"></script>
-  <script src="retlink.js?v=558"></script>
-  <script src="cobranca-massa.js?v=558"></script>
-  <script src="gargalos.js?v=558"></script>
-  <script src="filas.js?v=558"></script>
-  <script src="filtros.js?v=558"></script>
-  <script src="alerta-link.js?v=558"></script>
+  <script src="config.js?v=559"></script>
+  <script src="mapa-brasil.js?v=559"></script>
+  <script src="cidades-br.js?v=559"></script>
+  <script src="transp-analises.js?v=559"></script>
+  <script src="colunas.js?v=559"></script>
+  <script src="reclame.js?v=559"></script>
+  <script src="debitos.js?v=559"></script>
+  <script src="atraso10.js?v=559"></script>
+  <script src="troca-notas.js?v=559"></script>
+  <script src="app.js?v=559"></script>
+  <script src="ordenar.js?v=559"></script>
+  <script src="menu.js?v=559"></script>
+  <script src="ajuda.js?v=559"></script>
+  <script src="documentos.js?v=559"></script>
+  <script src="barrar.js?v=559"></script>
+  <script src="naoloc.js?v=559"></script>
+  <script src="faltas.js?v=559"></script>
+  <script src="repopre.js?v=559"></script>
+  <script src="at.js?v=559"></script>
+  <script src="motor.js?v=559"></script>
+  <script src="retornos-semana.js?v=559"></script>
+  <script src="links.js?v=559"></script>
+  <script src="retlink.js?v=559"></script>
+  <script src="linksrast.js?v=559"></script>
+  <script src="cobranca-massa.js?v=559"></script>
+  <script src="gargalos.js?v=559"></script>
+  <script src="filas.js?v=559"></script>
+  <script src="filtros.js?v=559"></script>
+  <script src="alerta-link.js?v=559"></script>
 </body>
 </html>

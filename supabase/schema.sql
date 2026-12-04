@@ -5555,3 +5555,64 @@ begin
 end $$;
 revoke all on function public.link_alteracoes(text) from public;
 grant execute on function public.link_alteracoes(text) to anon, authenticated;
+-- parte 126 (04/12): aba "Links de rastreio" — acessos das transportadoras (link, domínio, CNPJ, login, senha, observação).
+-- Fica só no banco (nunca no código do GitHub). Todos os logins do painel leem, inclusive o SAC; só a Logística edita/importa.
+create table if not exists public.transp_acessos (
+  id             bigserial primary key,
+  aba            text not null default 'entrega',   -- 'entrega' ou 'retirada'
+  nome           text not null,
+  dominio        text, cnpj text, login text, senha text, link text, obs text,
+  ordem          int not null default 0,
+  atualizado_por text,
+  atualizado_em  timestamptz not null default now()
+);
+alter table public.transp_acessos enable row level security;
+revoke all on public.transp_acessos from anon;
+drop policy if exists transp_acessos_ler on public.transp_acessos;
+create policy transp_acessos_ler on public.transp_acessos for select to authenticated using (true);
+grant select on public.transp_acessos to authenticated;
+
+create or replace function public.salvar_transp_acesso(p jsonb)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare v_id bigint := nullif(p->>'id','')::bigint;
+begin
+  if auth.uid() is null or public.e_sac() then raise exception 'O login do SAC só consulta.'; end if;
+  if coalesce(trim(p->>'nome'),'') = '' then raise exception 'Informe o nome da transportadora.'; end if;
+  if v_id is null then
+    insert into transp_acessos(aba,nome,dominio,cnpj,login,senha,link,obs,ordem,atualizado_por)
+    values (coalesce(nullif(p->>'aba',''),'entrega'), trim(p->>'nome'), nullif(trim(p->>'dominio'),''), nullif(trim(p->>'cnpj'),''), nullif(trim(p->>'login'),''),
+            nullif(p->>'senha',''), nullif(trim(p->>'link'),''), nullif(trim(p->>'obs'),''), coalesce((select max(ordem)+1 from transp_acessos),0), auth.jwt()->>'email')
+    returning id into v_id;
+  else
+    update transp_acessos set aba=coalesce(nullif(p->>'aba',''),aba), nome=trim(p->>'nome'), dominio=nullif(trim(p->>'dominio'),''), cnpj=nullif(trim(p->>'cnpj'),''),
+      login=nullif(trim(p->>'login'),''), senha=nullif(p->>'senha',''), link=nullif(trim(p->>'link'),''), obs=nullif(trim(p->>'obs'),''),
+      atualizado_por=auth.jwt()->>'email', atualizado_em=now() where id=v_id;
+  end if;
+  return v_id;
+end $$;
+
+create or replace function public.excluir_transp_acesso(p_id bigint)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or public.e_sac() then raise exception 'O login do SAC só consulta.'; end if;
+  delete from transp_acessos where id = p_id;
+end $$;
+
+-- importa a planilha inteira (substitui tudo): p_linhas = [{aba,nome,dominio,cnpj,login,senha,link,obs}, ...]
+create or replace function public.importar_transp_acessos(p_linhas jsonb)
+returns int language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if auth.uid() is null or public.e_sac() then raise exception 'O login do SAC só consulta.'; end if;
+  delete from transp_acessos where true;
+  insert into transp_acessos(aba,nome,dominio,cnpj,login,senha,link,obs,ordem,atualizado_por)
+  select coalesce(nullif(x->>'aba',''),'entrega'), trim(x->>'nome'), nullif(trim(x->>'dominio'),''), nullif(trim(x->>'cnpj'),''), nullif(trim(x->>'login'),''),
+         nullif(x->>'senha',''), nullif(trim(x->>'link'),''), nullif(trim(x->>'obs'),''), (o - 1)::int, auth.jwt()->>'email'
+  from jsonb_array_elements(p_linhas) with ordinality as t(x, o)
+  where coalesce(trim(x->>'nome'),'') <> '';
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+revoke all on function public.salvar_transp_acesso(jsonb), public.excluir_transp_acesso(bigint), public.importar_transp_acessos(jsonb) from public, anon;
+grant execute on function public.salvar_transp_acesso(jsonb), public.excluir_transp_acesso(bigint), public.importar_transp_acessos(jsonb) to authenticated;

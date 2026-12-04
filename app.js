@@ -136,7 +136,7 @@
 
   // abas liberadas para o login (null = todas). Passo a passo é de todos; Logins segue a regra de administrador.
   let acessoPag = null;
-  const LIVRES = ["ajuda", "logins"];
+  const LIVRES = ["ajuda", "logins", "linksrast"];
   const podePag = (p) => !acessoPag || LIVRES.includes(p) || acessoPag.has(p) || (p === "at" && acessoPag.has("reposicao")) || (p === "a10" && acessoPag.has("preventivo")) || (p === "debitos" && acessoPag.has("reposicao")) || (p === "retlink" && acessoPag.has("preventivo"));   // AT nasceu dentro de Reposição: quem vê Reposição vê AT
   const primeiraPag = () => { const b = [...document.querySelectorAll(".menu-lateral .menu-item")].find((x) => x.dataset.pagina && !x.classList.contains("sem-acesso") && x.dataset.pagina !== "logins" && getComputedStyle(x).display !== "none"); return b ? b.dataset.pagina : "ajuda"; };
   function aplicarAcesso() {
@@ -4512,7 +4512,7 @@ ${extra}
     if (perfil !== "sac" && !podePag(pag)) { toast("Você não tem acesso a essa aba. Fale com a administradora do painel.", true); pag = primeiraPag(); }
     paginaAtual = pag;
     try { localStorage.setItem("painel.pagina", pag); } catch (_) {}
-    $("topo-pagina").textContent = { gerencial: "Visão Gerencial", entregas: "Entregas e SLA", uf: "Atrasos por UF", canais: "Análise de canais", drop: "Dropshipping", a10: "Atrasos +10 dias", reclame: "Reclame Aqui", debitos: "Débitos", retlink: "Retornos dos links", cobmassa: "Cobrança em massa", transp: "Transportadoras", divtp: "Transportadora divergente", alterar: "Severino", preventivo: "Preventivo", ocorrencias: "Ocorrências", responsaveis: "Responsáveis", reposicao: "Reposição", at: "Assistência Técnica", conferencia: "Conferência SSW", documentos: "Gerar XML", barrar: "Barrar entrega", retornos: "Cobrança do dia", ajuda: "Passo a passo", sac: "Consulta SAC", logins: "Logins" }[pag] || "";
+    $("topo-pagina").textContent = { gerencial: "Visão Gerencial", entregas: "Entregas e SLA", uf: "Atrasos por UF", canais: "Análise de canais", drop: "Dropshipping", a10: "Atrasos +10 dias", reclame: "Reclame Aqui", debitos: "Débitos", retlink: "Retornos dos links", linksrast: "Links de rastreio", cobmassa: "Cobrança em massa", transp: "Transportadoras", divtp: "Transportadora divergente", alterar: "Severino", preventivo: "Preventivo", ocorrencias: "Ocorrências", responsaveis: "Responsáveis", reposicao: "Reposição", at: "Assistência Técnica", conferencia: "Conferência SSW", documentos: "Gerar XML", barrar: "Barrar entrega", retornos: "Cobrança do dia", ajuda: "Passo a passo", sac: "Consulta SAC", logins: "Logins" }[pag] || "";
     document.querySelectorAll(".menu-item").forEach((x) => x.classList.toggle("ativo", x.dataset.pagina === pag));
     document.querySelectorAll("main.conteudo").forEach((m) => (m.hidden = m.id !== "pagina-" + pag));
     let repClaro = false; try { repClaro = localStorage.getItem("painel.rep.tema") === "claro"; } catch (_) {}
