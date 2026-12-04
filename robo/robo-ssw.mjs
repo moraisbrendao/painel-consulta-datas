@@ -651,6 +651,22 @@ if (MODO === "diag-lnk") {   // Links das transportadoras: por que uma NF (TRANS
     log(`  respostas pelo link: ${resp == null ? "(parte 86 não rodada)" : resp.map((r) => `${r.em} ${r.motivo} → ${r.nova_data}`).join(" | ") || "nenhuma"}`);
   }
 }
+if (MODO === "diag-scallia-js") {   // Brenda 04/12: onde a Scallia expõe o XML da NF? Lê só o JS público do app (sem login) e lista rotas/textos com xml/danfe/nota
+  const H = { "User-Agent": "Mozilla/5.0" }, vistos = new Set();
+  for (const raiz of ["https://app.scallia.io/", "https://scallia.io/"]) {
+    let html = ""; try { const r = await fetch(raiz, { headers: H }); html = await r.text(); log(`${raiz} → ${r.status} · ${html.length} bytes · título ${(html.match(/<title>([^<]*)/i) || [])[1]}`); } catch (e) { log(`${raiz} erro ${e.message}`); continue; }
+    const fila = [...html.matchAll(/(?:src|href)="([^"]+\.js[^"]*)"/g)].map((m) => new URL(m[1], raiz).href);
+    while (fila.length && vistos.size < 60) { const u = fila.shift(); if (vistos.has(u)) continue; vistos.add(u);
+      let js = ""; try { js = await (await fetch(u, { headers: H })).text(); } catch { continue; }
+      for (const m of js.matchAll(/["'`](\.?\.?\/?[\w./-]*\.js)["'`]/g)) { try { const v = new URL(m[1], u).href; if (/scallia/.test(v) && !vistos.has(v)) fila.push(v); } catch {} }
+      const achados = new Set();
+      for (const m of js.matchAll(/["'`]([^"'`\n]{0,120}(?:xml|danfe|XML|DANFE)[^"'`\n]{0,120})["'`]/g)) achados.add(m[1]);
+      for (const m of js.matchAll(/["'`](\/?(?:api\/)?[\w-]+(?:\/[\w:${}.-]+){1,6})["'`]/g)) if (/invoice|nfe|nota|fiscal|xml|danfe|document/i.test(m[1])) achados.add("ROTA " + m[1]);
+      if (achados.size) { log(`== ${u.replace(/^https:\/\//, "")} (${js.length} bytes)`); [...achados].slice(0, 60).forEach((a) => log("   " + a)); }
+    }
+  }
+  log(`arquivos js lidos: ${vistos.size}`);
+}
 if (MODO === "diag-canal") {   // Brenda 04/12: números agregados de um canal (input transp = regex do canal, padrão MADEIRA) para responder cobrança. Só contagens.
   await entrarSupabase();
   const alvo = new RegExp(process.env.TRANSP || "MADEIRA", "i"), hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
