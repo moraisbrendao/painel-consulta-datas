@@ -8,7 +8,7 @@
 // Trava da senha: se o login falhar, grava uma "impressão" da senha (16 letras de um sha256) e não tenta
 // de novo enquanto a senha guardada no GitHub for a mesma, para a Intelipost não bloquear a conta do time.
 import { chromium } from "playwright";
-import { entrarMulti360, olharTicket, fazerTicket } from "./multi360.mjs";
+import { entrarMulti360, olharTicket, fazerTicket, PAUSA_360 } from "./multi360.mjs";
 import { createHash, createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { entrarSupabase, pegarIntelipost, resultadoIntelipost, lerEstado, gravarEstado, umPedidoParaOlhar, pegarTroca, resultadoTroca, ultimaTrocaComErro, trocaDoTicket, chamar } from "./supa.mjs";
 
@@ -604,6 +604,7 @@ async function ajusteTp(limite) {
     } catch (e) { log("  erro na Intelipost:", String(e.message).split("\n")[0].slice(0, 150)); await salva(pend.map((x) => x.pedido), { status: "erro", msg: "Intelipost: " + String(e.message).split("\n")[0].slice(0, 150) }); }
   }
   // 2) Multi360: os que já deram Sucesso na Intelipost
+  if (PAUSA_360) { log("Multi360: pausado (Brenda 07/12); atualizar transportadora fica para depois."); return; }
   const m = await chamar(`ajuste_tp?status=eq.ip_ok&select=pedido&order=ip_em&limit=${limite}`);
   log(`Multi360: ${m.length} pedido(s) para atualizar a transportadora.`);
   if (!m.length) return;
@@ -1289,7 +1290,8 @@ try {
       log(`Ainda tem pedido na fila: ${r && r.ok ? "chamei a próxima rodada" : "não consegui chamar a próxima rodada"}.`);
     }
     // troca de notas: cada ticket já diz se é teste ou real (quem pediu no painel escolheu)
-    const trocas = await pegarTroca(20).catch((e) => { log("Troca de notas:", e.message.split("\n")[0]); return []; });
+    // Brenda 07/12: 360 pausado → troca de notas fica na fila (sem mexer na Intelipost nem no 360) até liberar
+    const trocas = PAUSA_360 ? (log("Troca de notas: 360 pausado (Brenda 07/12), ficam na fila."), []) : await pegarTroca(20).catch((e) => { log("Troca de notas:", e.message.split("\n")[0]); return []; });
     if (trocas.length) log(`${trocas.length} troca(s) de nota na passagem.`);
     let tOk = 0, tErro = 0, multi = null;
     for (const job of trocas) {
