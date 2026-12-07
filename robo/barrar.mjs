@@ -7,6 +7,7 @@ const mascara = (t) => String(t ?? "").replace(/\d/g, "#").replace(/\s+/g, " ").
 // Brenda 28/11: o Barrar passa a usar o usuário do Eduardo (MULTI360_EMAIL_EDUARDO/SENHA) no portal e no 360
 export const CRED_EDU = () => (process.env.MULTI360_EMAIL_EDUARDO && process.env.MULTI360_SENHA_EDUARDO ? { email: process.env.MULTI360_EMAIL_EDUARDO, senha: process.env.MULTI360_SENHA_EDUARDO, nome: "Eduardo" } : undefined);
 export async function entrarPortal(ctx, log, cred) {
+  if ((await import("./multi360.mjs")).PAUSA_360) { if (log) log("Portal do 360 PAUSADO (Brenda 07/12)."); throw new Error("Portal do 360 pausado até nova ordem (Brenda 07/12)."); }
   if (cred && cred.email && cred.senha) {
     try { return await entrarPortalCom(ctx, log, cred.email, cred.senha, `usuário ${cred.nome || "informado"}`); }
     catch (e) { log(`Login do portal com o usuário ${cred.nome || "informado"} falhou (${String(e.message).split("\n")[0].slice(0, 80)}): uso o login de antes`); }
