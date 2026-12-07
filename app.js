@@ -216,8 +216,9 @@
   // Também avisa se a base do dia não chegou (PC desligado, robô não rodou).
   let pbiCodEnviado = "";
   let pbiFechado = (() => { try { return localStorage.getItem("painel.pbiFechado") || ""; } catch (_) { return ""; } })();
+  const PBI_PAUSA = true; // Brenda 07/12: robô do Power BI parado, sem aviso de "base não chegou"
   async function checarPowerBI() {
-    if (perfil === "sac") return;
+    if (perfil === "sac" || PBI_PAUSA) { const a = document.getElementById("pbi-aviso"); if (a) a.hidden = true; return; }
     const [r, i] = await Promise.all([sb.from("robo_estado").select("valor").eq("nome", "powerbi").limit(1), sb.from("base_info").select("enviado_em").limit(1)]);
     const v = (r.data && r.data[0] && r.data[0].valor) || null, baseEm = i.data && i.data[0] ? i.data[0].enviado_em : null;
     const bT = baseEm ? new Date(baseEm).getTime() : 0, agora = new Date(), hm = agora.getHours() * 60 + agora.getMinutes();
