@@ -6,6 +6,9 @@ const MODO = process.env.MODO || "diag";
 let ultimaLinha = "";
 const log = (...a) => { const t = a.map((x) => String(x).replace(/\d{5,}/g, "#####")).join(" "); ultimaLinha = t; console.log(t); };
 // aviso verde no painel: robô começou / terminou (só nome do robô, horário e a última linha do registro, que já é mascarada)
+// Brenda 07/12: 360 pausado → modos que só trabalham no 360 nem começam (sem aviso de erro no painel)
+const SO_360 = /^(tk360|tk360-fech|repo-sla|repo-itens|at|debitos-lista|debitos-acao|repo-debito|repo-pre|naoloc|aguardando|faltas)$/;
+if (SO_360.test(MODO) && (await import("./multi360.mjs")).PAUSA_360) { console.log(`Modo ${MODO}: 360 pausado até nova ordem (Brenda 07/12). Nada a fazer.`); process.exit(0); }
 const ANDAMENTO = { aguardando: process.env.TRANSP === "AT" ? "Fila Aguardando entrega AT" : process.env.TRANSP === "AE" ? "Fila Aguardando entrega" : process.env.TRANSP === "marcados" ? "Aguardando entrega: marcados como entregues" : "Fila Aguardando entrega (AE e AT)", "conferencia-tudo": "Conferir tudo agora (SSW)", "repo-itens": "Itens da reposição (Multi360)", "repo-pre": "Reposição pré: analisando o portal", "repo-pre-solicitar": "Reposição pré: solicitando reposição", "at": "Assistência Técnica: peças e rastreio", "repo-sla": "SLA dos tickets de reposição (Multi360)", "debitos-lista": "Débitos: lendo os tickets no 360", "flog-cte": "Flog: emissão do CT-e e previsão (SSW)", "debitos-acao": /^real$/i.test(process.env.TRANSP || "") ? "Débitos: executando a ação no 360" : undefined, barrar: "Barrar entrega: conferir", faltas: "Falta de volumes: retornos", "barrar-portal": "Barrar entrega: portal", transportadora: "Conferência de uma transportadora", naoloc: "Nota não localizada", "naoloc-teste": "Nota não localizada (teste)" }[MODO];
 if (ANDAMENTO) {
   const inicio = new Date().toISOString(); let fechou = false;
