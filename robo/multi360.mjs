@@ -6,7 +6,11 @@ const BASE = (process.env.MULTI360_URL || "https://appv2.360multi.com").replace(
 const EMAIL_PADRAO = process.env.MULTI360_EMAIL || process.env.PORTAL_EMAIL;
 const SENHA_PADRAO = process.env.MULTI360_SENHA || process.env.PORTAL_SENHA;
 
+// PAUSA (Brenda 07/12 11:03 BRT): "para de fazer leitura dentro do 360 de tudo até nova ordem". Todo robô entra no 360 por aqui.
+// Para liberar de novo: PAUSA_360 = false (só com OK da Brenda).
+export const PAUSA_360 = true;
 export async function entrarMulti360(ctx, log, cred) {
+  if (PAUSA_360) { if (log) log("Multi360 PAUSADO (Brenda 07/12): o robô não entra no 360 até nova ordem."); throw new Error("Multi360 pausado até nova ordem (Brenda 07/12)."); }
   const EMAIL = (cred && cred.email) || EMAIL_PADRAO, SENHA = (cred && cred.senha) || SENHA_PADRAO;
   if (!EMAIL || !SENHA) throw new Error("Falta o login do Multi360 no GitHub (MULTI360_EMAIL/MULTI360_SENHA ou PORTAL_EMAIL/PORTAL_SENHA).");
   const p = await ctx.newPage(); p.setDefaultTimeout(30000);
