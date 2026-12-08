@@ -128,6 +128,8 @@ export async function diagBarrar2({ ctx, log }) {
 // Conferência: rastreio de cada nota + linha da nota no portal (transportadora, anotações, print) → sugestão
 const PAL_BARRAR = /SEGREGAD|DEVOLU|DEVOLVID|EM RETORNO|RETORNO AO REMETENTE/;
 const ENTREGUE_ATUA = true;
+// RULE (Brenda 08/12): o Barrar NÃO usa mais o 360 (nem leitura do ticket, nem comentário). Só rastreio + Portal do Transportador.
+const SEM_360 = true;
 const ENTREGUE_AUTO = true;   // entregue: o robô aprova e aplica sozinho (Brenda, 18/11)   // entregue = não barrado (Entregue) + print do rastreio (Brenda, 18/11)
 const PAL_DEVOLUCAO = /DEVOLU|DEVOLVID|RETORNO AO REMETENTE|EM RETORNO/;
 const PAL_NAO_RECEBEU = /N[AÃ]O\s+(FOI\s+)?(LOCALIZAD|ENCONTRAD|CONSTA|RECEB|IDENTIFICAD)|SEM\s+(REGISTRO|EMISS)|N[AÃ]O\s+TEMOS|DESCONHEC/;
@@ -339,7 +341,7 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
   if (!falta.length) return;
   await R.carregarSenhasDB();
   const M = await import("./multi360.mjs");
-  let m360 = null; try { m360 = await M.entrarMulti360(ctx, log, CRED_EDU()); } catch (e) { log("barrar: não entrei no 360:", String(e.message).slice(0, 100)); }
+  let m360 = null; if (!SEM_360) { try { m360 = await M.entrarMulti360(ctx, log, CRED_EDU()); } catch (e) { log("barrar: não entrei no 360:", String(e.message).slice(0, 100)); } }
   const p = await entrarPortal(ctx, log, undefined, true); await abrirBarrar(p, log);
   // 28/11: o campo "Filtrar por nota" não respondia (16 erros de locator.fill Timeout): espera o campo, recarrega se preciso e mostra o que tem na tela
   const SEL_FILTRO = "input[placeholder^='Filtrar por nota'], input[placeholder*='nota' i]";
@@ -358,7 +360,8 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
       // Brenda 04/12 (ticket 101570, série 7): igual à Conferência SSW, o REDESPACHO da base vale primeiro, em todas as séries;
       // depois o redespacho do ticket; só sem redespacho vale a transportadora (de transferência) do ticket
       const bB = await daBase(chamar, x.nf), rdBase = String(bB.rd || "").trim(), temRdBase = !!rdBase && !/^(sem\b|-$|n\/?a$)/i.test(rdBase);
-      let alvo = (temRdBase ? rdBase : null) || tk.redesp || tk.transp || null, semAlvo = null;
+      // sem 360 (08/12): redespacho da base, senão a transportadora da planilha; nenhuma = erro (verificar à mão)
+      let alvo = (temRdBase ? rdBase : null) || tk.redesp || tk.transp || (SEM_360 ? String(x.transp_pedido || "").trim() || null : null) || null, semAlvo = null;
       if (temRdBase && rdBase !== (tk.redesp || tk.transp)) soma("redespacho da base no lugar do ticket");
       // Brenda 03/12: mesma regra da Conferência SSW — séries 35/36: DLOG, Zarpelog e TSL só fazem first mile (drop) → o rastreio delas não vale
       // (exceção TSL com entrega no RJ); usa o redespacho da base; sem redespacho = verificar à mão
@@ -373,7 +376,7 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
       }
       let rastreio = alvo ? await rastrear({ ...x, transp_pedido: alvo }, R) : { situacao: null, fonte: null, sem_transp: true, ...(semAlvo ? { sem_alvo: semAlvo } : {}) };
       if (alvo) rastreio = outraTransp(ajustaRaj(await ajustaFm(chamar, rastreio, x, soma), alvo, x, soma), alvo, soma);
-      rastreio.alvo = alvo; rastreio.alvo_e_redesp = !!(temRdBase || tk.redesp); rastreio.alvo_fonte = temRdBase ? "redespacho da base" : tk.redesp ? "redespacho do ticket" : "transportadora do ticket"; rastreio.regra = "0412"; rastreio.transp_ticket = tk.transp; rastreio.redesp_ticket = tk.redesp;
+      rastreio.alvo = alvo; rastreio.alvo_e_redesp = !!(temRdBase || tk.redesp); rastreio.alvo_fonte = temRdBase ? "redespacho da base" : tk.redesp ? "redespacho do ticket" : tk.transp ? "transportadora do ticket" : "transportadora da planilha"; rastreio.regra = "0412"; rastreio.transp_ticket = tk.transp; rastreio.redesp_ticket = tk.redesp;
       if (!rastreio.transp && alvo && rastreio.fonte && !/^(sem cte|sem nf|sem permissao)$/.test(rastreio.situacao || "")) rastreio.transp = alvo;
       const pt = await lerPortal(p, x.nf, R);
       let print_path = x.print_path, print_rastreio = x.print_rastreio || null;
@@ -398,12 +401,12 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
     } catch (e) { soma("erro"); log("  erro:", String(e.message).split("\n")[0].replace(/\d{4,}/g, "#").slice(0, 120)); }
   }
   log("barrar: " + Object.entries(cont).map(([k, v]) => `${k} ${v}`).join(" · "));
-  if (autoN && M.PAUSA_360) log(`barrar: ${autoN} caso(s) aprovados pelo robô ficam para a Logística marcar no portal e no 360 (360 pausado)`);
-  else if (autoN) { log(`barrar: aplicando no portal os ${autoN} caso(s) aprovados pelo robô (entregue ou segregado Dominalog/Flog)`); await aplicarBarrar({ chamar, log, ctx, soAuto: true }); }
+  if (autoN) { log(`barrar: aplicando no portal os ${autoN} caso(s) aprovados pelo robô (entregue ou segregado Dominalog/Flog)`); await aplicarBarrar({ chamar, log, ctx, soAuto: true }); }
 }
 
 // Aplica no portal só o que alguém da Logística aprovou no painel (decisao preenchida)
 export async function aplicarBarrar({ chamar, log, ctx, soTicket = false, soAuto = false, soLink = false }) {
+  if (soTicket && SEM_360) { log("barrar-ticket: o Barrar não comenta mais no 360 (Brenda 08/12)."); return; }
   if (soTicket) {
     // notas que já foram clicadas no portal (feito, ou "continua na lista" que a Brenda confirmou que deu certo) e sem prints no ticket
     const L = await chamar("barrar_entrega?select=nf,ticket,decisao,decisao_opcao,decisao_motivo,decisao_por,print_path,print_rastreio,rastreio,portal_status,portal_msg&na_planilha=eq.true&decisao=in.(barrar,nao_barrar)&portal_status=not.is.null&or=(ticket_status.is.null,ticket_status.eq.erro)&limit=100");
@@ -439,7 +442,7 @@ export async function aplicarBarrar({ chamar, log, ctx, soTicket = false, soAuto
   L.splice(0, L.length, ...L.filter(pode));
   log(`barrar-portal: ${L.length} nota(s) aprovadas para o portal`);
   if (!L.length) return;
-  const p = await entrarPortal(ctx, log); await abrirBarrar(p, log);
+  const p = await entrarPortal(ctx, log, undefined, true); await abrirBarrar(p, log);   // Brenda 08/12: o portal pode, o 360 não
   // 28/11: o campo "Filtrar por nota" não respondia (16 erros de locator.fill Timeout): espera o campo, recarrega se preciso e mostra o que tem na tela
   const SEL_FILTRO = "input[placeholder^='Filtrar por nota'], input[placeholder*='nota' i]";
   const campoOk = async () => { const f = p.locator(SEL_FILTRO).first(); await f.waitFor({ state: "visible", timeout: 20000 }).catch(() => {}); return (await f.count()) && (await f.isEditable().catch(() => false)); };
@@ -504,7 +507,7 @@ export async function aplicarBarrar({ chamar, log, ctx, soTicket = false, soAuto
       await grava(x.nf, "erro", /Timeout/i.test(m0) ? "O portal não respondeu (tempo esgotado): tento de novo na próxima rodada." : m0.slice(0, 200)).catch(() => {}); await p.keyboard.press("Escape").catch(() => {});
       if (/Timeout/i.test(m0)) { await p.reload({ timeout: 30000 }).catch(() => {}); await p.waitForTimeout(3000); await abrirBarrar(p, log).catch(() => {}); } }
   }
-  for (const x of paraComentar)
+  if (!SEM_360) for (const x of paraComentar)
     await comentar(x).then(() => soma("prints no ticket")).catch(async (e) => { soma("prints no ticket: erro"); await chamar(`barrar_entrega?nf=eq.${encodeURIComponent(x.nf)}`, "PATCH", { ticket_status: "erro", ticket_msg: String(e.message).split("\n")[0].slice(0, 200), ticket_em: new Date().toISOString() }).catch(() => {}); });
   log("barrar-portal: " + Object.entries(cont).map(([k, v]) => `${k} ${v}`).join(" · "));
 }
