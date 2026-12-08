@@ -10,7 +10,7 @@
 import { chromium } from "playwright";
 import { entrarMulti360, olharTicket, fazerTicket, PAUSA_360 } from "./multi360.mjs";
 import { createHash, createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { entrarSupabase, pegarIntelipost, resultadoIntelipost, lerEstado, gravarEstado, umPedidoParaOlhar, pegarTroca, resultadoTroca, ultimaTrocaComErro, trocaDoTicket, chamar } from "./supa.mjs";
+import { entrarSupabase, pegarIntelipost, resultadoIntelipost, lerEstado, gravarEstado, umPedidoParaOlhar, pegarTroca, resultadoTroca, ultimaTrocaComErro, trocaDoTicket, chamar, subirArquivo } from "./supa.mjs";
 
 const MODO = (process.env.MODO || "diag").toLowerCase();
 const BASE = (process.env.INTELIPOST_URL || "https://secure.intelipost.com.br").replace(/\/$/, "");
@@ -1291,7 +1291,8 @@ try {
     }
     // troca de notas: cada ticket já diz se é teste ou real (quem pediu no painel escolheu)
     // Brenda 07/12: 360 pausado → troca de notas fica na fila (sem mexer na Intelipost nem no 360) até liberar
-    const trocas = PAUSA_360 ? (log("Troca de notas: 360 pausado (Brenda 07/12), ficam na fila."), []) : await pegarTroca(20).catch((e) => { log("Troca de notas:", e.message.split("\n")[0]); return []; });
+    // Brenda 08/12: com o 360 pausado o robô faz TODO o ajuste na Intelipost e deixa o print no painel; a ação no ticket do 360 é dela
+    const trocas = await pegarTroca(20).catch((e) => { log("Troca de notas:", e.message.split("\n")[0]); return []; });
     if (trocas.length) log(`${trocas.length} troca(s) de nota na passagem.`);
     let tOk = 0, tErro = 0, multi = null;
     for (const job of trocas) {
@@ -1306,7 +1307,11 @@ try {
           r = serie4(job) ? await soPrint(job) : await fazerTroca({ ...job, robo_modo: modoJob });
         }
         let msgTicket = "";
-        try {   // etapas 6 e 7 no Multi360
+        if (PAUSA_360) {   // 360 pausado: guarda o print no painel (bucket barrar) e NÃO abre o 360
+          try { const { readFileSync } = await import("node:fs"); const cam = `troca-${job.ticket}-${Date.now()}.png`; await subirArquivo("barrar", cam, readFileSync(r.print)); r.passos.print_arq = cam; r.passos.print_em = new Date().toISOString(); }
+          catch (e3) { log("Print para o painel:", String(e3.message).split("\n")[0].slice(0, 120)); }
+          msgTicket = modoJob === "real" ? ` 360: a ação no ticket ("Informações atualizadas na Intelipost?") fica com a Logística${r.passos.print_arq ? ", o print está no painel" : " (não consegui guardar o print)"}.` : "";
+        } else try {   // etapas 6 e 7 no Multi360
           if (!multi) multi = await entrarMulti360(ctx, log);
           const t6 = await fazerTicket(multi, job.ticket, r.print, modoJob === "real", log);
           if (modoJob === "real") { r.passos[6] = true; r.passos[7] = true; }
