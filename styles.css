@@ -1833,3 +1833,6 @@ body[data-perfil="sac"] .conta-menu [data-flog-cte], body[data-perfil="sac"] .co
 .it-tok { display: flex; gap: 8px; align-items: center; margin-top: 6px; } .it-tok code { background: #fff; border: 1px solid var(--borda); border-radius: 6px; padding: 4px 8px; overflow-wrap: anywhere; }
 .it-code { background: #0d2240; color: #e5edf8; border-radius: 8px; padding: 12px 14px; font-size: 12px; overflow: auto; max-height: 420px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .it-ok { color: #15803d; font-weight: 600; } .it-rev { color: #b91c1c; }
+
+.nl-360{background:#fff7e0;border:1px solid #f2c94c;border-radius:6px;padding:6px 8px;font-size:12px;margin-bottom:4px;color:#5c4400}
+@media (prefers-color-scheme: dark){.nl-360{background:#3a2f10;color:#f5e2a8;border-color:#8a6d1f}}

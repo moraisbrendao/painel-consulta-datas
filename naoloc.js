@@ -30,7 +30,11 @@
   // 28/11 (Brenda: "tem coisa de dias anteriores na fila"): o robô mandou para o Barrar e o ticket VOLTOU para Nota não localizada
   // (no Barrar marcaram "Sem Emissão em Sistema / Material Não Recebido" ou a transportadora disse que não recebeu). O robô não manda de novo.
   const voltou = (x) => x.na_planilha && x.acao_status === "feito" && ["voltar_barrar", "entregue"].includes(x.acao) && info && info.enviado_em && Date.parse(info.enviado_em) > Date.parse(x.acao_em) + 36e5;
+  // Brenda 08/12: 360 pausado → o robô só confere o rastreio e deixa o print; a ação no ticket é da Logística ("✓ Fiz no 360")
+  const ACOES360 = ["voltar_barrar", "entregue", "cancelar"];
+  const fazer360 = (x) => x.na_planilha && !x.acao_status && !x.segurar && ACOES360.includes(x.sugestao);
   const CARDS = [
+    ["fazer360", "Fazer no 360", "rastreio conferido, falta a ação no ticket", "ambar", fazer360],
     ["voltou", "↩ Voltou do barrar", "rastreio tem CT-e, mas no barrar disseram que não recebeu: cobrar a transportadora", "vermelho", (x) => voltou(x)],
     ["fila", "Na fila", "notas da última planilha", "", (x) => x.na_planilha],
     ["voltar_barrar", "Voltar para o barrar", "está no rastreio", "azul", (x) => x.na_planilha && x.sugestao === "voltar_barrar"],
@@ -57,6 +61,8 @@
   }
   const passa = (x) => { const c = CARDS.find((k) => k[0] === card); if (c && !c[4](x)) return false; const q = norm(busca).split(/[\s,;]+/).filter(Boolean); return !q.length || q.some((b) => norm(x.nf).includes(b) || norm(x.ticket).includes(b) || norm(x.transp_pedido).includes(b)); };
   function acaoTxt(x) {
+    if (fazer360(x)) { const bt = x.sugestao === "cancelar" ? "Seguir cancelamento" : "Voltar para barrar";
+      return `<div class="nl-360"><b>Falta você no 360:</b> Comentário Interno "${esc(x.sugestao === "cancelar" ? "Pedido não localizado em rastreio" : x.sugestao === "entregue" ? "Pedido entregue conforme rastreio" : "Pedido localizado em rastreio")}"${x.sugestao !== "cancelar" && x.print_rastreio ? " com o print do rastreio" : ""} → Executar ação no ticket → <b>${bt}</b>.</div><button type="button" class="bt-s nl-fiz" data-nf="${esc(x.nf)}">✓ Fiz no 360</button>`; }
     if (!x.acao_status) return x.segurar ? `<span class="chip cinza">segurada</span>` : "";
     const nome = (SUG[x.acao] || [, x.acao])[1];
     if (voltou(x)) return `<span class="chip vermelho">↩ Voltou do barrar</span><div class="s">mandei para o barrar em ${hora(x.acao_em)}, mas o ticket voltou para esta fila (no barrar: "Sem Emissão / Material Não Recebido"). O rastreio mostra CT-e: cobrar a transportadora. Não mando de novo.</div>`;
@@ -102,6 +108,10 @@
     const pr = e.target.closest(".nl-print"); if (pr) { e.preventDefault();
       try { let u = urls.get(pr.dataset.p); if (!u) { const { data, error } = await sb().storage.from("barrar").createSignedUrl(pr.dataset.p, 3600); if (error) throw error; u = data.signedUrl; urls.set(pr.dataset.p, u); } window.open(u, "_blank", "noopener"); }
       catch (err) { toast("Não consegui abrir o print: " + (err.message || err), true); } return; }
+    const fz = e.target.closest(".nl-fiz"); if (fz) { const x = L.find((y) => y.nf === fz.dataset.nf); if (!x) return;
+      const email = (((await sb().auth.getSession()).data.session || {}).user || {}).email || null;
+      const { error } = await sb().from("nao_localizada").update({ acao: x.sugestao, acao_status: "feito", acao_msg: `feito à mão no 360 por ${email || "Logística"}`, acao_em: new Date().toISOString() }).eq("nf", x.nf);
+      if (error) return toast("Não consegui salvar: " + error.message, true); toast("Marcado como feito."); carregar(); return; }
     const vi = e.target.closest(".nl-visto"); if (vi) {
       const email = (((await sb().auth.getSession()).data.session || {}).user || {}).email || null;
       const { error } = await sb().from("nao_localizada").update({ cte_visto_por: email, cte_visto_em: new Date().toISOString() }).eq("nf", vi.dataset.nf);
