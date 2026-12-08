@@ -1103,6 +1103,39 @@ ${extra}
   });
 
   // exportar o que está na lista
+  const linhasPrev = (lista) => lista.map((p) => { const t = p._t || {}; return [p.pedido, p.nf, p.canal, p.transportadora, p.cidade, p.uf, p.micro_status, (respDe(p.micro_status) || { nome: PENDENTE }).nome, ((t) => (t && filasDe(t).length > 1 ? filasTxt(t) : FILTROS.tk(p)))(ticketsInfo && ticketDe(p)), p._parado,
+      br(p.prev_original), br(p.prev_atual), br((ssw.get(p.pedido) || {}).previsao), sswClasse(p), p._dias, br(t.nova_data), t.observacao, t.atualizado_por,
+      t.atualizado_em ? new Date(t.atualizado_em).toLocaleString("pt-BR") : "", p.comentario_360, p.qtd_tickets, p.link_rastreio]; });
+  // Excel por cidades (Brenda 08/12: comunicado de prazo adicional da Flog para 40 cidades de SP): TODOS os pedidos em aberto
+  // da base dessas cidades, no padrão do Exportar; abas Resumo, Todas, uma por transportadora. Linha "UF: SP" limita o estado.
+  const CID_FLOG = "UF: SP\nAlambari\nAlumínio\nAnhembi\nAraçariguama\nAraçoiaba da Serra\nBofete\nBoituva\nCaieiras\nCajamar\nCampo Limpo Paulista\nCapela do Alto\nCerquilho\nCesário Lange\nConchas\nFrancisco Morato\nFranco da Rocha\nGuareí\nIbiúna\nIperó\nItapetininga\nJumirim\nLaranjal Paulista\nMairinque\nPardinho\nPereiras\nPiedade\nPilar do Sul\nPorangaba\nPorto Feliz\nQuadra\nSalto de Pirapora\nSantana de Parnaíba\nSão Miguel Arcanjo\nSão Roque\nSarapuí\nTapiraí\nTatuí\nTietê\nTorre de Pedra\nVárzea Paulista";
+  $("btn-exp-cidades") && $("btn-exp-cidades").addEventListener("click", () => {
+    let txt = null; try { txt = localStorage.getItem("painel.expCidades"); } catch (_) {}
+    txt = prompt("Cidades (uma por linha ou separadas por vírgula). Uma linha \"UF: SP\" limita ao estado.", txt || CID_FLOG.replace(/\n/g, ", "));
+    if (!txt) return; try { localStorage.setItem("painel.expCidades", txt); } catch (_) {}
+    const partes = txt.split(/[\n,;]+/).map((t) => t.trim()).filter(Boolean);
+    const ufL = partes.find((t) => /^UF\s*:/i.test(t)), uf = ufL ? norm(ufL.split(":")[1]) : "";
+    const cids = new Map(partes.filter((t) => !/^UF\s*:/i.test(t)).map((c) => [norm(c), c]));
+    if (!cids.size) return toast("Nenhuma cidade informada.", true);
+    const L = base.filter((p) => cids.has(norm(p.cidade)) && (!uf || norm(p.uf) === uf)).sort((a, b) => String(a.transportadora || "").localeCompare(String(b.transportadora || ""), "pt-BR") || String(a.cidade || "").localeCompare(String(b.cidade || ""), "pt-BR"));
+    if (!L.length) return toast("Nenhum pedido em aberto nessas cidades.", true);
+    const cab = ["Pedido Intelipost", "NF", "Canal", "Transportadora", "Cidade", "UF", "Micro status", "Responsável", "Fila(s) do ticket", "Dias sem movimento", "Prometido ao cliente",
+      "Previsão Intelipost atual", "Previsão SSW", "Conferência SSW", "Dias para vencer", "Nova data", "Observação", "Atualizado por", "Atualizado em", "Comentário 360", "Tickets SAC", "Rastreio"];
+    const wb = XLSX.utils.book_new(), aba = (nome, lista) => { const ws = XLSX.utils.aoa_to_sheet([cab].concat(linhasPrev(lista))); ws["!cols"] = cab.map((c, i) => ({ wch: [32, 12, 14, 20][i] || 16 })); XLSX.utils.book_append_sheet(wb, ws, nome); };
+    const porT = new Map(); L.forEach((p) => { const k = p.transportadora || "(sem transportadora)"; if (!porT.has(k)) porT.set(k, []); porT.get(k).push(p); });
+    const venc = (p) => !!p._atrasoG;
+    const res = [["Cidade", "UF", "Pedidos em aberto", "Já vencidos", ...[...porT.keys()]]];
+    const porC = new Map(); L.forEach((p) => { const k = `${p.cidade}|${p.uf}`; if (!porC.has(k)) porC.set(k, []); porC.get(k).push(p); });
+    [...cids.values()].forEach((c) => { const ks = [...porC.keys()].filter((k) => norm(k.split("|")[0]) === norm(c)); const ps = ks.flatMap((k) => porC.get(k));
+      res.push([c, uf || [...new Set(ps.map((p) => p.uf))].join(", "), ps.length, ps.filter(venc).length, ...[...porT.keys()].map((t) => ps.filter((p) => (p.transportadora || "(sem transportadora)") === t).length)]); });
+    res.push(["Total", "", L.length, L.filter(venc).length, ...[...porT.values()].map((v) => v.length)]);
+    const wr = XLSX.utils.aoa_to_sheet(res); wr["!cols"] = res[0].map((c, i) => ({ wch: i === 0 ? 24 : 14 })); XLSX.utils.book_append_sheet(wb, wr, "Resumo");
+    aba("Todas", L);
+    const usados = new Set(["Resumo", "Todas"]);
+    [...porT.entries()].sort((a, b) => b[1].length - a[1].length).forEach(([t, ps]) => { let n = String(t).replace(/[\\/?*\[\]:]/g, " ").slice(0, 31).trim() || "Sem nome"; let k = 2; while (usados.has(n)) n = n.slice(0, 28) + " " + k++; usados.add(n); aba(n, ps); });
+    XLSX.writeFile(wb, `pedidos_em_aberto_por_cidade_${hojeISO()}.xlsx`);
+    toast(`${L.length} pedidos em aberto em ${new Set(L.map((p) => norm(p.cidade))).size} das ${cids.size} cidades.`);
+  });
   $("btn-exportar").addEventListener("click", () => {
     const cab = ["Pedido Intelipost", "NF", "Canal", "Transportadora", "Cidade", "UF", "Micro status", "Responsável", "Fila(s) do ticket", "Dias sem movimento", "Prometido ao cliente",
       "Previsão Intelipost atual", "Previsão SSW", "Conferência SSW", "Dias para vencer", "Nova data", "Observação", "Atualizado por", "Atualizado em", "Comentário 360", "Tickets SAC", "Rastreio"];
