@@ -234,9 +234,13 @@
     const n = C.filter(([, x]) => x.portal_status !== "feito" && (rasc.has(x.nf) ? rasc.get(x.nf).v : x.decisao)).length;
     const b = box.querySelector(".br-an-enviar"); if (b) { b.textContent = `Aprovar decisões (${n})`; b.disabled = !n; }
   }
+  // baixa um print do bucket "barrar" com nome de arquivo (para anexar no 360)
+  window.__baixarPrint = async (cam, nome) => { try { const { data, error } = await sb().storage.from("barrar").download(cam); if (error) throw error;
+    const u = URL.createObjectURL(data), a = document.createElement("a"); a.href = u; a.download = nome || cam.split("/").pop(); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
+    catch (err) { toast("Não consegui baixar o print: " + (err.message || err), true); } };
   const PAUSA_360 = true;   // Brenda 08/12: robô só confere; a Logística marca no portal e comenta no 360 ("✓ Fiz no portal e no 360")
   const OPS = { barrar: "✓ Barrar (Confirmar Bloqueio → Salvar)", nao_barrar: "✗ Não barrar" };
-  const fazerMao = (x) => PAUSA_360 && x.decisao && x.portal_status !== "feito" ? `<div class="nl-360"><b>Falta você:</b> no portal › Barrar Entregas, NF ${esc(x.nf)} → ${OPS[x.decisao] || esc(x.decisao)}${x.decisao === "nao_barrar" ? ` · opção <b>${esc(x.decisao_opcao || "")}</b>${x.decisao_motivo ? ` · motivo "${esc(x.decisao_motivo)}"` : ""}` : ""}. No 360${x.ticket ? ` (ticket ${esc(x.ticket)})` : ""}: Comentário Interno com ${[x.print_rastreio && "o print do rastreio", x.print_path && "o print da anotação"].filter(Boolean).join(" e ") || "os prints"}.</div><button type="button" class="bt-s br-fiz" data-nf="${esc(x.nf)}">✓ Fiz no portal e no 360</button>` : "";
+  const fazerMao = (x) => PAUSA_360 && x.decisao && x.portal_status !== "feito" ? `<div class="nl-360"><b>Falta você:</b> no portal › Barrar Entregas, NF ${esc(x.nf)} → ${OPS[x.decisao] || esc(x.decisao)}${x.decisao === "nao_barrar" ? ` · opção <b>${esc(x.decisao_opcao || "")}</b>${x.decisao_motivo ? ` · motivo "${esc(x.decisao_motivo)}"` : ""}` : ""}. No 360${x.ticket ? ` (ticket ${esc(x.ticket)})` : ""}: Comentário Interno com ${[x.print_rastreio && "o print do rastreio", x.print_path && "o print da anotação"].filter(Boolean).join(" e ") || "os prints"}.<div class="nl-360-bts">${x.print_rastreio ? `<button type="button" class="bt-s br-baixar" data-p="${esc(x.print_rastreio)}" data-n="rastreio-${esc(x.nf)}.png">⬇ Print do rastreio</button>` : ""}${x.print_path ? `<button type="button" class="bt-s br-baixar" data-p="${esc(x.print_path)}" data-n="anotacao-${esc(x.nf)}.png">⬇ Print da anotação</button>` : ""}${!x.print_rastreio && !x.print_path ? `<span class="s">sem print guardado para esta nota</span>` : ""}</div></div><button type="button" class="bt-s br-fiz" data-nf="${esc(x.nf)}">✓ Fiz no portal e no 360</button>` : "";
   function linha(x) {
     const r = x.rastreio || {}, p = x.portal || {};
     const rast = !x.conferido_em ? `<span class="s">o robô ainda não olhou</span>`
@@ -296,6 +300,7 @@
   });
   $("br-desfazer").addEventListener("click", async () => { await salvarDecisao(L.filter(passa).filter((x) => marcadas.has(x.nf)).map((x) => x.nf), null); marcadas.clear(); desenhar(); });
   document.addEventListener("click", async (e) => {
+    const bx = e.target.closest(".br-baixar"); if (bx) { e.preventDefault(); return window.__baixarPrint(bx.dataset.p, bx.dataset.n); }
     const fz = e.target.closest(".br-fiz"); if (!fz) return; const x = L.find((y) => y.nf === fz.dataset.nf); if (!x) return;
     const email = (((await sb().auth.getSession()).data.session || {}).user || {}).email || null, agora = new Date().toISOString(), msg = `feito à mão por ${email || "Logística"}`;
     const campos = { portal_status: "feito", portal_msg: msg, portal_em: agora, ticket_status: "feito", ticket_msg: msg };

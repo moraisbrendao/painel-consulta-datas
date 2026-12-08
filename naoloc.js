@@ -62,7 +62,7 @@
   const passa = (x) => { const c = CARDS.find((k) => k[0] === card); if (c && !c[4](x)) return false; const q = norm(busca).split(/[\s,;]+/).filter(Boolean); return !q.length || q.some((b) => norm(x.nf).includes(b) || norm(x.ticket).includes(b) || norm(x.transp_pedido).includes(b)); };
   function acaoTxt(x) {
     if (fazer360(x)) { const bt = x.sugestao === "cancelar" ? "Seguir cancelamento" : "Voltar para barrar";
-      return `<div class="nl-360"><b>Falta você no 360:</b> Comentário Interno "${esc(x.sugestao === "cancelar" ? "Pedido não localizado em rastreio" : x.sugestao === "entregue" ? "Pedido entregue conforme rastreio" : "Pedido localizado em rastreio")}"${x.sugestao !== "cancelar" && x.print_rastreio ? " com o print do rastreio" : ""} → Executar ação no ticket → <b>${bt}</b>.</div><button type="button" class="bt-s nl-fiz" data-nf="${esc(x.nf)}">✓ Fiz no 360</button>`; }
+      return `<div class="nl-360"><b>Falta você no 360:</b> Comentário Interno "${esc(x.sugestao === "cancelar" ? "Pedido não localizado em rastreio" : x.sugestao === "entregue" ? "Pedido entregue conforme rastreio" : "Pedido localizado em rastreio")}"${x.sugestao !== "cancelar" && x.print_rastreio ? " com o print do rastreio" : ""} → Executar ação no ticket → <b>${bt}</b>.${x.print_rastreio ? `<div class="nl-360-bts"><button type="button" class="bt-s nl-baixar" data-p="${esc(x.print_rastreio)}" data-n="rastreio-${esc(x.nf)}.png">⬇ Print do rastreio</button></div>` : ""}</div><button type="button" class="bt-s nl-fiz" data-nf="${esc(x.nf)}">✓ Fiz no 360</button>`; }
     if (!x.acao_status) return x.segurar ? `<span class="chip cinza">segurada</span>` : "";
     const nome = (SUG[x.acao] || [, x.acao])[1];
     if (voltou(x)) return `<span class="chip vermelho">↩ Voltou do barrar</span><div class="s">mandei para o barrar em ${hora(x.acao_em)}, mas o ticket voltou para esta fila (no barrar: "Sem Emissão / Material Não Recebido"). O rastreio mostra CT-e: cobrar a transportadora. Não mando de novo.</div>`;
@@ -108,6 +108,9 @@
     const pr = e.target.closest(".nl-print"); if (pr) { e.preventDefault();
       try { let u = urls.get(pr.dataset.p); if (!u) { const { data, error } = await sb().storage.from("barrar").createSignedUrl(pr.dataset.p, 3600); if (error) throw error; u = data.signedUrl; urls.set(pr.dataset.p, u); } window.open(u, "_blank", "noopener"); }
       catch (err) { toast("Não consegui abrir o print: " + (err.message || err), true); } return; }
+    const bx = e.target.closest(".nl-baixar"); if (bx) { e.preventDefault(); try { const { data, error } = await sb().storage.from("barrar").download(bx.dataset.p); if (error) throw error;
+      const u = URL.createObjectURL(data), a = document.createElement("a"); a.href = u; a.download = bx.dataset.n; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
+      catch (err) { toast("Não consegui baixar o print: " + (err.message || err), true); } return; }
     const fz = e.target.closest(".nl-fiz"); if (fz) { const x = L.find((y) => y.nf === fz.dataset.nf); if (!x) return;
       const email = (((await sb().auth.getSession()).data.session || {}).user || {}).email || null;
       const { error } = await sb().from("nao_localizada").update({ acao: x.sugestao, acao_status: "feito", acao_msg: `feito à mão no 360 por ${email || "Logística"}`, acao_em: new Date().toISOString() }).eq("nf", x.nf);

@@ -1836,3 +1836,4 @@ body[data-perfil="sac"] .conta-menu [data-flog-cte], body[data-perfil="sac"] .co
 
 .nl-360{background:#fff7e0;border:1px solid #f2c94c;border-radius:6px;padding:6px 8px;font-size:12px;margin-bottom:4px;color:#5c4400}
 @media (prefers-color-scheme: dark){.nl-360{background:#3a2f10;color:#f5e2a8;border-color:#8a6d1f}}
+.nl-360-bts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
