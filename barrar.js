@@ -85,7 +85,7 @@
     $("br-todos").checked = V.length > 0 && V.every((x) => marcadas.has(x.nf));
     desenharEnvios(); desenharErroTransp();
     const aprov = L.filter((x) => x.decisao && (!x.portal_status || (x.portal_status === "erro" && /não está mais na lista/i.test(x.portal_msg || "")))).length;   // "não está na lista" tenta de novo (26/11)
-    $("br-portal").textContent = `Mandar para o portal (${aprov})`; $("br-portal").disabled = !aprov;
+    $("br-portal").textContent = `Mandar para o portal (${aprov})`; $("br-portal").disabled = !aprov; $("br-portal").hidden = PAUSA_360;
   }
   // "Erro: verificar" = rastreio sem devolução/entrega e sem anotação: a transportadora não atuou.
   // Quadrinhos por transportadora (a do ticket 360: redespacho, senão a transportadora; senão a do pedido) com Excel e mensagem para o WhatsApp.
@@ -234,6 +234,9 @@
     const n = C.filter(([, x]) => x.portal_status !== "feito" && (rasc.has(x.nf) ? rasc.get(x.nf).v : x.decisao)).length;
     const b = box.querySelector(".br-an-enviar"); if (b) { b.textContent = `Aprovar decisões (${n})`; b.disabled = !n; }
   }
+  const PAUSA_360 = true;   // Brenda 08/12: robô só confere; a Logística marca no portal e comenta no 360 ("✓ Fiz no portal e no 360")
+  const OPS = { barrar: "✓ Barrar (Confirmar Bloqueio → Salvar)", nao_barrar: "✗ Não barrar" };
+  const fazerMao = (x) => PAUSA_360 && x.decisao && x.portal_status !== "feito" ? `<div class="nl-360"><b>Falta você:</b> no portal › Barrar Entregas, NF ${esc(x.nf)} → ${OPS[x.decisao] || esc(x.decisao)}${x.decisao === "nao_barrar" ? ` · opção <b>${esc(x.decisao_opcao || "")}</b>${x.decisao_motivo ? ` · motivo "${esc(x.decisao_motivo)}"` : ""}` : ""}. No 360${x.ticket ? ` (ticket ${esc(x.ticket)})` : ""}: Comentário Interno com ${[x.print_rastreio && "o print do rastreio", x.print_path && "o print da anotação"].filter(Boolean).join(" e ") || "os prints"}.</div><button type="button" class="bt-s br-fiz" data-nf="${esc(x.nf)}">✓ Fiz no portal e no 360</button>` : "";
   function linha(x) {
     const r = x.rastreio || {}, p = x.portal || {};
     const rast = !x.conferido_em ? `<span class="s">o robô ainda não olhou</span>`
@@ -243,7 +246,7 @@
     const sug = x.sugestao ? `<span class="chip ${x.sugestao === "barrar" ? "verde" : x.sugestao === "nao_barrar" ? "vermelho" : "ambar"}">${SUG[x.sugestao]}</span>${x.sugestao_opcao ? `<div class="s">${esc(x.sugestao_opcao)}</div>` : ""}${x.sugestao_motivo ? `<div class="s">${esc(x.sugestao_motivo)}</div>` : ""}` : "";
     const travado = !!x.portal_status && x.portal_status === "feito";
     const dec = celDec(x);
-    const port = x.portal_status === "feito" ? `<span class="chip verde">✓ Feito</span><div class="s">${esc(x.portal_msg || "")} ${hora(x.portal_em)}</div>` : reenvio(x) ? `<span class="s">na próxima ida ao portal (o robô procura de novo)</span>` : x.portal_status === "erro" ? `<span class="txt-vermelho">⚠ ${esc(x.portal_msg || "erro")}</span>` : x.decisao ? `<span class="s">na próxima ida ao portal</span>` : "";
+    const port = fazerMao(x) ? fazerMao(x) : x.portal_status === "feito" ? `<span class="chip verde">✓ Feito</span><div class="s">${esc(x.portal_msg || "")} ${hora(x.portal_em)}</div>` : reenvio(x) ? `<span class="s">na próxima ida ao portal (o robô procura de novo)</span>` : x.portal_status === "erro" ? `<span class="txt-vermelho">⚠ ${esc(x.portal_msg || "erro")}</span>` : x.decisao ? `<span class="s">na próxima ida ao portal</span>` : "";
     return `<tr><td><input type="checkbox" class="br-sel" data-nf="${esc(x.nf)}"${marcadas.has(x.nf) ? " checked" : ""}${travado ? " disabled" : ""}></td>
       <td><b>${esc(x.nf)}</b>${x.ticket ? `<div><a href="https://appv2.360multi.com/tickets/${encodeURIComponent(x.ticket)}" target="_blank" rel="noopener noreferrer">#${esc(x.ticket)}</a></div>` : ""}${x.status_intelipost ? `<div class="s">${esc(x.status_intelipost)}</div>` : ""}</td>
       <td>${tp}</td><td>${rast}${x.print_rastreio ? `<div><a href="#" class="br-print" data-p="${esc(x.print_rastreio)}">ver print do rastreio</a></div>` : ""}</td><td>${an}</td><td>${sug}</td><td>${dec}</td><td>${port}${x.ticket_status === "feito" ? `<div class="s">✓ prints no ticket (comentário interno)</div>` : x.ticket_status === "erro" ? `<div class="s txt-vermelho">⚠ ticket: ${esc(x.ticket_msg || "erro")}</div>` : ""}</td></tr>`;
@@ -292,6 +295,13 @@
     marcadas.clear(); desenhar(); toast(`${comSug.length} aprovada(s).`);
   });
   $("br-desfazer").addEventListener("click", async () => { await salvarDecisao(L.filter(passa).filter((x) => marcadas.has(x.nf)).map((x) => x.nf), null); marcadas.clear(); desenhar(); });
+  document.addEventListener("click", async (e) => {
+    const fz = e.target.closest(".br-fiz"); if (!fz) return; const x = L.find((y) => y.nf === fz.dataset.nf); if (!x) return;
+    const email = (((await sb().auth.getSession()).data.session || {}).user || {}).email || null, agora = new Date().toISOString(), msg = `feito à mão por ${email || "Logística"}`;
+    const campos = { portal_status: "feito", portal_msg: msg, portal_em: agora, ticket_status: "feito", ticket_msg: msg };
+    const { error } = await sb().from("barrar_entrega").update(campos).eq("nf", x.nf);
+    if (error) return toast("Não consegui salvar: " + error.message, true); Object.assign(x, campos); desenhar(); toast("Marcado como feito.");
+  });
   document.addEventListener("click", async (e) => {
     const a = e.target.closest(".br-print"); if (!a || !(e.target.closest("#br-linhas") || e.target.closest("#br-erro-transp"))) return; e.preventDefault();
     try { let u = urls.get(a.dataset.p); if (!u) { const { data, error } = await sb().storage.from("barrar").createSignedUrl(a.dataset.p, 3600); if (error) throw error; u = data.signedUrl; urls.set(a.dataset.p, u); } window.open(u, "_blank", "noopener"); }

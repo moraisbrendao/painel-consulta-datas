@@ -6,8 +6,9 @@ const mascara = (t) => String(t ?? "").replace(/\d/g, "#").replace(/\s+/g, " ").
 
 // Brenda 28/11: o Barrar passa a usar o usuário do Eduardo (MULTI360_EMAIL_EDUARDO/SENHA) no portal e no 360
 export const CRED_EDU = () => (process.env.MULTI360_EMAIL_EDUARDO && process.env.MULTI360_SENHA_EDUARDO ? { email: process.env.MULTI360_EMAIL_EDUARDO, senha: process.env.MULTI360_SENHA_EDUARDO, nome: "Eduardo" } : undefined);
-export async function entrarPortal(ctx, log, cred) {
-  if ((await import("./multi360.mjs")).PAUSA_360) { if (log) log("Portal do 360 PAUSADO (Brenda 07/12)."); throw new Error("Portal do 360 pausado até nova ordem (Brenda 07/12)."); }
+export async function entrarPortal(ctx, log, cred, leitura = false) {
+  // Brenda 08/12: com o 360 pausado o Barrar só LÊ o portal (anotações + print); quem marca ✓/✗ é a Logística
+  if (!leitura && (await import("./multi360.mjs")).PAUSA_360) { if (log) log("Portal do 360 PAUSADO (Brenda 07/12)."); throw new Error("Portal do 360 pausado até nova ordem (Brenda 07/12)."); }
   if (cred && cred.email && cred.senha) {
     try { return await entrarPortalCom(ctx, log, cred.email, cred.senha, `usuário ${cred.nome || "informado"}`); }
     catch (e) { log(`Login do portal com o usuário ${cred.nome || "informado"} falhou (${String(e.message).split("\n")[0].slice(0, 80)}): uso o login de antes`); }
@@ -339,7 +340,7 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
   await R.carregarSenhasDB();
   const M = await import("./multi360.mjs");
   let m360 = null; try { m360 = await M.entrarMulti360(ctx, log, CRED_EDU()); } catch (e) { log("barrar: não entrei no 360:", String(e.message).slice(0, 100)); }
-  const p = await entrarPortal(ctx, log); await abrirBarrar(p, log);
+  const p = await entrarPortal(ctx, log, undefined, true); await abrirBarrar(p, log);
   // 28/11: o campo "Filtrar por nota" não respondia (16 erros de locator.fill Timeout): espera o campo, recarrega se preciso e mostra o que tem na tela
   const SEL_FILTRO = "input[placeholder^='Filtrar por nota'], input[placeholder*='nota' i]";
   const campoOk = async () => { const f = p.locator(SEL_FILTRO).first(); await f.waitFor({ state: "visible", timeout: 20000 }).catch(() => {}); return (await f.count()) && (await f.isEditable().catch(() => false)); };
@@ -397,7 +398,8 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
     } catch (e) { soma("erro"); log("  erro:", String(e.message).split("\n")[0].replace(/\d{4,}/g, "#").slice(0, 120)); }
   }
   log("barrar: " + Object.entries(cont).map(([k, v]) => `${k} ${v}`).join(" · "));
-  if (autoN) { log(`barrar: aplicando no portal os ${autoN} caso(s) aprovados pelo robô (entregue ou segregado Dominalog/Flog)`); await aplicarBarrar({ chamar, log, ctx, soAuto: true }); }
+  if (autoN && M.PAUSA_360) log(`barrar: ${autoN} caso(s) aprovados pelo robô ficam para a Logística marcar no portal e no 360 (360 pausado)`);
+  else if (autoN) { log(`barrar: aplicando no portal os ${autoN} caso(s) aprovados pelo robô (entregue ou segregado Dominalog/Flog)`); await aplicarBarrar({ chamar, log, ctx, soAuto: true }); }
 }
 
 // Aplica no portal só o que alguém da Logística aprovou no painel (decisao preenchida)
