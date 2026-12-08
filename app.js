@@ -1121,7 +1121,9 @@ ${extra}
     if (!L.length) return toast("Nenhum pedido em aberto nessas cidades.", true);
     const cab = ["Pedido Intelipost", "NF", "Canal", "Transportadora", "Cidade", "UF", "Micro status", "Responsável", "Fila(s) do ticket", "Dias sem movimento", "Prometido ao cliente",
       "Previsão Intelipost atual", "Previsão SSW", "Conferência SSW", "Dias para vencer", "Nova data", "Observação", "Atualizado por", "Atualizado em", "Comentário 360", "Tickets SAC", "Rastreio"];
-    const wb = XLSX.utils.book_new(), aba = (nome, lista) => { const ws = XLSX.utils.aoa_to_sheet([cab].concat(linhasPrev(lista))); ws["!cols"] = cab.map((c, i) => ({ wch: [32, 12, 14, 20][i] || 16 })); XLSX.utils.book_append_sheet(wb, ws, nome); };
+    cab.splice(2, 0, "Range de atrasos");   // Brenda 08/12: Pedido, NF, Range de atrasos, Canal…
+    const linhasCid = (lista) => linhasPrev(lista).map((r, k) => (r.splice(2, 0, lista[k].range_atrasos || ""), r));
+    const wb = XLSX.utils.book_new(), aba = (nome, lista) => { const ws = XLSX.utils.aoa_to_sheet([cab].concat(linhasCid(lista))); ws["!cols"] = cab.map((c, i) => ({ wch: [32, 12, 14, 20][i] || 16 })); XLSX.utils.book_append_sheet(wb, ws, nome); };
     const porT = new Map(); L.forEach((p) => { const k = p.transportadora || "(sem transportadora)"; if (!porT.has(k)) porT.set(k, []); porT.get(k).push(p); });
     const venc = (p) => !!p._atrasoG;
     const res = [["Cidade", "UF", "Pedidos em aberto", "Já vencidos", ...[...porT.keys()]]];
