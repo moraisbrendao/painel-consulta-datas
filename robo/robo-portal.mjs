@@ -15,7 +15,7 @@ const pasta = mkdtempSync(join(tmpdir(), "robo-"));
 const re = (t) => new RegExp("^\\s*" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*$", "i");
 const agora = () => new Date().toISOString();
 
-if ((await import("./multi360.mjs")).PAUSA_360) { console.log("Portal do 360 pausado até nova ordem (Brenda 07/12): a fila fica guardada."); process.exit(0); }
+// Brenda 08/12: o robô de ocorrências (Portal do Transportador) continua mesmo com o 360 pausado
 await entrarSupabase();
 const pedido = await pegarPedido();
 if (!pedido) { console.log("Nada na fila."); process.exit(0); }
