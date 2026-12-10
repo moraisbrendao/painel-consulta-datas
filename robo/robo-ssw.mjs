@@ -682,6 +682,24 @@ if (MODO === "diag-nfconf") {   // Brenda 04/12: uma NF (TRANSP = sha256 do núm
       log(`AO VIVO Formato: ${r ? `situação ${r.situacao} · evento ${r.ultimo_evento || "-"} · data ${r.data_evento || "-"} · entrega ${r.data_entrega || "-"} · previsão ${r.previsao || "-"}` : "sem resultado"}`);
       ((r && r.detalhe && r.detalhe.eventos) || []).forEach((e) => log(`   ao vivo: ${e.data} · ${e.status}`)); } }
 }
+if (MODO === "diag-uf") {   // Brenda 10/12: contagens por UF e mês de criação (TRANSP = "PR|2026-12"). Só números.
+  await entrarSupabase();
+  const [uf, mes] = String(process.env.TRANSP || "PR|2026-12").split("|").map((t) => t.trim().toUpperCase());
+  const lerChave = async (tab, cols, k) => { const out = []; for (let ult = ""; ;) { const x = await chamar(`${tab}?select=${cols}&order=${k}&limit=1000${ult ? `&${k}=gt.` + encodeURIComponent(ult) : ""}`); out.push(...x); if (x.length < 1000) break; ult = x[x.length - 1][k]; } return out; };
+  const F = new Map((await lerChave("intelipost_fechados", "pedido,status", "pedido")).map((x) => [x.pedido, String(x.status || "")]));
+  const B = (await lerChave("base_pedidos", "pedido,uf,status_intelipost,data_criacao,data_entrega", "pedido")).filter((b) => String(b.uf || "").trim().toUpperCase() === uf && String(b.data_criacao || "").slice(0, 7) === mes.toLowerCase());
+  const st = (b) => String(b.status_intelipost || "").trim();
+  const entBase = B.filter((b) => /^entregue/i.test(st(b))), canc = B.filter((b) => /^cancelado/i.test(st(b)));
+  const entIp = B.filter((b) => !/^entregue/i.test(st(b)) && /^entregue/i.test(F.get(b.pedido) || ""));
+  const comData = B.filter((b) => b.data_entrega);
+  const conta = (L) => { const m = {}; L.forEach((b) => { const k = st(b) || "(vazio)"; m[k] = (m[k] || 0) + 1; }); return JSON.stringify(Object.entries(m).sort((a, b) => b[1] - a[1])); };
+  log(`UF ${uf} · criados em ${mes}: ${B.length} pedidos na base · datas de criação ${B.map((b) => String(b.data_criacao).slice(0, 10)).sort()[0]} a ${B.map((b) => String(b.data_criacao).slice(0, 10)).sort().pop()}`);
+  log(`ENTREGUES pelo status da base: ${entBase.length} · + entregues só no arquivo da Intelipost: ${entIp.length} · TOTAL ENTREGUES ${entBase.length + entIp.length} · com data de entrega na base: ${comData.length} · cancelados ${canc.length} · em aberto ${B.length - entBase.length - entIp.length - canc.length}`);
+  log(`status na base: ${conta(B)}`);
+  const todosMes = (await lerChave("base_pedidos", "pedido,data_criacao", "pedido")).filter((b) => String(b.data_criacao || "").slice(0, 7) === mes.toLowerCase()).length;
+  log(`(todas as UFs, criados em ${mes}: ${todosMes})`);
+  process.exit(0);
+}
 if (MODO === "diag-canal") {   // Brenda 04/12: números agregados de um canal (input transp = regex do canal, padrão MADEIRA) para responder cobrança. Só contagens.
   await entrarSupabase();
   const alvo = new RegExp(process.env.TRANSP || "MADEIRA", "i"), hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
