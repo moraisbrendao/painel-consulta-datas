@@ -10,8 +10,6 @@
       "Clique em <b>Enviar Intelipost</b> e escolha o arquivo <b>transactions</b> exportado da Intelipost. Ele tira do painel o que já foi entregue ou cancelado.",
       "Clique em <b>Carregar tickets</b> e escolha o <b>detalhamento_tickets360</b> (recebido por e-mail). Ele mostra a fila do ticket de cada pedido.",
       "Quando a transportadora responder, suba a planilha no <b>Preventivo › Enviar retornos</b> (ou preencha <b>Nova data</b> e <b>Observação</b> direto na lista). O pedido sai da cobrança sozinho.",
-      "Em <b>Severino</b>, rode as filas <b>Aguardando entrega</b> e <b>Aguardando entrega AT</b> (subir o relatório do Multi360) e confira as <b>Ocorrências</b>.",
-      "Em <b>Severino › Nova previsão de entrega</b>, clique em <b>↓ Trazer do Preventivo e SSW</b>, confira, clique em <b>➕ Colocar na fila</b> e depois em <b>▶ Enviar para o robô</b>.",
       "Na <b>Conferência SSW</b>, veja o card <b>Falta atualizar a Intelipost</b> e dê baixa na Intelipost nos pedidos que já foram entregues.",
     ], "No topo aparece a data da planilha carregada. Se estiver amarelo (planilha antiga), carregue de novo. Tudo que alguém salva aparece para toda a Logística na hora."],
 
@@ -183,7 +181,7 @@
         <button id="aj-imprimir" class="btn contorno" type="button">Imprimir / PDF</button>
       </div>
     </div>
-    ${A.map(sec).join("")}`;
+    ${A.filter((x) => !["alterar", "barrar", "nl"].includes(x[0])).map(sec).join("")}`;   // Brenda 10/12: telas dos robôs fora
   const busca = el.querySelector("#aj-busca");
   busca.addEventListener("input", () => {
     const q = busca.value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
