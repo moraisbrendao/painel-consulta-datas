@@ -8,6 +8,8 @@ import XLSX from "xlsx";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+// !! Brenda 10/12 17:53: PAUSA GERAL. Robô de ocorrências no Portal do Transportador pausado até nova ordem.
+if (true) { console.log("Robô de ocorrências pausado até nova ordem (Brenda 10/12). Nada foi enviado ao portal."); process.exit(0); }
 import { entrarSupabase, pegarPedido, atualizarPedido, registrarCadastradas } from "./supa.mjs";
 
 const PORTAL = process.env.PORTAL_URL_TESTE || "https://ccp.360multi.com";

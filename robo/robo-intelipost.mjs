@@ -13,6 +13,9 @@ import { createHash, createCipheriv, createDecipheriv, randomBytes } from "node:
 import { entrarSupabase, pegarIntelipost, resultadoIntelipost, lerEstado, gravarEstado, umPedidoParaOlhar, pegarTroca, resultadoTroca, ultimaTrocaComErro, trocaDoTicket, chamar, subirArquivo } from "./supa.mjs";
 
 const MODO = (process.env.MODO || "diag").toLowerCase();
+// !! Brenda 10/12 17:53: PAUSA GERAL. Nenhum robô altera dados na Intelipost (nem login para manter sessão) até nova ordem.
+export const PAUSA_INTELIPOST = true;
+if (PAUSA_INTELIPOST) { console.log(`Modo ${MODO}: robô da Intelipost pausado até nova ordem (Brenda 10/12). Nada foi alterado.`); process.exit(0); }
 const BASE = (process.env.INTELIPOST_URL || "https://secure.intelipost.com.br").replace(/\/$/, "");
 const LIMITE = Number(process.env.LIMITE || 100);
 const { INTELIPOST_EMAIL, INTELIPOST_SENHA } = process.env;
