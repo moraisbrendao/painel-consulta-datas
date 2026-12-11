@@ -1,0 +1,270 @@
+// Reposição (nova, Brenda 11/12): planilha detalhamento_reposicoes360, aba Reposições (uma linha por ticket / NF de reposição).
+//  Cards, dinâmica Tipo × Mês × Transportadora × Motivo (como a Planilha1 da Brenda), evolução por mês, abertos por fila e por analista, lista + Excel.
+//  Contagem = tickets distintos (linhas repetidas da planilha não contam duas vezes). Dados na tabela repo360 (parte 128).
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const box = $("rp-r360"); if (!box) return;
+  const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const norm = (t) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+  const fmt = (n) => Number(n || 0).toLocaleString("pt-BR");
+  const brl = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  const pct = (a, b) => (b ? (a * 100 / b).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%" : "–");
+  const pt = (a, b) => String(a).localeCompare(String(b), "pt-BR");
+  const toast = (msg, erro) => { const t = $("toast"); if (!t) return alert(msg); t.textContent = msg; t.classList.toggle("erro", !!erro); t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), erro ? 9000 : 5000); };
+  const sb = () => { const c = window.__sb; if (!c) throw new Error("Entre no painel de novo (sessão expirada)."); return c; };
+  const brD = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "");
+  const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  const rotMes = (k) => (k && k.length >= 7 ? `${MESES[+k.slice(5, 7) - 1]}/${k.slice(2, 4)}` : "Sem data");
+  const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (_) { return null; } };
+  const SEM = "(vazio)";
+
+  let R = [], T = [], info = null, ok = true, carregou = false, carregando = false;
+  let cards = new Set(), sel = null, pag = 1;
+  let tipoPiv = ls("painel.r3.tipo") || "pos", dimPiv = ls("painel.r3.dim") || "ticket";
+
+  // ---------- campos derivados ----------
+  const tp = (r) => (/PR[EÉ]/i.test(r.tipo || "") ? "pre" : "pos");
+  const aberto = (r) => !/CONCLU|RESOLV|ENCERR|CANCEL/i.test(norm(r.status));
+  const mes = (r) => String(r.data_solic || "").slice(0, 7);
+  const DIM = {
+    ticket: ["Transportadora da nota do ticket", (r) => r.transp_ticket],
+    repo: ["Transportadora da reposição (redespacho, senão Promob)", (r) => r.transp_redesp || r.transp_repo],
+    envio: ["Transportador definido para envio", (r) => r.transp_envio],
+  };
+  const val = (r, k) => {
+    const v = k === "mes" ? mes(r) : k === "tipo" ? tp(r) : k === "dim" ? DIM[dimPiv][1](r) : r[k];
+    return v == null || String(v).trim() === "" ? SEM : String(v).trim();
+  };
+  const CARDS = [
+    ["todos", "Tickets", "", (r) => true, "reposições no período"],
+    ["andamento", "Em andamento", "azul", (r) => /ANDAMENTO/.test(norm(r.status)), "status Em andamento"],
+    ["aguardando", "Aguardando transportador", "laranja", (r) => /AGUARDANDO/.test(norm(r.status)), "esperando a transportadora"],
+    ["concluido", "Concluídos", "verde", (r) => !aberto(r), "status Concluído"],
+    ["pre", "Pré-entrega", "roxo", (r) => tp(r) === "pre", "Reposição Pré Entrega"],
+    ["pos", "Pós-entrega", "roxo", (r) => tp(r) === "pos", "Reposição Pós Entrega"],
+    ["total", "Total", "", (r) => /TOTAL/.test(norm(r.tipo_repo)), "tipo de reposição Total"],
+    ["parcial", "Parcial", "", (r) => /PARCIAL/.test(norm(r.tipo_repo)), "tipo de reposição Parcial"],
+    ["semnf", "Em aberto sem NF emitida", "vermelho", (r) => aberto(r) && !r.nf_promob, "ainda sem NF de reposição no Promob"],
+  ];
+  const FILTROS = [["mes", "Mês"], ["tipo", "Pré ou pós"], ["transp_ticket", "Transportadora do ticket"], ["motivo", "Motivo"], ["status", "Status"], ["fila", "Fila atual"], ["tipo_repo", "Parcial ou total"], ["analisado_por", "Analisado por"]];
+
+  // ---------- tela ----------
+  box.innerHTML = `
+    <section class="filtros-cartao filtros-rep" aria-label="Filtros">
+      <span class="filtros-rot">⛉ Filtros</span>
+      ${FILTROS.map(([k, r]) => `<label>${r}<select id="r3-f-${k}" data-r3f="${k}" multiple data-todos="${/transp|fila|status/.test(k) ? "Todas" : "Todos"}"></select></label>`).join("")}
+      <label>Busca<input id="r3-busca" type="search" placeholder="Ticket, NF, pedido…"></label>
+      <button id="r3-limpar" class="link limpar" type="button">Limpar filtros</button>
+    </section>
+    <div class="titulo-pagina com-acoes">
+      <div>
+        <h1>Reposição</h1>
+        <p class="sub">Fonte: planilha <b>detalhamento_reposicoes360</b> (aba Reposições). Cada ticket conta uma vez, mesmo que a planilha repita a linha. Clique num card para filtrar; a ↗ do card abre a lista.</p>
+        <p id="r3-info" class="info-base">Abra a página para carregar.</p>
+      </div>
+      <div class="acoes-robo">
+        <label class="btn amarelo" title="Planilha detalhamento_reposicoes360 (aba Reposições)">⇪ Subir detalhamento de reposições<input id="r3-arq" type="file" accept=".xlsx,.xlsm,.xls" hidden></label>
+        <button id="r3-excel" class="btn contorno" type="button">Baixar Excel</button>
+        <button class="btn contorno btn-lua" type="button" data-rep-lua title="Fundo preto ou branco">☾</button>
+      </div>
+    </div>
+    <section class="kpis" id="r3-cards"></section>
+    <section class="cartao">
+      <div class="cartao-topo"><div><h2>Dinâmica · tipo de reposição × transportadora × motivo</h2>
+        <p class="sub" id="r3-piv-sub"></p></div>
+        <div class="acoes-titulo r3-piv-ctl">
+          <span class="r3-seg" id="r3-piv-tipo">${[["pos", "Pós-entrega"], ["pre", "Pré-entrega"], ["ambos", "Pré e pós"]].map(([k, r]) => `<button type="button" class="btn mini" data-ptipo="${k}">${r}</button>`).join("")}</span>
+          <label class="r3-dim">Linhas <select id="r3-piv-dim">${Object.entries(DIM).map(([k, [r]]) => `<option value="${k}">${r}</option>`).join("")}</select></label>
+        </div></div>
+      <div class="tabela-wrap"><table class="tabela-pedidos rp-tab r3-piv"><thead id="r3-piv-cab"></thead><tbody id="r3-piv-corpo"></tbody><tfoot id="r3-piv-pe"></tfoot></table></div>
+    </section>
+    <section class="cartao">
+      <div class="cartao-topo"><div><h2>Evolução por mês</h2><p class="sub">Tickets pela data de solicitação (segue os filtros, menos o mês). Clique num número para ver os tickets.</p></div></div>
+      <div class="tabela-wrap"><table class="tabela-pedidos rp-tab"><thead id="r3-mes-cab"></thead><tbody id="r3-mes-corpo"></tbody></table></div>
+    </section>
+    <div class="rp-duas">
+      <section class="cartao"><div class="cartao-topo"><div><h2>Em aberto por fila atual</h2><p class="sub">Tickets que ainda não foram concluídos. Clique para ver.</p></div></div>
+        <div class="tabela-wrap tabela-alta"><table class="tabela-pedidos rp-tab"><thead><tr><th>Fila</th><th class="num">Pré</th><th class="num">Pós</th><th class="num">Total</th><th class="num">Sem NF</th></tr></thead><tbody id="r3-filas"></tbody></table></div></section>
+      <section class="cartao"><div class="cartao-topo"><div><h2>Por quem analisou</h2><p class="sub">Reposição analisada por. Clique para ver.</p></div></div>
+        <div class="tabela-wrap tabela-alta"><table class="tabela-pedidos rp-tab"><thead><tr><th>Analisado por</th><th class="num">Total</th><th class="num">Parcial</th><th class="num">Em aberto</th><th class="num">%</th></tr></thead><tbody id="r3-analistas"></tbody></table></div></section>
+    </div>
+    <section class="cartao" id="r3-lista-box">
+      <div class="cartao-topo"><div><h2 id="r3-lista-tit">Tickets</h2><p class="sub" id="r3-lista-sub"></p></div>
+        <div class="acoes-titulo"><button id="r3-lista-limpar" class="btn mini contorno" type="button" hidden>✕ Tirar a seleção</button><button id="r3-lista-xl" class="btn mini amarelo" type="button">⬇ Excel desta lista</button></div></div>
+      <div class="tabela-wrap"><table class="tabela-pedidos r3-lista"><thead><tr><th>Ticket</th><th>Solicitado</th><th>Tipo</th><th>Motivo</th><th>NF do ticket</th><th>Transp. do ticket</th><th>Status</th><th>Fila atual</th><th>Parcial/Total</th><th>Analisado por</th><th>NF reposição</th><th>Transp. reposição</th><th class="num">Valor NF</th></tr></thead><tbody id="r3-lista"></tbody></table></div>
+      <p class="sub" id="r3-mais"></p>
+    </section>`;
+
+  // ---------- leitura ----------
+  async function carregar() {
+    if (carregando) return; carregando = true; $("r3-info").textContent = "Carregando…";
+    try {
+      const out = []; let ult = 0;
+      for (;;) { const { data, error } = await sb().from("repo360").select("*").gt("id", ult).order("id").limit(1000); if (error) throw error; out.push(...data); if (data.length < 1000) break; ult = data[data.length - 1].id; }
+      const { data: inf } = await sb().from("repo360_info").select("*").limit(1); info = inf && inf[0]; ok = true;
+      // tira linhas exatamente repetidas; o ticket conta uma vez (a 1ª linha dele), as NFs de reposição de todas as linhas aparecem na lista
+      const vistos = new Set(); R = out.filter((r) => { const { id, ...x } = r; const k = JSON.stringify(x); if (vistos.has(k)) return false; vistos.add(k); return true; });
+      const porTk = new Map(); R.forEach((r) => { const t = porTk.get(r.ticket); if (!t) porTk.set(r.ticket, { ...r, _nfs: r.nf_promob ? [r.nf_promob] : [], _valor: Number(r.valor) || 0 });
+        else { if (r.nf_promob && !t._nfs.includes(r.nf_promob)) { t._nfs.push(r.nf_promob); t._valor += Number(r.valor) || 0; } if (!t.nf_promob && r.nf_promob) t.nf_promob = r.nf_promob; } });
+      T = [...porTk.values()]; carregou = true;
+    } catch (e) { ok = !/repo360|relation|schema cache|does not exist/i.test(e.message || ""); T = []; R = []; if (ok) toast("Reposição: " + e.message, true); }
+    carregando = false; opcoes(); desenhar();
+  }
+
+  // ---------- filtros ----------
+  const selec = (k) => { const s = $("r3-f-" + k); return s ? new Set([...s.selectedOptions].map((o) => o.value)) : new Set(); };
+  function opcoes() {
+    FILTROS.forEach(([k]) => { const s = $("r3-f-" + k); if (!s) return; const atual = selec(k);
+      let vs = [...new Set(T.map((r) => val(r, k)))];
+      vs = k === "mes" ? vs.sort().reverse() : vs.sort(pt);
+      s.innerHTML = vs.map((v) => `<option value="${esc(v)}"${atual.has(v) ? " selected" : ""}>${esc(k === "mes" ? rotMes(v === SEM ? "" : v) : k === "tipo" ? (v === "pre" ? "Pré-entrega" : "Pós-entrega") : v)}</option>`).join(""); });
+  }
+  function filtrar(sem) {
+    const busca = norm($("r3-busca").value);
+    const fs = FILTROS.filter(([k]) => k !== sem).map(([k]) => [k, selec(k)]).filter(([, s]) => s.size);
+    return T.filter((r) => fs.every(([k, s]) => s.has(val(r, k))) && (!busca || norm([r.ticket, r.nf_ticket, r.pedido, r.id_any, r.pedido_promob, ...(r._nfs || [])].join(" ")).includes(busca)));
+  }
+  const porCards = (L) => (cards.size ? L.filter((r) => [...cards].some((c) => (CARDS.find((x) => x[0] === c) || [, , , () => true])[3](r))) : L);
+
+  // ---------- desenho ----------
+  function desenhar() {
+    if (!ok) { $("r3-info").innerHTML = "Falta rodar a <b>parte 128</b> no Supabase (SQL Editor) para usar a Reposição nova."; return; }
+    $("r3-info").textContent = info ? `${info.arquivo || "planilha"} · enviada em ${new Date(info.enviado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}${info.enviado_por ? " por " + info.enviado_por.split("@")[0] : ""} · ${fmt(T.length)} tickets` : "Nenhuma planilha enviada ainda. Clique em ⇪ Subir detalhamento de reposições.";
+    const F = filtrar(), FC = porCards(F);
+    // cards
+    $("r3-cards").innerHTML = CARDS.map(([k, rot, cor, fn, sub]) => { const n = F.filter(fn).length;
+      const extra = k === "todos" ? `${sub} · NFs de reposição ${brl(F.reduce((a, r) => a + r._valor, 0))}` : sub;
+      return `<button class="kpi ${cor}${(k === "todos" ? !cards.size : cards.has(k)) ? " ativa" : ""}" data-r3c="${k}"><span class="kpi-rot">${rot}</span><b class="kpi-num">${fmt(n)}</b><small>${esc(extra)}</small><i data-r3abre="${k}" title="Ver a lista">↗</i></button>`; }).join("");
+    pivo(FC); meses(porCards(filtrar("mes"))); filas(FC); analistas(FC); lista(FC);
+  }
+  const cel = (n, s, cls) => (n ? `<a href="#" class="rp-ir r3-ir${cls ? " " + cls : ""}" data-r3s="${esc(JSON.stringify(s))}">${fmt(n)}</a>` : `<span class="r3-zero">–</span>`);
+
+  function pivo(F) {
+    document.querySelectorAll("#r3-piv-tipo [data-ptipo]").forEach((b) => { b.classList.toggle("amarelo", b.dataset.ptipo === tipoPiv); b.classList.toggle("contorno", b.dataset.ptipo !== tipoPiv); });
+    $("r3-piv-dim").value = dimPiv;
+    const L = F.filter((r) => tipoPiv === "ambos" || tp(r) === tipoPiv);
+    const ms = selec("mes");
+    $("r3-piv-sub").textContent = `Contagem de tickets · ${tipoPiv === "ambos" ? "pré e pós-entrega" : tipoPiv === "pre" ? "Reposição Pré Entrega" : "Reposição Pós Entrega"} · ${ms.size ? [...ms].map((m) => rotMes(m)).join(", ") : "todos os meses (escolha o mês no filtro)"}. Clique num número para ver os tickets.`;
+    const mots = [...new Set(L.map((r) => val(r, "motivo")))].sort((a, b) => (a === SEM) - (b === SEM) || pt(a, b));
+    const linhas = new Map(); L.forEach((r) => { const k = val(r, "dim"); const m = linhas.get(k) || {}; m[val(r, "motivo")] = (m[val(r, "motivo")] || 0) + 1; linhas.set(k, m); });
+    const tot = (m) => Object.values(m).reduce((a, b) => a + b, 0);
+    const ord = [...linhas.entries()].sort((a, b) => tot(b[1]) - tot(a[1]) || pt(a[0], b[0]));
+    const base = { tipo: tipoPiv };
+    $("r3-piv-cab").innerHTML = `<tr><th>${esc(DIM[dimPiv][0])}</th>${mots.map((m) => `<th class="num">${esc(m)}</th>`).join("")}<th class="num">Total</th></tr>`;
+    $("r3-piv-corpo").innerHTML = ord.map(([k, m]) => `<tr><td>${esc(k)}</td>${mots.map((mo) => `<td class="num">${cel(m[mo] || 0, { ...base, dim: k, motivo: mo })}</td>`).join("")}<td class="num"><b>${cel(tot(m), { ...base, dim: k })}</b></td></tr>`).join("") || `<tr><td colspan="${mots.length + 2}" class="vazio">Nada com esses filtros.</td></tr>`;
+    const tm = {}; L.forEach((r) => { tm[val(r, "motivo")] = (tm[val(r, "motivo")] || 0) + 1; });
+    $("r3-piv-pe").innerHTML = ord.length ? `<tr><th>Total geral</th>${mots.map((mo) => `<th class="num">${cel(tm[mo] || 0, { ...base, motivo: mo })}</th>`).join("")}<th class="num">${cel(L.length, base)}</th></tr>` : "";
+  }
+  function meses(F) {
+    const m = new Map(); F.forEach((r) => { const k = mes(r) || SEM; const x = m.get(k) || { pre: 0, pos: 0, ab: 0, v: 0 }; x[tp(r)]++; if (aberto(r)) x.ab++; x.v += r._valor; m.set(k, x); });
+    const ks = [...m.keys()].sort().reverse();
+    $("r3-mes-cab").innerHTML = `<tr><th>Mês</th><th class="num">Pré-entrega</th><th class="num">Pós-entrega</th><th class="num">Total</th><th class="num">Ainda em aberto</th><th class="num">Valor NFs de reposição</th></tr>`;
+    $("r3-mes-corpo").innerHTML = ks.map((k) => { const x = m.get(k); return `<tr><td>${esc(rotMes(k === SEM ? "" : k))}</td><td class="num">${cel(x.pre, { mes: k, tipo: "pre" })}</td><td class="num">${cel(x.pos, { mes: k, tipo: "pos" })}</td><td class="num"><b>${cel(x.pre + x.pos, { mes: k })}</b></td><td class="num">${cel(x.ab, { mes: k, ab: 1 })}</td><td class="num">${x.v ? brl(x.v) : "–"}</td></tr>`; }).join("") || `<tr><td colspan="6" class="vazio">Nada com esses filtros.</td></tr>`;
+  }
+  function filas(F) {
+    const m = new Map(); F.filter(aberto).forEach((r) => { const k = val(r, "fila"); const x = m.get(k) || { pre: 0, pos: 0, sem: 0 }; x[tp(r)]++; if (!r.nf_promob) x.sem++; m.set(k, x); });
+    $("r3-filas").innerHTML = [...m.entries()].sort((a, b) => b[1].pre + b[1].pos - a[1].pre - a[1].pos).map(([k, x]) => `<tr><td>${esc(k)}</td><td class="num">${cel(x.pre, { fila: k, ab: 1, tipo: "pre" })}</td><td class="num">${cel(x.pos, { fila: k, ab: 1, tipo: "pos" })}</td><td class="num"><b>${cel(x.pre + x.pos, { fila: k, ab: 1 })}</b></td><td class="num">${cel(x.sem, { fila: k, ab: 1, semnf: 1 })}</td></tr>`).join("") || `<tr><td colspan="5" class="vazio">Nenhum ticket em aberto.</td></tr>`;
+  }
+  function analistas(F) {
+    const m = new Map(); F.forEach((r) => { const k = val(r, "analisado_por"); const x = m.get(k) || { t: 0, p: 0, ab: 0 }; x.t++; if (/PARCIAL/.test(norm(r.tipo_repo))) x.p++; if (aberto(r)) x.ab++; m.set(k, x); });
+    $("r3-analistas").innerHTML = [...m.entries()].sort((a, b) => b[1].t - a[1].t).map(([k, x]) => `<tr><td>${esc(k)}</td><td class="num"><b>${cel(x.t, { analisado_por: k })}</b></td><td class="num">${cel(x.p, { analisado_por: k, tipo_repo: "Parcial" })}</td><td class="num">${cel(x.ab, { analisado_por: k, ab: 1 })}</td><td class="num">${pct(x.t, F.length)}</td></tr>`).join("") || `<tr><td colspan="5" class="vazio">Nada com esses filtros.</td></tr>`;
+  }
+  // seleção vinda de um número clicado
+  const casaSel = (r, s) => Object.entries(s).every(([k, v]) => k === "ab" ? aberto(r) : k === "semnf" ? !r.nf_promob : k === "tipo" ? (v === "ambos" || tp(r) === v) : k === "dim" ? val(r, "dim") === v : val(r, k) === v);
+  const rotSel = (s) => Object.entries(s).filter(([k, v]) => !(k === "tipo" && v === "ambos")).map(([k, v]) => k === "ab" ? "em aberto" : k === "semnf" ? "sem NF emitida" : k === "tipo" ? (v === "pre" ? "pré-entrega" : "pós-entrega") : k === "mes" ? rotMes(v === SEM ? "" : v) : v).join(" · ");
+  let listaAtual = [];
+  function lista(F) {
+    listaAtual = sel ? F.filter((r) => casaSel(r, sel)) : F;
+    listaAtual.sort((a, b) => String(b.data_solic || "").localeCompare(String(a.data_solic || "")) || pt(b.ticket, a.ticket));
+    $("r3-lista-tit").textContent = `Tickets${sel ? " · " + rotSel(sel) : cards.size ? " · " + [...cards].map((c) => CARDS.find((x) => x[0] === c)[1]).join(" ou ") : ""} (${fmt(listaAtual.length)})`;
+    $("r3-lista-sub").textContent = "Ordenado do mais recente. O número do ticket abre o 360.";
+    $("r3-lista-limpar").hidden = !sel;
+    const ate = pag * 100;
+    $("r3-lista").innerHTML = listaAtual.slice(0, ate).map((r) => `<tr><td><a href="https://appv2.360multi.com/tickets/${encodeURIComponent(r.ticket)}" target="_blank" rel="noopener">${esc(r.ticket)}</a></td><td>${brD(r.data_solic)}</td><td>${tp(r) === "pre" ? "Pré" : "Pós"}</td><td>${esc(r.motivo || "")}</td><td>${esc(r.nf_ticket || "")}</td><td>${esc(r.transp_ticket || "")}</td><td>${esc(r.status || "")}</td><td>${esc(r.fila || "")}</td><td>${esc(r.tipo_repo || "")}</td><td>${esc(r.analisado_por || "")}</td><td>${esc((r._nfs || []).join(", "))}</td><td>${esc(r.transp_redesp || r.transp_repo || "")}</td><td class="num">${r._valor ? brl(r._valor) : ""}</td></tr>`).join("") || `<tr><td colspan="13" class="vazio">Nenhum ticket.</td></tr>`;
+    $("r3-mais").innerHTML = listaAtual.length > ate ? `Mostrando ${fmt(ate)} de ${fmt(listaAtual.length)}. <a href="#" id="r3-mais-btn">Mostrar mais</a> · o Excel traz todos.` : "";
+  }
+  const CAB_XL = ["ID Ticket", "ID Any", "ID do pedido", "Data solicitação", "Mês", "Tipo de ticket", "Motivo Reposição", "Nota ticket", "Status do Ticket", "Transportador Nota Ticket", "volumes_reposição", "Fila atual do ticket", "Tipo de reposição", "Reposição Analisada Por", "Transportador definido para envio", "pedido_promob", "NF emitida Promob", "Valor NF Reposição", "Transp. nota reposição (Promob)", "Transp. redespacho nota reposição (Promob)"];
+  const linhaXL = (r) => [r.ticket, r.id_any, r.pedido, brD(r.data_solic), rotMes(mes(r)), r.tipo, r.motivo, r.nf_ticket, r.status, r.transp_ticket, r.volumes, r.fila, r.tipo_repo, r.analisado_por, r.transp_envio, r.pedido_promob, (r._nfs || []).join(", "), r._valor || null, r.transp_repo, r.transp_redesp];
+  function excel(L, nome) {
+    if (!window.XLSX) return toast("Excel ainda carregando, tente de novo.", true);
+    const ws = XLSX.utils.aoa_to_sheet([CAB_XL, ...L.map(linhaXL)]); ws["!cols"] = CAB_XL.map((c) => ({ wch: Math.min(32, Math.max(10, c.length)) }));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Tickets");
+    // a dinâmica do jeito que está na tela
+    const piv = [...document.querySelectorAll("#r3-piv-cab tr, #r3-piv-corpo tr, #r3-piv-pe tr")].map((tr) => [...tr.children].map((c, i) => (i && /^[\d.–]+$/.test(c.textContent.trim()) ? Number(c.textContent.replace(/\./g, "")) || 0 : c.textContent.trim())));
+    if (piv.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([[$("r3-piv-sub").textContent], [], ...piv]), "Dinâmica");
+    XLSX.writeFile(wb, `${nome}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  }
+
+  // ---------- eventos ----------
+  box.addEventListener("click", (e) => {
+    const ab = e.target.closest("[data-r3abre]");
+    if (ab) { e.preventDefault(); e.stopPropagation(); const k = ab.dataset.r3abre; cards = k === "todos" ? new Set() : new Set([k]); sel = null; pag = 1; desenhar(); $("r3-lista-box").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+    const c = e.target.closest("[data-r3c]");
+    if (c) { const k = c.dataset.r3c; if (k === "todos") cards.clear(); else if (cards.has(k)) cards.delete(k); else cards.add(k); pag = 1; desenhar(); return; }
+    const s = e.target.closest("[data-r3s]");
+    if (s) { e.preventDefault(); sel = JSON.parse(s.dataset.r3s); pag = 1; desenhar(); $("r3-lista-box").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+    const t = e.target.closest("[data-ptipo]");
+    if (t) { tipoPiv = t.dataset.ptipo; ls("painel.r3.tipo", tipoPiv); desenhar(); return; }
+    if (e.target.id === "r3-mais-btn") { e.preventDefault(); pag++; lista(porCards(filtrar())); return; }
+    if (e.target.id === "r3-lista-limpar") { sel = null; pag = 1; desenhar(); return; }
+    if (e.target.id === "r3-lista-xl") { excel(listaAtual, "reposicoes_lista"); return; }
+    if (e.target.id === "r3-excel") { excel(porCards(filtrar()), "reposicoes"); return; }
+    if (e.target.id === "r3-limpar") { FILTROS.forEach(([k]) => { const x = $("r3-f-" + k); if (x) { [...x.options].forEach((o) => (o.selected = false)); x.dispatchEvent(new Event("change")); } }); $("r3-busca").value = ""; cards.clear(); sel = null; pag = 1; desenhar(); }
+  });
+  box.addEventListener("change", (e) => {
+    if (e.target.id === "r3-piv-dim") { dimPiv = e.target.value; ls("painel.r3.dim", dimPiv); desenhar(); return; }
+    if (e.target.dataset && e.target.dataset.r3f) { sel = null; pag = 1; desenhar(); }
+  });
+  let tBusca = null; $("r3-busca").addEventListener("input", () => { clearTimeout(tBusca); tBusca = setTimeout(() => { pag = 1; desenhar(); }, 250); });
+
+  // ---------- envio da planilha ----------
+  const COLS = { ticket: "ID TICKET", id_any: "ID ANY", pedido: "ID DO PEDIDO", data_solic: "DATA SOLICITACAO", motivo: "MOTIVO REPOSICAO", nf_ticket: "NOTA TICKET", status: "STATUS DO TICKET",
+    transp_ticket: "TRANSPORTADOR NOTA TICKET", tipo: "TIPO DE TICKET", volumes: "VOLUMES REPOSICAO", fila: "FILA ATUAL DO TICKET", tipo_repo: "TIPO DE REPOSICAO", analisado_por: "REPOSICAO ANALISADA POR",
+    transp_envio: "TRANSPORTADOR DEFINIDO PARA ENVIO", pedido_promob: "PEDIDO PROMOB", nf_promob: "NF EMITIDA PROMOB", valor: "VALOR NF REPOSICAO", transp_repo: "TRANSP NOTA REPOSICAO PROMOB", transp_redesp: "TRANSP REDESPACHO NOTA REPOSICAO PROMOB" };
+  const p2 = (n) => String(n).padStart(2, "0");
+  const dataISO = (v) => {
+    if (v == null || v === "") return null;
+    if (v instanceof Date) return `${v.getFullYear()}-${p2(v.getMonth() + 1)}-${p2(v.getDate())}`;
+    if (typeof v === "number") { const d = new Date(Math.round((v - 25569) * 864e5)); return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`; }
+    const s = String(v).trim(); let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if (m) return `${m[3].length === 2 ? "20" + m[3] : m[3]}-${p2(m[2])}-${p2(m[1])}`; return null;
+  };
+  const numero = (v) => { if (v == null || v === "") return null; if (typeof v === "number") return v; let s = String(v).trim().replace(/[R$\s]/g, ""); if (/,/.test(s)) s = s.replace(/\./g, "").replace(",", "."); const n = parseFloat(s); return Number.isFinite(n) ? n : null; };
+  $("r3-arq").addEventListener("change", async (e) => {
+    const arq = e.target.files[0]; e.target.value = ""; if (!arq) return;
+    let linhas = [];
+    try {
+      if (!window.XLSX) throw new Error("O leitor de Excel ainda não carregou. Tente de novo em alguns segundos.");
+      const wb = XLSX.read(await arq.arrayBuffer(), { type: "array", cellDates: true, dense: true });
+      const nome = wb.SheetNames.find((n) => norm(n) === "REPOSICOES") || wb.SheetNames.find((n) => /REPOSIC/.test(norm(n)));
+      if (!nome) throw new Error('Não achei a aba "Reposições" na planilha.');
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, raw: true, defval: null });
+      const iCab = rows.findIndex((r) => r && r.some((c) => norm(c) === "ID TICKET"));
+      if (iCab < 0) throw new Error('Não achei a coluna "ID Ticket" na aba Reposições.');
+      const cab = rows[iCab].map(norm);
+      const idx = Object.fromEntries(Object.entries(COLS).map(([k, n]) => [k, cab.findIndex((c) => c === n || c.startsWith(n))]));
+      const faltam = ["ticket", "data_solic", "tipo", "status"].filter((k) => idx[k] < 0);
+      if (faltam.length) throw new Error("Faltam colunas: " + faltam.map((k) => COLS[k]).join(", "));
+      const txt = (r, i) => (i >= 0 && r[i] != null && String(r[i]).trim() !== "" ? String(r[i]).trim().replace(/\.0+$/, "") : null);
+      rows.slice(iCab + 1).forEach((r) => { if (!r || !txt(r, idx.ticket)) return; const o = {};
+        Object.keys(COLS).forEach((k) => { o[k] = k === "data_solic" ? dataISO(idx[k] >= 0 ? r[idx[k]] : null) : k === "valor" ? numero(idx[k] >= 0 ? r[idx[k]] : null) : txt(r, idx[k]); });
+        if (o.transp_ticket) o.transp_ticket = o.transp_ticket.replace(/\s+/g, " "); linhas.push(o); });
+      if (!linhas.length) throw new Error("A aba Reposições está vazia.");
+    } catch (err) { toast(err.message, true); return; }
+    const nTk = new Set(linhas.map((l) => l.ticket)).size, nPre = new Set(linhas.filter((l) => /PR[EÉ]/i.test(l.tipo || "")).map((l) => l.ticket)).size;
+    if (!confirm(`${arq.name}\n\n${fmt(linhas.length)} linhas · ${fmt(nTk)} tickets (${fmt(nPre)} pré-entrega, ${fmt(nTk - nPre)} pós-entrega).\nA planilha nova substitui a anterior.\n\nEnviar?`)) return;
+    $("r3-info").textContent = "Enviando…";
+    try {
+      for (let i = 0; i < linhas.length; i += 1000) {
+        const { error } = await sb().rpc("importar_repo360", { linhas: linhas.slice(i, i + 1000), limpar: i === 0, arquivo: arq.name, total: linhas.length });
+        if (error) { if (/importar_repo360|function|schema cache/i.test(error.message)) throw new Error("Falta rodar a parte 128 no Supabase (SQL Editor)."); throw error; }
+        $("r3-info").textContent = `Enviando… ${fmt(Math.min(i + 1000, linhas.length))} de ${fmt(linhas.length)}`;
+      }
+    } catch (err) { toast("Erro ao enviar: " + err.message, true); carregou = false; carregar(); return; }
+    toast(`Reposição atualizada: ${fmt(nTk)} tickets.`);
+    carregou = false; await carregar();
+  });
+
+  new MutationObserver(() => { if (!box.hidden && !carregou) carregar(); }).observe(box, { attributes: true, attributeFilter: ["hidden"] });
+  if (!box.hidden && !carregou) setTimeout(carregar, 300);
+})();

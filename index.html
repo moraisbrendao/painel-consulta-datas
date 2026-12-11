@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=575">
+  <link rel="stylesheet" href="styles.css?v=576">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -1177,14 +1177,19 @@
       </div>
 
       <div class="acoes-titulo rp-abas" id="rep-abas">
-        <button class="btn amarelo" data-ra="geral">▦ Visão geral</button>
-        <button class="btn contorno" data-ra="pre">Pré-entrega</button>
-        <button class="btn contorno" data-ra="pos">Pós-entrega</button>
-        <button class="btn contorno" data-ra="det">☰ Detalhamento operacional</button>
-        <button class="btn contorno" data-ra="faltas">📦 Inversão / Falta de volumes</button>
+        <button class="btn amarelo" data-ra="r360">▦ Reposições</button>
         <button class="btn contorno" data-ra="filasoc">🗂 Filas atualizadas e ocorrências</button>
-        <button class="btn contorno" data-ra="repopre">🧩 Reposição pré · análise</button>
+        <!-- Brenda 11/12: BI antigo e telas de robô fora (código mantido) -->
+        <button class="btn contorno" data-ra="geral" style="display:none">▦ Visão geral</button>
+        <button class="btn contorno" data-ra="pre" style="display:none">Pré-entrega</button>
+        <button class="btn contorno" data-ra="pos" style="display:none">Pós-entrega</button>
+        <button class="btn contorno" data-ra="det" style="display:none">☰ Detalhamento operacional</button>
+        <button class="btn contorno" data-ra="faltas" style="display:none">📦 Inversão / Falta de volumes</button>
+        <button class="btn contorno" data-ra="repopre" style="display:none">🧩 Reposição pré · análise</button>
       </div>
+
+      <!-- Reposição nova (repo360.js, parte 128) -->
+      <div id="rp-r360" hidden></div>
 
       <!-- 1) visão geral -->
       <div id="rp-geral">
@@ -1422,7 +1427,7 @@
             <p id="fo-info" class="info-base">Carregando…</p>
           </div>
           <div class="acoes-robo">
-            <label class="btn amarelo" id="fo-arq-tab-l" for="arquivo-rep" title="Planilha TABELA DE ACOMPANHAMENTO do BI (aba Export): atualiza as filas e as reposições">⇪ <span class="rot-rep">Subir tabela de acompanhamento</span></label>
+            <label class="btn amarelo" id="fo-arq-tab-l" for="arquivo-rep" title="Planilha TABELA DE ACOMPANHAMENTO do BI (aba Export): atualiza as Filas">⇪ <span class="rot-rep">Subir tabela de acompanhamento</span></label>
             <label class="btn amarelo" id="fo-arq-oc-l" hidden title="Detalhamento de tickets (aba Ocorrências) ou a planilha de ocorrências">⇪ Carregar ocorrências<input id="fo-arq-oc" type="file" accept=".xlsx,.xlsm,.xls" hidden></label>
             <button id="fo-excel" class="btn contorno" type="button">Baixar Excel</button>
             <button class="btn contorno btn-lua" type="button" data-rep-lua title="Fundo preto ou branco">☾</button>
@@ -2095,35 +2100,36 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=575"></script>
-  <script src="mapa-brasil.js?v=575"></script>
-  <script src="cidades-br.js?v=575"></script>
-  <script src="transp-analises.js?v=575"></script>
-  <script src="colunas.js?v=575"></script>
-  <script src="reclame.js?v=575"></script>
-  <script src="debitos.js?v=575"></script>
-  <script src="atraso10.js?v=575"></script>
-  <script src="troca-notas.js?v=575"></script>
-  <script src="app.js?v=575"></script>
-  <script src="ordenar.js?v=575"></script>
-  <script src="menu.js?v=575"></script>
-  <script src="ajuda.js?v=575"></script>
-  <script src="documentos.js?v=575"></script>
-  <script src="barrar.js?v=575"></script>
-  <script src="naoloc.js?v=575"></script>
-  <script src="faltas.js?v=575"></script>
-  <script src="repopre.js?v=575"></script>
-  <script src="at.js?v=575"></script>
-  <script src="motor.js?v=575"></script>
-  <script src="retornos-semana.js?v=575"></script>
-  <script src="links.js?v=575"></script>
-  <script src="retlink.js?v=575"></script>
-  <script src="linksrast.js?v=575"></script>
-  <script src="integracoes.js?v=575"></script>
-  <script src="cobranca-massa.js?v=575"></script>
-  <script src="gargalos.js?v=575"></script>
-  <script src="filas.js?v=575"></script>
-  <script src="filtros.js?v=575"></script>
-  <script src="alerta-link.js?v=575"></script>
+  <script src="config.js?v=576"></script>
+  <script src="mapa-brasil.js?v=576"></script>
+  <script src="cidades-br.js?v=576"></script>
+  <script src="transp-analises.js?v=576"></script>
+  <script src="colunas.js?v=576"></script>
+  <script src="reclame.js?v=576"></script>
+  <script src="debitos.js?v=576"></script>
+  <script src="atraso10.js?v=576"></script>
+  <script src="troca-notas.js?v=576"></script>
+  <script src="app.js?v=576"></script>
+  <script src="ordenar.js?v=576"></script>
+  <script src="menu.js?v=576"></script>
+  <script src="ajuda.js?v=576"></script>
+  <script src="documentos.js?v=576"></script>
+  <script src="barrar.js?v=576"></script>
+  <script src="naoloc.js?v=576"></script>
+  <script src="faltas.js?v=576"></script>
+  <script src="repopre.js?v=576"></script>
+  <script src="at.js?v=576"></script>
+  <script src="motor.js?v=576"></script>
+  <script src="retornos-semana.js?v=576"></script>
+  <script src="links.js?v=576"></script>
+  <script src="retlink.js?v=576"></script>
+  <script src="linksrast.js?v=576"></script>
+  <script src="integracoes.js?v=576"></script>
+  <script src="cobranca-massa.js?v=576"></script>
+  <script src="gargalos.js?v=576"></script>
+  <script src="filas.js?v=576"></script>
+  <script src="repo360.js?v=576"></script>
+  <script src="filtros.js?v=576"></script>
+  <script src="alerta-link.js?v=576"></script>
 </body>
 </html>

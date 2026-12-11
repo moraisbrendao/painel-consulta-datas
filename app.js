@@ -5038,7 +5038,7 @@ ${extra}
   // Contagem oficial = TABELA DE ACOMPANHAMENTO (aba Export, um ticket por linha). Tipo "Reposição" = pré-entrega;
   // "Reposição Pós Entrega" = pós-entrega. Transportadora da entrega original = coluna R (redespacho) se houver, senão Q.
   // Nova NF, datas e transportadora Promob = visão consolidada do histórico do detalhamento (parte 36, repo_atual).
-  let reps = [], repInfo = null, repOk = true, repAtual = new Map(), repEnvio = null, repHistOk = true, repAba = "geral", repFiltradas = [], rpdPag = 1;
+  let reps = [], repInfo = null, repOk = true, repAtual = new Map(), repEnvio = null, repHistOk = true, repAba = "r360", repFiltradas = [], rpdPag = 1;
   const SEM_MOTIVO = "(sem motivo)", SEM_TRANSP = "(sem transportadora)", SEM_FILIAL = "(sem filial)", SEM_RESP = "(sem responsável)";
   const NOME_MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   const rotMes = (m) => (m ? `${NOME_MES[+m.slice(5, 7) - 1]}/${m.slice(0, 4)}` : "(sem data)");
@@ -5216,10 +5216,12 @@ ${extra}
     // aba Falta de volumes (faltas.js) tem filtros e lista próprios: esconde os filtros e o título da Reposição
     if ($("rp-faltas")) $("rp-faltas").hidden = repAba !== "faltas";
     if ($("rp-filas")) $("rp-filas").hidden = repAba !== "filasoc";
+    if ($("rp-r360")) $("rp-r360").hidden = repAba !== "r360";
     if ($("rp-repopre")) $("rp-repopre").hidden = repAba !== "repopre";
     if (repAba === "sla") { repAba = "geral"; gargAberto = true; }   // a aba virou parte do card Gargalos por fila (Brenda 24/11)
     if ($("rp-sla")) $("rp-sla").hidden = !(repAba === "geral" && gargAberto);
-    document.querySelectorAll("#pagina-reposicao > .filtros-rep, #pagina-reposicao > .titulo-pagina").forEach((el) => (el.hidden = repAba === "faltas" || repAba === "filasoc" || repAba === "repopre" || repAba === "at"));
+    document.querySelectorAll("#pagina-reposicao > .filtros-rep, #pagina-reposicao > .titulo-pagina").forEach((el) => (el.hidden = repAba === "faltas" || repAba === "filasoc" || repAba === "repopre" || repAba === "at" || repAba === "r360"));
+    if (repAba === "r360" || repAba === "filasoc") { $("rep-vazio").hidden = true; return; }   // Brenda 11/12: Reposição nova (repo360.js) e Filas não usam o BI antigo
     const fl = repAba === "pre" || repAba === "pos";
     repFiltradas = filtroRep(fl ? ["rep-tipo"] : []).filter((r) => !fl || r._t === repAba);
     if (repAba === "det" && repCard) repFiltradas = repFiltradas.filter(casaCard);
@@ -5894,7 +5896,7 @@ ${extra}
   });
   $("pagina-reposicao").addEventListener("change", (e) => { const s = e.target.closest(".pv-sel"); if (!s) return; pv[s.dataset.pv] = s.value; filtrarRep(); });
   $("rep-abas").addEventListener("click", (e) => { const b = e.target.closest("[data-ra]"); if (!b) return; repAba = b.dataset.ra; if (repAba !== "det") { repCard = ""; repFaixa = -1; pvDet = null; pvAberto = false; gargAberto = false; volAberto = false; } try { localStorage.setItem("painel.rep", repAba); } catch (_) {} filtrarRep(); });
-  try { const s = localStorage.getItem("painel.rep"); if (["geral", "pre", "pos", "det", "faltas", "filasoc", "sla", "repopre"].includes(s)) repAba = s; } catch (_) {}
+  try { const s = localStorage.getItem("painel.rep"); if (["r360", "filasoc"].includes(s)) repAba = s; } catch (_) {}   // Brenda 11/12: só Reposições (nova) e Filas
   const FILTROS_REP = ["rep-ano", "rep-mes", "rep-de", "rep-ate", "rep-tipo", "rep-transp", "rep-motivo", "rep-filial", "rep-status", "rep-resp", "rep-serie"];
   FILTROS_REP.forEach((id) => $(id).addEventListener("change", () => { rpdPag = 1; filtrarRep(); }));
   // ---------------- "↶ Voltar" / Ctrl+Z em todas as abas ----------------
@@ -5967,7 +5969,6 @@ ${extra}
   $("arquivo-rep").addEventListener("change", async (e) => {
     const arq = e.target.files[0]; e.target.value = "";
     if (!arq) return;
-    if (!repOk) return toast("Rode de novo o supabase/schema.sql no Supabase para usar a Reposição.", true);
     carregando("Lendo a tabela de acompanhamento…");
     await new Promise((r) => setTimeout(r, 50));
     let linhas, total = 0;
@@ -6002,23 +6003,20 @@ ${extra}
           tempo_resolucao: numero(r, c.tres), estagnada: txt(r, c.estag), transp_final: txt(r, c.final), transp_redesp: txt(r, c.redesp), pedido: txt(r, c.pedido), valor_pedido: numero(r, c.valor), grupo: txt(r, c.grupo), qtd_fora_sla: numero(r, c.qfora) });
       });
       linhas = [...porTk.values()];
-      if (!linhas.length) throw new Error('A planilha não tem tickets com Tipo "Reposição" ou "Reposição Pós Entrega".');
+      if (!filasAb.size) throw new Error("A planilha não tem tickets em aberto.");
     } catch (err) { carregando(""); toast(err.message, true); return; }
     carregando("");
-    const nPre = linhas.filter((r) => tipoRep(r) === "pre").length;
-    if (!confirm(`${arq.name}\n\n${fmt(total)} tickets na planilha, ${fmt(linhas.length)} de reposição (${fmt(nPre)} pré-entrega, ${fmt(linhas.length - nPre)} pós-entrega).\nTickets já guardados são atualizados; os novos são acrescentados.\n\nEnviar?`)) return;
-    try {
-      await enviarLotes("importar_reposicoes_tk", linhas, 2000, (lote, primeiro) => ({ linhas: lote, primeiro, arquivo: arq.name, total }));
-    } catch (err) { carregando(""); toast("Erro ao enviar: " + (/column|filial|function/i.test(err.message) ? "rode a parte 36 do schema.sql no Supabase." : err.message), true); return; }
+    // Brenda 11/12: a tabela de acompanhamento agora só atualiza as Filas (o BI de Reposições antigo saiu; a Reposição nova usa o detalhamento_reposicoes360)
+    if (!confirm(`${arq.name}\n\n${fmt(total)} tickets na planilha, ${fmt(filasAb.size)} em aberto nas filas.\nAtualiza a aba Filas atualizadas e ocorrências.\n\nEnviar?`)) return;
+    carregando("Enviando as filas…");
     let avisoFilas = "";
     if (filasAb.size) {
       const fl = [...filasAb.values()];
       try { await enviarLotes("importar_filas_tk", fl, 2000, (lote, primeiro) => ({ linhas: lote, limpar: primeiro, arquivo: arq.name, total: fl.length })); avisoFilas = ` · ${fmt(fl.length)} tickets em aberto nas filas`; window.dispatchEvent(new Event("filas-atualizadas")); }
       catch (err) { avisoFilas = /importar_filas_tk|function|schema cache/i.test(err.message) ? " · filas: falta rodar a parte 52 no Supabase" : " · filas: " + err.message; }
     }
-    await carregarReposicoes();
     carregando("");
-    toast(`Reposições atualizadas: ${fmt(reps.length)} tickets${avisoFilas}.`, /falta|filas: /.test(avisoFilas));
+    toast(`Filas atualizadas${avisoFilas}.`, /falta|filas: /.test(avisoFilas));
   });
 
   // histórico do detalhamento (aba Reposições): cada envio é guardado; nada é apagado (parte 36)

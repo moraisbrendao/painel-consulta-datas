@@ -5709,3 +5709,71 @@ begin
 end $$;
 revoke all on function public.api_pedidos(text, text, int, text) from public;
 grant execute on function public.api_pedidos(text, text, int, text) to anon, authenticated;
+
+-- parte 128 (11/12): Reposição nova — planilha detalhamento_reposicoes360 (aba Reposições, uma linha por ticket/NF de reposição).
+-- Também apaga os dados do BI de Reposições antigo (tabela de acompanhamento, SLA e itens lidos pelo robô), pedido da Brenda 11/12.
+-- Fica: Filas atualizadas e ocorrências (filas_tk, fila_responsavel, ocorrencias_tk) e o histórico do detalhamento de tickets (repo_hist, usado pelos links).
+create table if not exists public.repo360 (
+  id             bigserial primary key,
+  ticket         text,
+  id_any         text,
+  pedido         text,
+  data_solic     date,
+  motivo         text,
+  nf_ticket      text,
+  status         text,
+  transp_ticket  text,
+  tipo           text,
+  volumes        text,
+  fila           text,
+  tipo_repo      text,
+  analisado_por  text,
+  transp_envio   text,
+  pedido_promob  text,
+  nf_promob      text,
+  valor          numeric,
+  transp_repo    text,
+  transp_redesp  text
+);
+create index if not exists repo360_ticket on public.repo360 (ticket);
+create table if not exists public.repo360_info (
+  id integer primary key default 1 check (id = 1), arquivo text, linhas integer, enviado_por text, enviado_em timestamptz default now()
+);
+alter table public.repo360 enable row level security;
+alter table public.repo360_info enable row level security;
+revoke all on public.repo360, public.repo360_info from anon;
+grant select on public.repo360, public.repo360_info to authenticated;
+drop policy if exists "logistica le" on public.repo360;
+drop policy if exists "logistica le" on public.repo360_info;
+create policy "logistica le" on public.repo360 for select to authenticated using ((select not public.e_sac()));
+create policy "logistica le" on public.repo360_info for select to authenticated using ((select not public.e_sac()));
+
+create or replace function public.importar_repo360(linhas jsonb, limpar boolean, arquivo text, total integer)
+returns integer language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or public.e_sac() then raise exception 'Sem permissão.'; end if;
+  if limpar then
+    delete from public.repo360 where true;
+    insert into public.repo360_info (id, arquivo, linhas, enviado_por, enviado_em) values (1, arquivo, total, auth.jwt() ->> 'email', now())
+    on conflict (id) do update set arquivo = excluded.arquivo, linhas = excluded.linhas, enviado_por = excluded.enviado_por, enviado_em = now();
+  end if;
+  insert into public.repo360 (ticket, id_any, pedido, data_solic, motivo, nf_ticket, status, transp_ticket, tipo, volumes, fila, tipo_repo, analisado_por,
+                              transp_envio, pedido_promob, nf_promob, valor, transp_repo, transp_redesp)
+  select r.ticket, r.id_any, r.pedido, r.data_solic, r.motivo, r.nf_ticket, r.status, r.transp_ticket, r.tipo, r.volumes, r.fila, r.tipo_repo, r.analisado_por,
+         r.transp_envio, r.pedido_promob, r.nf_promob, r.valor, r.transp_repo, r.transp_redesp
+  from jsonb_to_recordset(linhas) as r(ticket text, id_any text, pedido text, data_solic date, motivo text, nf_ticket text, status text, transp_ticket text,
+       tipo text, volumes text, fila text, tipo_repo text, analisado_por text, transp_envio text, pedido_promob text, nf_promob text, valor numeric,
+       transp_repo text, transp_redesp text)
+  where coalesce(r.ticket, '') <> '';
+  return (select count(*) from public.repo360);
+end $$;
+revoke all on function public.importar_repo360(jsonb, boolean, text, integer) from public, anon;
+grant execute on function public.importar_repo360(jsonb, boolean, text, integer) to authenticated;
+
+-- apaga o BI de Reposições antigo (as tabelas continuam, vazias)
+delete from public.reposicoes_tk where true;
+delete from public.reposicoes_tk_info where true;
+delete from public.repo_sla where true;
+delete from public.repo_sla_hist where true;
+delete from public.repo_itens where true;
+delete from public.repo_itens_tk where true;
