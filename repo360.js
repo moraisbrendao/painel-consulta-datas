@@ -20,7 +20,7 @@
 
   let R = [], T = [], info = null, infoFilas = null, ok = true, carregou = false, carregando = false;
   let cards = new Set(), pag = 1;
-  let tipoPiv = ls("painel.r3.tipo") || "pos", dimPiv = ls("painel.r3.dim") || "ticket";
+  const tipoPiv = "ambos", dimPiv = "ticket";   // pré/pós e mês vêm da lateral de filtros (Brenda 11/12)
 
   // ---------- campos derivados ----------
   const tp = (r) => (/PR[EÉ]/i.test(r.tipo || "") ? "pre" : "pos");
@@ -61,10 +61,7 @@
     <section class="cartao">
       <div class="cartao-topo"><div><h2>Dinâmica · tipo de reposição × transportadora × motivo</h2>
         <p class="sub" id="r3-piv-sub"></p></div>
-        <div class="acoes-titulo r3-piv-ctl">
-          <span class="r3-seg" id="r3-piv-tipo">${[["pos", "Pós-entrega"], ["pre", "Pré-entrega"], ["ambos", "Pré e pós"]].map(([k, r]) => `<button type="button" class="btn mini" data-ptipo="${k}">${r}</button>`).join("")}</span>
-          <label class="r3-dim">Linhas <select id="r3-piv-dim">${Object.entries(DIM).map(([k, [r]]) => `<option value="${k}">${r}</option>`).join("")}</select></label>
-        </div></div>
+      </div>
       <div class="tabela-wrap"><table class="tabela-pedidos rp-tab r3-piv"><thead id="r3-piv-cab"></thead><tbody id="r3-piv-corpo"></tbody><tfoot id="r3-piv-pe"></tfoot></table></div>
     </section>
     <section class="cartao">
@@ -76,15 +73,15 @@
       <div class="tabela-wrap"><table class="tabela-pedidos rp-tab r3-tp"><thead id="r3-tp-cab"></thead><tbody id="r3-tp-corpo"></tbody></table></div>
     </section>
     <section class="cartao r3-onde">
-      <div class="cartao-topo"><div><h2>Onde agir</h2><p class="sub">Pontos de atenção com os filtros atuais. Clique para ver os tickets.</p></div></div>
-      <div id="r3-alertas" class="r3-onde-lista"></div>
+      <div class="cartao-topo"><div><h2>Onde agir · estratégia e pontos de atenção</h2><p class="sub">Calculado com os filtros atuais. As ideias são sugestões para discutir com as transportadoras. Clique num cartão para ver os tickets.</p></div></div>
+      <div id="r3-alertas" class="r3-onde-box"></div>
     </section>
-    <div class="rp-duas">
       <section class="cartao"><div class="cartao-topo"><div><h2>Em aberto por fila atual</h2><p class="sub">Tickets que ainda não foram concluídos. Clique para ver.</p></div></div>
         <div class="tabela-wrap tabela-alta"><table class="tabela-pedidos rp-tab"><thead><tr><th>Fila</th><th class="num">Pré</th><th class="num">Pós</th><th class="num">Total</th><th class="num">Sem NF</th></tr></thead><tbody id="r3-filas"></tbody></table></div></section>
-      <section class="cartao"><div class="cartao-topo"><div><h2>Por quem analisou</h2><p class="sub">Reposição analisada por. Clique para ver.</p></div></div>
-        <div class="tabela-wrap tabela-alta"><table class="tabela-pedidos rp-tab"><thead><tr><th>Analisado por</th><th class="num">Total</th><th class="num">Parcial</th><th class="num">Em aberto</th><th class="num">%</th></tr></thead><tbody id="r3-analistas"></tbody></table></div></section>
-    </div>
+    <section class="cartao">
+      <div class="cartao-topo"><div><h2>Itens mais enviados na reposição</h2><p class="sub" id="r3-it-sub"></p></div></div>
+      <div class="tabela-wrap"><table class="tabela-pedidos rp-tab r3-it"><thead id="r3-it-cab"></thead><tbody id="r3-it-corpo"></tbody></table></div>
+    </section>
     <section class="cartao" id="r3-lista-box">
       <div class="cartao-topo"><div><h2 id="r3-lista-tit">Tickets</h2><p class="sub" id="r3-lista-sub"></p></div>
         <div class="acoes-titulo"><button id="r3-lista-xl" class="btn mini amarelo" type="button">⬇ Excel desta lista</button></div></div>
@@ -119,9 +116,10 @@
       try { const { data: fi } = await sb().from("filas_tk_info").select("*").limit(1); infoFilas = fi && fi[0]; } catch (_) {}
       // tira linhas exatamente repetidas; o ticket conta uma vez (a 1ª linha dele), as NFs de reposição de todas as linhas aparecem na lista
       const vistos = new Set(); R = out.filter((r) => { const { id, ...x } = r; const k = JSON.stringify(x); if (vistos.has(k)) return false; vistos.add(k); return true; });
-      const porTk = new Map(); R.forEach((r) => { const t = porTk.get(r.ticket); if (!t) porTk.set(r.ticket, { ...r, _nfs: r.nf_promob ? [r.nf_promob] : [], _valor: Number(r.valor) || 0 });
-        else { if (r.nf_promob && !t._nfs.includes(r.nf_promob)) { t._nfs.push(r.nf_promob); t._valor += Number(r.valor) || 0; } if (!t.nf_promob && r.nf_promob) t.nf_promob = r.nf_promob; } });
-      T = [...porTk.values()]; carregou = true;
+      const porTk = new Map(); R.forEach((r) => { const t = porTk.get(r.ticket); const its = String(r.volumes || "").split(/[,;\s]+/).map((v) => v.trim().replace(/\.0$/, "")).filter(Boolean);
+        if (!t) porTk.set(r.ticket, { ...r, _nfs: r.nf_promob ? [r.nf_promob] : [], _valor: Number(r.valor) || 0, _itens: [...new Set(its)] });
+        else { its.forEach((v) => { if (!t._itens.includes(v)) t._itens.push(v); }); if (r.nf_promob && !t._nfs.includes(r.nf_promob)) { t._nfs.push(r.nf_promob); t._valor += Number(r.valor) || 0; } if (!t.nf_promob && r.nf_promob) t.nf_promob = r.nf_promob; } });
+      T = [...porTk.values()]; carregou = true; await descricoes();
     } catch (e) { ok = !/repo360|relation|schema cache|does not exist/i.test(e.message || ""); T = []; R = []; if (ok) toast("Reposição: " + e.message, true); }
     carregando = false; desenhar();
   }
@@ -165,7 +163,7 @@
     $("r3-cards").innerHTML = CARDS.map(([k, rot, cor, fn, sub]) => { const n = F.filter(fn).length;
       const extra = k === "todos" ? `NFs de reposição ${brl(F.reduce((a, r) => a + r._valor, 0))}` : `${pct(n, F.length)} · ${sub}`;
       return `<button class="kpi r3-kpi ${k === "todos" ? "r3-hero " : ""}${cor}${(k === "todos" ? !cards.size : cards.has(k)) ? " ativa" : ""}" data-r3c="${k}"><span class="kpi-rot">${rot}</span><b class="kpi-num">${fmt(n)}</b><small>${esc(extra)}</small><i data-r3abre="${k}" title="Ver a lista">↗</i></button>`; }).join("");
-    opcoes(); alertas(FC, cmp); transportadoras(FC, cmp); pivo(FC); meses(porCards(filtrar("mes"))); filas(FC); analistas(FC); lista(FC);
+    opcoes(); alertas(FC, cmp); transportadoras(FC, cmp); pivo(FC); meses(porCards(filtrar("mes"))); filas(FC); itens(FC); lista(FC);
   }
   const cel = (n, s, cls) => (n ? `<a href="#" class="rp-ir r3-ir${cls ? " " + cls : ""}" data-r3s="${esc(JSON.stringify(s))}">${fmt(n)}</a>` : `<span class="r3-zero">–</span>`);
 
@@ -181,38 +179,65 @@
     const G = porCards(filtrar("mes")), ref = mesRef(porCards(filtrar()));
     return { ref, ant: mesAnt(ref), A: G.filter((r) => mes(r) === ref), B: G.filter((r) => mes(r) === mesAnt(ref)) };
   }
+  // Onde agir: pontos de atenção + ideias para reduzir custo e levar às transportadoras (Brenda 11/12). Tudo calculado dos dados filtrados.
   function alertas(F, cmp) {
-    const its = [];
-    const porT = new Map(); F.forEach((r) => { const k = val(r, "dim"); const x = porT.get(k) || { ab: 0, sem: 0 }; if (aberto(r)) { x.ab++; if (!r.nf_promob) x.sem++; } porT.set(k, x); });
-    const topAb = [...porT.entries()].filter(([k, x]) => x.ab && k !== SEM).sort((a, b) => b[1].ab - a[1].ab)[0];
-    if (topAb) its.push(["Mais em aberto", `${nomeC(topAb[0])}: <b>${fmt(topAb[1].ab)}</b> em aberto`, `${fmt(topAb[1].sem)} sem NF de reposição`, { dim: topAb[0], ab: 1 }]);
+    const its = [];   // [tipo (atencao|ideia), etiqueta, texto html, detalhe, ideia, seleção]
+    const nomeOk = (k) => k && k !== SEM;
+    const porT = new Map(); F.forEach((r) => { const k = val(r, "dim"); const x = porT.get(k) || { n: 0, ab: 0, sem: 0, v: 0, av: 0, fa: 0, ex: 0, iv: 0, tot: 0, tp: 0 }; x.n++; x.v += r._valor;
+      if (aberto(r)) { x.ab++; if (!r.nf_promob) x.sem++; } const mo = norm(r.motivo); if (/AVARIA/.test(mo)) x.av++; else if (/FALTA/.test(mo)) x.fa++; else if (/EXTRAVIO/.test(mo)) x.ex++; else if (/INVERS/.test(mo)) x.iv++;
+      if (r.tipo_repo) { x.tp++; if (/TOTAL/.test(norm(r.tipo_repo))) x.tot++; } porT.set(k, x); });
+    const T2 = [...porT.entries()].filter(([k]) => nomeOk(k)), vTot = F.reduce((a, r) => a + r._valor, 0), n = F.length || 1;
+    // custo concentrado
+    const topV = T2.filter(([, x]) => x.v).sort((a, b) => b[1].v - a[1].v)[0];
+    if (topV && vTot) its.push(["ideia", "Custo concentrado", `${esc(nomeC(topV[0]))}: <b>${brl(topV[1].v)}</b> em NFs de reposição`, `${pct(topV[1].v, vTot)} de todo o valor de reposições · ${fmt(topV[1].n)} tickets`, "Levar o valor para a reunião com a transportadora e negociar ressarcimento ou débito das reposições em que ela teve culpa (avaria, extravio, falta).", { dim: topV[0] }]);
+    // motivo acima da média por transportadora
+    const motv = [["av", "AVARIA", "Avaria acima da média", "avaria", "Pedir plano de ação de manuseio e embalagem, mostrar os itens que mais avariam e cobrar as avarias (débito)."],
+      ["fa", "FALTA", "Falta de volumes acima da média", "falta de volumes", "Exigir conferência por volume na coleta (romaneio assinado com a quantidade) e na entrega; volume que some depois da coleta é cobrado da transportadora."],
+      ["ex", "EXTRAVIO", "Extravio acima da média", "extravio", "Cobrar o valor integral da NF extraviada e pedir rastreio por volume; extravio recorrente é motivo para rever a carteira com ela."]];
+    motv.forEach(([c, re, et, rot, idea]) => { const media = T2.reduce((a, [, x]) => a + x[c], 0) / Math.max(1, T2.reduce((a, [, x]) => a + x.n, 0));
+      const cand = T2.filter(([, x]) => x.n >= 10 && x[c] >= 5 && x[c] / x.n >= media + 0.1).sort((a, b) => b[1][c] / b[1].n - a[1][c] / a[1].n)[0];
+      if (cand) its.push(["ideia", et, `${esc(nomeC(cand[0]))}: <b>${pct(cand[1][c], cand[1].n)}</b> dos tickets são ${rot}`, `média das transportadoras: ${pct(media, 1)} · ${fmt(cand[1][c])} tickets`, idea, { dim: cand[0], motre: re }]); });
+    // inversão = possível erro interno
+    const inv = F.filter((r) => /INVERS/.test(norm(r.motivo))).length;
+    if (inv >= 5) its.push(["ideia", "Inversão de volumes", `<b>${fmt(inv)}</b> tickets por inversão de volumes`, `${pct(inv, n)} das reposições`, "Inversão costuma ser erro de separação ou etiqueta: conferir se começa no CD (custo nosso) ou na transportadora antes de cobrar.", { motre: "INVERS" }]);
+    // reposição total
+    const comTp = F.filter((r) => r.tipo_repo), tot = comTp.filter((r) => /TOTAL/.test(norm(r.tipo_repo))).length;
+    if (comTp.length >= 10 && tot / comTp.length >= 0.35) its.push(["ideia", "Muita reposição total", `<b>${pct(tot, comTp.length)}</b> foram reposição total`, `${fmt(tot)} de ${fmt(comTp.length)} tickets com tipo informado`, "Reposição total manda o produto inteiro de novo. Avaliar mandar só o volume afetado (parcial) sempre que der: frete e produto mais baratos.", { total: 1 }]);
+    // item que mais volta
+    const ci = new Map(); F.forEach((r) => (r._itens || []).forEach((v) => ci.set(v, (ci.get(v) || 0) + 1))); const ti = [...ci.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (ti && ti[1] >= 5) its.push(["ideia", "Item que mais volta", `Item <b>${esc(ti[0])}</b>${DESC.get(ti[0]) ? " · " + esc(DESC.get(ti[0])) : ""}: <b>${fmt(ti[1])}</b> reposições`, "veja o quadro Itens mais enviados", "Rever a embalagem desse produto com a Qualidade/fornecedor; se o problema se repete numa transportadora, levar o caso para ela.", { item: ti[0] }]);
+    // valor médio mais alto
+    const vm = T2.filter(([, x]) => x.n >= 10 && x.v).sort((a, b) => b[1].v / b[1].n - a[1].v / a[1].n)[0];
+    if (vm && vTot) its.push(["ideia", "Reposição mais cara", `${esc(nomeC(vm[0]))}: <b>${brl(vm[1].v / vm[1].n)}</b> por ticket`, `média geral ${brl(vTot / n)} por ticket`, "Entender por que as reposições dela saem mais caras (produto, total × parcial, região) e usar isso na negociação.", { dim: vm[0] }]);
+    // atenção
+    const topAb = T2.filter(([, x]) => x.ab).sort((a, b) => b[1].ab - a[1].ab)[0];
+    if (topAb) its.push(["atencao", "Mais em aberto", `${esc(nomeC(topAb[0]))}: <b>${fmt(topAb[1].ab)}</b> em aberto`, `${fmt(topAb[1].sem)} sem NF de reposição`, "", { dim: topAb[0], ab: 1 }]);
     if (cmp.ref) { const ca = new Map(), cb = new Map(); cmp.A.forEach((r) => ca.set(val(r, "dim"), (ca.get(val(r, "dim")) || 0) + 1)); cmp.B.forEach((r) => cb.set(val(r, "dim"), (cb.get(val(r, "dim")) || 0) + 1));
-      [...ca.entries()].filter(([k, n]) => k !== SEM && n >= 5 && n >= (cb.get(k) || 0) * 1.3).sort((a, b) => b[1] - (cb.get(b[0]) || 0) - (a[1] - (cb.get(a[0]) || 0))).slice(0, 3)
-        .forEach(([k, n]) => its.push(["Transportadora em alta", `${esc(nomeC(k))}: <b>${fmt(n)}</b> em ${rotMes(cmp.ref)}`, `${fmt(cb.get(k) || 0)} em ${rotMes(cmp.ant)}`, { dim: k, mes: cmp.ref }])); }
-    const ag = F.filter((r) => /AGUARDANDO/.test(norm(r.status))).length; if (ag) its.push(["Aguardando transportador", `<b>${fmt(ag)}</b> tickets`, "esperando retorno da transportadora", { status: F.find((r) => /AGUARDANDO/.test(norm(r.status))).status }]);
+      [...ca.entries()].filter(([k, q]) => nomeOk(k) && q >= 5 && q >= (cb.get(k) || 0) * 1.3).sort((a, b) => b[1] - (cb.get(b[0]) || 0) - (a[1] - (cb.get(a[0]) || 0))).slice(0, 3)
+        .forEach(([k, q]) => its.push(["atencao", "Transportadora em alta", `${esc(nomeC(k))}: <b>${fmt(q)}</b> em ${rotMes(cmp.ref)}`, `${fmt(cb.get(k) || 0)} em ${rotMes(cmp.ant)}`, "", { dim: k, mes: cmp.ref }])); }
+    const ag = F.filter((r) => /AGUARDANDO/.test(norm(r.status))); if (ag.length) its.push(["atencao", "Aguardando transportador", `<b>${fmt(ag.length)}</b> tickets`, "esperando retorno da transportadora", "", { status: ag[0].status }]);
+    const sn = F.filter((r) => aberto(r) && !r.nf_promob).length; if (sn) its.push(["atencao", "Sem NF de reposição", `<b>${fmt(sn)}</b> em aberto sem NF emitida`, "ainda não faturados no Promob", "", { ab: 1, semnf: 1 }]);
     const pf = new Map(); F.filter(aberto).forEach((r) => pf.set(val(r, "fila"), (pf.get(val(r, "fila")) || 0) + 1)); const tf = [...pf.entries()].sort((a, b) => b[1] - a[1])[0];
-    if (tf) its.push(["Fila mais cheia", `${tf[0]}: <b>${fmt(tf[1])}</b>`, "tickets em aberto", { fila: tf[0], ab: 1 }]);
-    $("r3-alertas").innerHTML = its.length ? its.map(([t, a, b, s]) => `<a href="#" class="r3-al" data-r3s="${esc(JSON.stringify(s))}"><span class="r3-tag">${esc(t)}</span><span class="r3-al-tx">${a}</span><small>${esc(b)}</small><i>↗</i></a>`).join("") : `<p class="vazio">Nada para destacar com esses filtros.</p>`;
+    if (tf) its.push(["atencao", "Fila mais cheia", `${esc(tf[0])}: <b>${fmt(tf[1])}</b>`, "tickets em aberto", "", { fila: tf[0], ab: 1 }]);
+    const bloco = (tipo, tit) => { const L = its.filter((x) => x[0] === tipo); return L.length ? `<h3 class="r3-onde-h">${tit}</h3><div class="r3-onde-lista">${L.map(([t, et, a, b, idea, sel]) => `<a href="#" class="r3-al ${t}" data-r3s="${esc(JSON.stringify(sel))}"><span class="r3-tag">${esc(et)}</span><span class="r3-al-tx">${a}</span><small>${esc(b)}</small>${idea ? `<span class="r3-ideia">💡 ${esc(idea)}</span>` : ""}<i>↗</i></a>`).join("")}</div>` : ""; };
+    $("r3-alertas").innerHTML = (bloco("ideia", "Ideias para reduzir custo e levar às transportadoras") + bloco("atencao", "Pontos de atenção")) || `<p class="vazio">Nada para destacar com esses filtros.</p>`;
   }
-  function transportadoras(F, cmp) {
-    const mots = (() => { const c = {}; F.forEach((r) => { if (r.motivo) c[r.motivo] = (c[r.motivo] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k]) => k); })();
-    const curto = (m) => m.replace(/\s*\(.*\)/, "").replace("Falta de volumes", "Falta vol.").replace("Inversão de volumes", "Inversão");
-    const m = new Map(); F.forEach((r) => { const k = val(r, "dim"); const x = m.get(k) || { n: 0, pre: 0, pos: 0, ab: 0, ag: 0, sem: 0, tot: 0, tp: 0, v: 0, mot: {} };
-      x.n++; x[tp(r)]++; if (aberto(r)) { x.ab++; if (!r.nf_promob) x.sem++; } if (/AGUARDANDO/.test(norm(r.status))) x.ag++; if (r.tipo_repo) { x.tp++; if (/TOTAL/.test(norm(r.tipo_repo))) x.tot++; } x.v += r._valor; x.mot[r.motivo] = (x.mot[r.motivo] || 0) + 1; m.set(k, x); });
+  function transportadoras(F, cmp) {   // comparação com o mês anterior (a quebra por motivo fica na dinâmica)
+    const m = new Map(); F.forEach((r) => { const k = val(r, "dim"); const x = m.get(k) || { n: 0, ab: 0, ag: 0, sem: 0, tot: 0, tp: 0, v: 0 };
+      x.n++; if (aberto(r)) { x.ab++; if (!r.nf_promob) x.sem++; } if (/AGUARDANDO/.test(norm(r.status))) x.ag++; if (r.tipo_repo) { x.tp++; if (/TOTAL/.test(norm(r.tipo_repo))) x.tot++; } x.v += r._valor; m.set(k, x); });
     const ca = new Map(), cb = new Map(); cmp.A.forEach((r) => ca.set(val(r, "dim"), (ca.get(val(r, "dim")) || 0) + 1)); cmp.B.forEach((r) => cb.set(val(r, "dim"), (cb.get(val(r, "dim")) || 0) + 1));
     const maxN = Math.max(1, ...[...m.values()].map((x) => x.n));
-    $("r3-tp-sub").textContent = `${DIM[dimPiv][0]} (troque em "Linhas" na dinâmica, no 1º quadro). Clique num número para ver os tickets.${cmp.ref ? ` Comparação: ${rotMes(cmp.ref)} × ${rotMes(cmp.ant)}.` : ""}`;
-    $("r3-tp-cab").innerHTML = `<tr><th>Transportadora</th><th class="num">Tickets</th><th class="num">% do total</th><th class="num">Pré</th><th class="num">Pós</th>${mots.map((mo) => `<th class="num">${esc(curto(mo))}</th>`).join("")}<th class="num">Em aberto</th><th class="num">Aguard. transp.</th><th class="num">Sem NF</th><th class="num">% Total</th><th class="num">Valor NF</th>${cmp.ref ? `<th class="num">${esc(rotMes(cmp.ref))}</th><th class="num">vs ${esc(rotMes(cmp.ant))}</th>` : ""}</tr>`;
+    $("r3-tp-sub").textContent = `Transportadora da nota do ticket. Clique num número para ver os tickets.${cmp.ref ? ` Comparação: ${rotMes(cmp.ref)} × ${rotMes(cmp.ant)}.` : ""}`;
+    const nc = cmp.ref ? 12 : 9;
+    $("r3-tp-cab").innerHTML = `<tr><th>Transportadora</th><th class="num">Tickets</th><th class="num">% do total</th><th class="num">Em aberto</th><th class="num">Aguard. transp.</th><th class="num">Sem NF</th><th class="num">% reposição total</th><th class="num">Valor NFs</th><th class="num">Valor médio</th>${cmp.ref ? `<th class="num">${esc(rotMes(cmp.ant))}</th><th class="num">${esc(rotMes(cmp.ref))}</th><th class="num">Variação</th>` : ""}</tr>`;
     const ord = [...m.entries()].sort((a, b) => b[1].n - a[1].n), LIM = 15;
-    $("r3-tp-corpo").innerHTML = (tpTodas ? ord : ord.slice(0, LIM)).map(([k, x]) => `<tr><td class="r3-tp-nome" title="${esc(k)}"><span class="r3-barra" style="width:${Math.round(x.n * 100 / maxN)}%"></span><span>${esc(nomeC(k))}</span></td><td class="num"><b>${cel(x.n, { dim: k })}</b></td><td class="num">${pct(x.n, F.length)}</td><td class="num">${cel(x.pre, { dim: k, tipo: "pre" })}</td><td class="num">${cel(x.pos, { dim: k, tipo: "pos" })}</td>${mots.map((mo) => `<td class="num">${cel(x.mot[mo] || 0, { dim: k, motivo: mo })}</td>`).join("")}<td class="num r3-vm">${cel(x.ab, { dim: k, ab: 1 })}</td><td class="num r3-la">${cel(x.ag, { dim: k, status: "Aguardando transportador" })}</td><td class="num r3-vm">${cel(x.sem, { dim: k, ab: 1, semnf: 1 })}</td><td class="num">${pct(x.tot, x.tp)}</td><td class="num">${x.v ? brl(x.v) : "–"}</td>${cmp.ref ? `<td class="num">${cel(ca.get(k) || 0, { dim: k, mes: cmp.ref })}</td><td class="num">${varia(ca.get(k) || 0, cb.get(k) || 0)}</td>` : ""}</tr>`).join("") || `<tr><td colspan="20" class="vazio">Nada com esses filtros.</td></tr>`;
-    if (ord.length > LIM) $("r3-tp-corpo").insertAdjacentHTML("beforeend", `<tr class="r3-tp-mais"><td colspan="20"><a href="#" id="r3-tp-todas">${tpTodas ? "▴ Mostrar só as 15 maiores" : `▾ Mostrar todas as ${fmt(ord.length)} transportadoras`}</a></td></tr>`);
+    $("r3-tp-corpo").innerHTML = (tpTodas ? ord : ord.slice(0, LIM)).map(([k, x]) => `<tr><td class="r3-tp-nome" title="${esc(k)}"><span class="r3-barra" style="width:${Math.round(x.n * 100 / maxN)}%"></span><span>${esc(nomeC(k))}</span></td><td class="num"><b>${cel(x.n, { dim: k })}</b></td><td class="num">${pct(x.n, F.length)}</td><td class="num r3-vm">${cel(x.ab, { dim: k, ab: 1 })}</td><td class="num r3-la">${cel(x.ag, { dim: k, status: "Aguardando transportador" })}</td><td class="num r3-vm">${cel(x.sem, { dim: k, ab: 1, semnf: 1 })}</td><td class="num">${pct(x.tot, x.tp)}</td><td class="num">${x.v ? brl(x.v) : "–"}</td><td class="num">${x.v ? brl(x.v / x.n) : "–"}</td>${cmp.ref ? `<td class="num">${cel(cb.get(k) || 0, { dim: k, mes: cmp.ant })}</td><td class="num">${cel(ca.get(k) || 0, { dim: k, mes: cmp.ref })}</td><td class="num">${varia(ca.get(k) || 0, cb.get(k) || 0)}</td>` : ""}</tr>`).join("") || `<tr><td colspan="${nc}" class="vazio">Nada com esses filtros.</td></tr>`;
+    if (ord.length > LIM) $("r3-tp-corpo").insertAdjacentHTML("beforeend", `<tr class="r3-tp-mais"><td colspan="${nc}"><a href="#" id="r3-tp-todas">${tpTodas ? "▴ Mostrar só as 15 maiores" : `▾ Mostrar todas as ${fmt(ord.length)} transportadoras`}</a></td></tr>`);
   }
   function pivo(F) {
-    document.querySelectorAll("#r3-piv-tipo [data-ptipo]").forEach((b) => { b.classList.toggle("amarelo", b.dataset.ptipo === tipoPiv); b.classList.toggle("contorno", b.dataset.ptipo !== tipoPiv); });
-    $("r3-piv-dim").value = dimPiv;
     const L = F.filter((r) => tipoPiv === "ambos" || tp(r) === tipoPiv);
     const ms = selec("mes");
-    $("r3-piv-sub").textContent = `Contagem de tickets · ${tipoPiv === "ambos" ? "pré e pós-entrega" : tipoPiv === "pre" ? "Reposição Pré Entrega" : "Reposição Pós Entrega"} · ${ms.size ? [...ms].map((m) => rotMes(m)).join(", ") : "todos os meses (escolha o mês no filtro)"}. Clique num número para ver os tickets.`;
+    $("r3-piv-sub").textContent = `Contagem de tickets · ${(() => { const t = selec("tipo"); return t.size === 1 ? (t.has("pre") ? "Reposição Pré Entrega" : "Reposição Pós Entrega") : "pré e pós-entrega (escolha em Pré ou pós, na lateral)"; })()} · ${ms.size ? [...ms].map((m) => rotMes(m)).join(", ") : "todos os meses (escolha o mês no filtro)"}. Clique num número para ver os tickets.`;
     const mots = [...new Set(L.map((r) => val(r, "motivo")))].sort((a, b) => (a === SEM) - (b === SEM) || pt(a, b));
     const linhas = new Map(); L.forEach((r) => { const k = val(r, "dim"); const m = linhas.get(k) || {}; m[val(r, "motivo")] = (m[val(r, "motivo")] || 0) + 1; linhas.set(k, m); });
     const tot = (m) => Object.values(m).reduce((a, b) => a + b, 0);
@@ -233,13 +258,34 @@
     const m = new Map(); F.filter(aberto).forEach((r) => { const k = val(r, "fila"); const x = m.get(k) || { pre: 0, pos: 0, sem: 0 }; x[tp(r)]++; if (!r.nf_promob) x.sem++; m.set(k, x); });
     $("r3-filas").innerHTML = [...m.entries()].sort((a, b) => b[1].pre + b[1].pos - a[1].pre - a[1].pos).map(([k, x]) => `<tr><td>${esc(k)}</td><td class="num">${cel(x.pre, { fila: k, ab: 1, tipo: "pre" })}</td><td class="num">${cel(x.pos, { fila: k, ab: 1, tipo: "pos" })}</td><td class="num"><b>${cel(x.pre + x.pos, { fila: k, ab: 1 })}</b></td><td class="num">${cel(x.sem, { fila: k, ab: 1, semnf: 1 })}</td></tr>`).join("") || `<tr><td colspan="5" class="vazio">Nenhum ticket em aberto.</td></tr>`;
   }
-  function analistas(F) {
-    const m = new Map(); F.forEach((r) => { const k = val(r, "analisado_por"); const x = m.get(k) || { t: 0, p: 0, ab: 0 }; x.t++; if (/PARCIAL/.test(norm(r.tipo_repo))) x.p++; if (aberto(r)) x.ab++; m.set(k, x); });
-    $("r3-analistas").innerHTML = [...m.entries()].sort((a, b) => b[1].t - a[1].t).map(([k, x]) => `<tr><td>${esc(k)}</td><td class="num"><b>${cel(x.t, { analisado_por: k })}</b></td><td class="num">${cel(x.p, { analisado_por: k, tipo_repo: "Parcial" })}</td><td class="num">${cel(x.ab, { analisado_por: k, ab: 1 })}</td><td class="num">${pct(x.t, F.length)}</td></tr>`).join("") || `<tr><td colspan="5" class="vazio">Nada com esses filtros.</td></tr>`;
+
+  // descrição dos itens pela planilha de volumes (Base Cadastros, tabela vol_cadastro) — só para mostrar
+  const DESC = new Map(), MODELO = new Map();
+  async function descricoes() {
+    try {
+      const cont = new Map(); T.forEach((r) => (r._itens || []).forEach((v) => cont.set(v, (cont.get(v) || 0) + 1)));
+      const top = [...cont.entries()].sort((a, b) => b[1] - a[1]).slice(0, 600).map(([v]) => v).filter((v) => !DESC.has(v));
+      for (let i = 0; i < top.length; i += 150) { const part = top.slice(i, i + 150);
+        const r = await sb().from("vol_cadastro").select("modelo,volume,descricao,produto").in("volume", [...part, ...part.map((v) => v + ".0")]);
+        (r.data || []).forEach((c) => { const v = String(c.volume).trim().replace(/\.0$/, ""); if (c.descricao && !DESC.has(v)) DESC.set(v, c.descricao); if (c.modelo && !MODELO.has(v)) MODELO.set(v, c.modelo); }); }
+    } catch (_) {}
+  }
+  let itTodos = false;
+  function itens(F) {
+    const m = new Map(); let comItem = 0;
+    F.forEach((r) => { if ((r._itens || []).length) comItem++; (r._itens || []).forEach((v) => { const x = m.get(v) || { n: 0, pre: 0, pos: 0, av: 0, fa: 0, ex: 0, iv: 0, tr: {} }; x.n++; x[tp(r)]++;
+      const mo = norm(r.motivo); if (/AVARIA/.test(mo)) x.av++; else if (/FALTA/.test(mo)) x.fa++; else if (/EXTRAVIO/.test(mo)) x.ex++; else if (/INVERS/.test(mo)) x.iv++;
+      const t = val(r, "dim"); x.tr[t] = (x.tr[t] || 0) + 1; m.set(v, x); }); });
+    const ord = [...m.entries()].sort((a, b) => b[1].n - a[1].n || pt(a[0], b[0])), LIM = 20;
+    $("r3-it-sub").textContent = `Código do volume enviado (coluna volumes_reposição). ${fmt(comItem)} de ${fmt(F.length)} tickets têm item informado. A descrição vem da Planilha de volumes (Base Cadastros)${DESC.size ? "" : ", que ainda não foi enviada ou não tem esses códigos"}. Clique para ver os tickets.`;
+    $("r3-it-cab").innerHTML = `<tr><th>Item (volume)</th><th>Descrição</th><th class="num">Tickets</th><th class="num">%</th><th class="num">Pré</th><th class="num">Pós</th><th class="num">Avaria</th><th class="num">Falta vol.</th><th class="num">Extravio</th><th class="num">Inversão</th><th>Transportadora que mais aparece</th></tr>`;
+    $("r3-it-corpo").innerHTML = (itTodos ? ord : ord.slice(0, LIM)).map(([v, x]) => { const [tt, tn] = Object.entries(x.tr).sort((a, b) => b[1] - a[1])[0] || ["", 0];
+      return `<tr><td>${esc(v)}</td><td>${esc(DESC.get(v) || "–")}${MODELO.get(v) ? ` <small class="r3-mu">${esc(MODELO.get(v))}</small>` : ""}</td><td class="num"><b>${cel(x.n, { item: v })}</b></td><td class="num">${pct(x.n, comItem)}</td><td class="num">${cel(x.pre, { item: v, tipo: "pre" })}</td><td class="num">${cel(x.pos, { item: v, tipo: "pos" })}</td><td class="num">${cel(x.av, { item: v, motre: "AVARIA" })}</td><td class="num">${cel(x.fa, { item: v, motre: "FALTA" })}</td><td class="num">${cel(x.ex, { item: v, motre: "EXTRAVIO" })}</td><td class="num">${cel(x.iv, { item: v, motre: "INVERS" })}</td><td>${tt ? `${esc(nomeC(tt))} <small class="r3-mu">(${cel(tn, { item: v, dim: tt })})</small>` : "–"}</td></tr>`; }).join("") || `<tr><td colspan="11" class="vazio">Nenhum item informado com esses filtros.</td></tr>`;
+    if (ord.length > LIM) $("r3-it-corpo").insertAdjacentHTML("beforeend", `<tr class="r3-tp-mais"><td colspan="11"><a href="#" id="r3-it-todos">${itTodos ? "▴ Mostrar só os 20 mais enviados" : `▾ Mostrar todos os ${fmt(ord.length)} itens`}</a></td></tr>`);
   }
   // seleção vinda de um número clicado
-  const casaSel = (r, s) => Object.entries(s).every(([k, v]) => k === "ab" ? aberto(r) : k === "semnf" ? !r.nf_promob : k === "tipo" ? (v === "ambos" || tp(r) === v) : k === "dim" ? val(r, "dim") === v : val(r, k) === v);
-  const rotSel = (s) => Object.entries(s).filter(([k, v]) => !(k === "tipo" && v === "ambos")).map(([k, v]) => k === "ab" ? "em aberto" : k === "semnf" ? "sem NF emitida" : k === "tipo" ? (v === "pre" ? "pré-entrega" : "pós-entrega") : k === "mes" ? rotMes(v === SEM ? "" : v) : v).join(" · ");
+  const casaSel = (r, s) => Object.entries(s).every(([k, v]) => k === "item" ? (r._itens || []).includes(v) : k === "motre" ? new RegExp(v).test(norm(r.motivo)) : k === "total" ? /TOTAL/.test(norm(r.tipo_repo)) : k === "ab" ? aberto(r) : k === "semnf" ? !r.nf_promob : k === "tipo" ? (v === "ambos" || tp(r) === v) : k === "dim" ? val(r, "dim") === v : val(r, k) === v);
+  const rotSel = (s) => Object.entries(s).filter(([k, v]) => !(k === "tipo" && v === "ambos")).map(([k, v]) => k === "item" ? "item " + v + (DESC.get(v) ? " (" + DESC.get(v) + ")" : "") : k === "motre" ? ({ AVARIA: "avaria", FALTA: "falta de volumes", EXTRAVIO: "extravio", INVERS: "inversão de volumes" }[v] || v) : k === "total" ? "reposição total" : k === "ab" ? "em aberto" : k === "semnf" ? "sem NF emitida" : k === "tipo" ? (v === "pre" ? "pré-entrega" : "pós-entrega") : k === "mes" ? rotMes(v === SEM ? "" : v) : v).join(" · ");
   let listaAtual = [];
   function lista(F) {
     listaAtual = F.slice();
@@ -265,7 +311,7 @@
   const fecharModal = () => { $("r3-modal").hidden = true; document.body.classList.remove("r3-modal-aberto"); };
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("r3-modal").hidden) fecharModal(); });
   const CAB_XL = ["ID Ticket", "ID Any", "ID do pedido", "Data solicitação", "Mês", "Tipo de ticket", "Motivo Reposição", "Nota ticket", "Status do Ticket", "Transportador Nota Ticket", "volumes_reposição", "Fila atual do ticket", "Tipo de reposição", "Reposição Analisada Por", "Transportador definido para envio", "pedido_promob", "NF emitida Promob", "Valor NF Reposição", "Transp. nota reposição (Promob)", "Transp. redespacho nota reposição (Promob)"];
-  const linhaXL = (r) => [r.ticket, r.id_any, r.pedido, brD(r.data_solic), rotMes(mes(r)), r.tipo, r.motivo, r.nf_ticket, r.status, r.transp_ticket, r.volumes, r.fila, r.tipo_repo, r.analisado_por, r.transp_envio, r.pedido_promob, (r._nfs || []).join(", "), r._valor || null, r.transp_repo, r.transp_redesp];
+  const linhaXL = (r) => [r.ticket, r.id_any, r.pedido, brD(r.data_solic), rotMes(mes(r)), r.tipo, r.motivo, r.nf_ticket, r.status, r.transp_ticket, (r._itens || []).join(", ") || r.volumes, r.fila, r.tipo_repo, r.analisado_por, r.transp_envio, r.pedido_promob, (r._nfs || []).join(", "), r._valor || null, r.transp_repo, r.transp_redesp];
   function excel(L, nome) {
     if (!window.XLSX) return toast("Excel ainda carregando, tente de novo.", true);
     const ws = XLSX.utils.aoa_to_sheet([CAB_XL, ...L.map(linhaXL)]); ws["!cols"] = CAB_XL.map((c) => ({ wch: Math.min(32, Math.max(10, c.length)) }));
@@ -289,16 +335,14 @@
     if (c) { const k = c.dataset.r3c; if (k === "todos") cards.clear(); else if (cards.has(k)) cards.delete(k); else cards.add(k); pag = 1; desenhar(); return; }
     const s = e.target.closest("[data-r3s]");
     if (s) { e.preventDefault(); const q = JSON.parse(s.dataset.r3s); abrirCasos(porCards(filtrar()).filter((r) => casaSel(r, q)), rotSel(q) || "Todos"); return; }
-    const t = e.target.closest("[data-ptipo]");
-    if (t) { tipoPiv = t.dataset.ptipo; ls("painel.r3.tipo", tipoPiv); desenhar(); return; }
     if (e.target.id === "r3-tp-todas") { e.preventDefault(); tpTodas = !tpTodas; desenhar(); return; }
+    if (e.target.id === "r3-it-todos") { e.preventDefault(); itTodos = !itTodos; desenhar(); return; }
     if (e.target.id === "r3-mais-btn") { e.preventDefault(); pag++; lista(porCards(filtrar())); return; }
     if (e.target.id === "r3-lista-xl") { excel(listaAtual, "reposicoes_lista"); return; }
     if (e.target.id === "r3-excel") { excel(porCards(filtrar()), "reposicoes"); return; }
     if (e.target.id === "r3-limpar") { Object.values(FS).forEach((x) => x.clear()); $("r3-busca").value = ""; cards.clear(); pag = 1; desenhar(); }
   });
   box.addEventListener("change", (e) => {
-    if (e.target.id === "r3-piv-dim") { dimPiv = e.target.value; ls("painel.r3.dim", dimPiv); desenhar(); return; }
     if (e.target.dataset && e.target.dataset.slk) { const k = e.target.dataset.slk; if (e.target.checked) FS[k].add(e.target.value); else FS[k].delete(e.target.value); pag = 1; desenhar(); }
   });
   box.addEventListener("toggle", (e) => { const d = e.target.closest && e.target.closest("[data-sl]"); if (d) { if (d.open) abertos.add(d.dataset.sl); else abertos.delete(d.dataset.sl); } }, true);

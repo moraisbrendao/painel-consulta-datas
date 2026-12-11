@@ -2076,3 +2076,16 @@ body.rep-claro #pagina-reposicao .rp-abas .btn.amarelo { background: #d62f32; bo
 /* encolher vale para todos os quadros, inclusive os cards (zoom por variável: sobrevive ao redesenho) */
 #rp-r360 #r3-cards, #rp-filas #fo-bi { resize: horizontal; overflow: hidden; min-width: 200px; padding-bottom: 6px; }
 #rp-r360 .r3-encolhido > *, #rp-filas .r3-encolhido > * { zoom: var(--r3z, 1); }
+#rp-r360 .r3-onde-h { margin: 6px 0 8px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--bi-mu); }
+#rp-r360 .r3-onde-lista + .r3-onde-h { margin-top: 16px; }
+#rp-r360 .r3-onde-lista .r3-al.ideia { border-left-color: var(--bi-yel); }
+#rp-r360 .r3-onde-lista .r3-al.ideia .r3-tag { border-color: var(--bi-yel); color: var(--bi-yel); background: rgba(242,193,78,.1); }
+#rp-r360 .r3-onde-lista .r3-al.ideia small { color: var(--bi-mu); }
+#rp-r360 .r3-ideia { font-size: 12.5px; color: var(--bi-tx); opacity: .9; line-height: 1.4; border-top: 1px dashed var(--bi-bd); padding-top: 6px; }
+#rp-r360 .r3-onde-lista { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+#rp-r360 .r3-mu { color: var(--bi-mu); }
+#rp-r360 .tabela-pedidos td:nth-child(5), #rp-r360 .tabela-pedidos td:nth-child(6) { min-width: 0; }   /* tira a largura fixa herdada (colunas com buraco) */
+#rp-r360 .r3-it td:last-child { white-space: nowrap; }
+/* tabelas cabem na largura: títulos das colunas de número quebram linha, células mais justas */
+#rp-r360 .tabela-pedidos thead th.num { white-space: normal; max-width: 96px; vertical-align: bottom; line-height: 1.25; }
+#rp-r360 .tabela-pedidos th, #rp-r360 .tabela-pedidos td { padding-left: 7px; padding-right: 7px; }
