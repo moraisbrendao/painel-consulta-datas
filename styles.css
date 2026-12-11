@@ -2063,3 +2063,8 @@ body.rep-claro #pagina-reposicao .rp-abas .btn.amarelo { background: #d62f32; bo
 #rp-r360 .r3-onde-lista .r3-al-tx { font-size: 14px; }
 #rp-r360 .r3-piv tfoot th { background: var(--bi-pn2); font-weight: 800; }
 #rp-r360 .r3-piv td:first-child, #rp-r360 .r3-piv th:first-child { white-space: nowrap; }
+
+/* Quadros redimensionáveis pelo canto inferior direito (Brenda 11/12: encurtar para tirar print). Recarregar a página volta ao tamanho normal. */
+#rp-r360 .r3-main > .cartao, #rp-r360 .rp-duas > .cartao, #rp-filas .fo-quadro { resize: both; overflow: auto; min-width: 280px; min-height: 120px; }
+#rp-r360 .r3-main > .cartao::-webkit-resizer, #rp-r360 .rp-duas > .cartao::-webkit-resizer, #rp-filas .fo-quadro::-webkit-resizer { background: linear-gradient(135deg, transparent 45%, var(--bi-red) 45%, var(--bi-red) 55%, transparent 55%, transparent 70%, var(--bi-red) 70%, var(--bi-red) 80%, transparent 80%); }
+#rp-r360 .rp-duas { align-items: start; }
