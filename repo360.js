@@ -65,7 +65,7 @@
       <div class="tabela-wrap"><table class="tabela-pedidos rp-tab r3-piv"><thead id="r3-piv-cab"></thead><tbody id="r3-piv-corpo"></tbody><tfoot id="r3-piv-pe"></tfoot></table></div>
     </section>
     <section class="cartao">
-      <div class="cartao-topo"><div><h2>Evolução por mês</h2><p class="sub">Tickets pela data de solicitação (segue os filtros, menos o mês). Clique num número para ver os tickets.</p></div></div>
+      <div class="cartao-topo"><div><h2>Evolução por mês</h2><p class="sub">Tickets pela data de solicitação (segue todos os filtros, inclusive o mês). Clique num número para ver os tickets.</p></div></div>
       <div class="tabela-wrap"><table class="tabela-pedidos rp-tab"><thead id="r3-mes-cab"></thead><tbody id="r3-mes-corpo"></tbody></table></div>
     </section>
     <section class="cartao r3-q">
@@ -163,7 +163,7 @@
     $("r3-cards").innerHTML = CARDS.map(([k, rot, cor, fn, sub]) => { const n = F.filter(fn).length;
       const extra = k === "todos" ? `NFs de reposição ${brl(F.reduce((a, r) => a + r._valor, 0))}` : `${pct(n, F.length)} · ${sub}`;
       return `<button class="kpi r3-kpi ${k === "todos" ? "r3-hero " : ""}${cor}${(k === "todos" ? !cards.size : cards.has(k)) ? " ativa" : ""}" data-r3c="${k}"><span class="kpi-rot">${rot}</span><b class="kpi-num">${fmt(n)}</b><small>${esc(extra)}</small><i data-r3abre="${k}" title="Ver a lista">↗</i></button>`; }).join("");
-    opcoes(); alertas(FC, cmp); transportadoras(FC, cmp); pivo(FC); meses(porCards(filtrar("mes"))); filas(FC); itens(FC); lista(FC);
+    opcoes(); alertas(FC, cmp); transportadoras(FC, cmp); pivo(FC); meses(FC); filas(FC); itens(FC); lista(FC);
   }
   const cel = (n, s, cls) => (n ? `<a href="#" class="rp-ir r3-ir${cls ? " " + cls : ""}" data-r3s="${esc(JSON.stringify(s))}">${fmt(n)}</a>` : `<span class="r3-zero">–</span>`);
 
