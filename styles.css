@@ -2073,3 +2073,6 @@ body.rep-claro #pagina-reposicao .rp-abas .btn.amarelo { background: #d62f32; bo
 #rp-r360 .r3-compacto table, #rp-filas .r3-compacto table { width: auto !important; min-width: 0 !important; }
 #rp-r360 .r3-compacto th, #rp-r360 .r3-compacto td, #rp-filas .r3-compacto th, #rp-filas .r3-compacto td { padding-left: 8px !important; padding-right: 8px !important; }
 #rp-r360 .r3-compacto .tabela-wrap, #rp-filas .r3-compacto .tabela-wrap, #rp-filas .r3-compacto .tabela-rolagem { overflow: visible; }
+/* encolher vale para todos os quadros, inclusive os cards (zoom por variável: sobrevive ao redesenho) */
+#rp-r360 #r3-cards, #rp-filas #fo-bi { resize: horizontal; overflow: hidden; min-width: 200px; padding-bottom: 6px; }
+#rp-r360 .r3-encolhido > *, #rp-filas .r3-encolhido > * { zoom: var(--r3z, 1); }
