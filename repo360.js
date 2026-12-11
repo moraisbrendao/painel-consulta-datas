@@ -358,3 +358,26 @@
   new MutationObserver(() => { if (!box.hidden && !carregou) carregar(); }).observe(box, { attributes: true, attributeFilter: ["hidden"] });
   if (!box.hidden && !carregou) setTimeout(carregar, 300);
 })();
+
+// Quadros encolhem por inteiro (como zoom) ao arrastar o canto — para caber num print pequeno (Brenda 11/12)
+(function () {
+  const SEL = "#rp-r360 .r3-main > .cartao, #rp-r360 .rp-duas > .cartao, #rp-filas .fo-quadro";
+  const interno = (c) => { const s = getComputedStyle(c); return c.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight); };
+  const natural = (c) => Math.max(interno(c), ...[...c.querySelectorAll(".tabela-wrap, .tabela-rolagem, table")].map((w) => w.scrollWidth));   // tabela inteira cabe, sem rolagem
+  function ajusta(c) {
+    if (!c.style.width) { c.__base = natural(c); [...c.children].forEach((f) => (f.style.zoom = "")); c.classList.remove("r3-encolhido"); return; }
+    const z = Math.max(0.3, Math.min(1, interno(c) / (c.__base || interno(c))));
+    [...c.children].forEach((f) => (f.style.zoom = z < 0.999 ? String(z) : ""));
+    c.classList.toggle("r3-encolhido", z < 0.999);
+  }
+  document.addEventListener("pointerdown", (e) => {
+    const c = e.target.closest && e.target.closest(SEL); if (!c) return;
+    if (!c.style.width) c.__base = natural(c);
+    if (!c.__ro) { c.__ro = new ResizeObserver(() => ajusta(c)); c.__ro.observe(c); }
+  }, true);
+  document.addEventListener("dblclick", (e) => {   // duplo clique no canto volta ao tamanho normal
+    const c = e.target.closest && e.target.closest(SEL); if (!c) return;
+    const r = c.getBoundingClientRect(); if (e.clientX < r.right - 24 || e.clientY < r.bottom - 24) return;
+    c.style.width = ""; c.style.height = ""; ajusta(c);
+  });
+})();
