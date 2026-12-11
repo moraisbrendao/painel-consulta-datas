@@ -363,12 +363,16 @@
 (function () {
   const SEL = "#rp-r360 .r3-main > .cartao, #rp-r360 .rp-duas > .cartao, #rp-filas .fo-quadro";
   const interno = (c) => { const s = getComputedStyle(c); return c.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight); };
-  const natural = (c) => Math.max(interno(c), ...[...c.querySelectorAll(".tabela-wrap, .tabela-rolagem, table")].map((w) => w.scrollWidth));   // tabela inteira cabe, sem rolagem
+  // largura da tabela com as colunas juntas (sem esticar): assim o zoom quase não precisa diminuir as letras
+  const natural = (c) => { const tinha = c.classList.contains("r3-compacto"), zs = [...c.children].map((f) => f.style.zoom);
+    c.classList.add("r3-compacto"); [...c.children].forEach((f) => (f.style.zoom = ""));
+    const w = Math.max(320, ...[...c.querySelectorAll("table")].map((t) => t.getBoundingClientRect().width));
+    if (!tinha) c.classList.remove("r3-compacto"); [...c.children].forEach((f, i) => (f.style.zoom = zs[i])); return w; };
   function ajusta(c) {
-    if (!c.style.width) { c.__base = natural(c); [...c.children].forEach((f) => (f.style.zoom = "")); c.classList.remove("r3-encolhido"); return; }
-    const z = Math.max(0.3, Math.min(1, interno(c) / (c.__base || interno(c))));
+    if (!c.style.width) { [...c.children].forEach((f) => (f.style.zoom = "")); c.classList.remove("r3-encolhido", "r3-compacto"); return; }
+    c.classList.add("r3-compacto", "r3-encolhido");
+    const z = Math.max(0.35, Math.min(1, interno(c) / (c.__base || natural(c))));
     [...c.children].forEach((f) => (f.style.zoom = z < 0.999 ? String(z) : ""));
-    c.classList.toggle("r3-encolhido", z < 0.999);
   }
   document.addEventListener("pointerdown", (e) => {
     const c = e.target.closest && e.target.closest(SEL); if (!c) return;

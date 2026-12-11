@@ -2069,3 +2069,7 @@ body.rep-claro #pagina-reposicao .rp-abas .btn.amarelo { background: #d62f32; bo
 #rp-r360 .r3-encolhido .tabela-wrap, #rp-filas .r3-encolhido .tabela-wrap { max-height: none; }
 #rp-r360 .r3-main > .cartao::-webkit-resizer, #rp-r360 .rp-duas > .cartao::-webkit-resizer, #rp-filas .fo-quadro::-webkit-resizer { background: linear-gradient(135deg, transparent 45%, var(--bi-red) 45%, var(--bi-red) 55%, transparent 55%, transparent 70%, var(--bi-red) 70%, var(--bi-red) 80%, transparent 80%); }
 #rp-r360 .rp-duas { align-items: start; }
+/* quadro encolhido: colunas juntas, sem esticar a tabela */
+#rp-r360 .r3-compacto table, #rp-filas .r3-compacto table { width: auto !important; min-width: 0 !important; }
+#rp-r360 .r3-compacto th, #rp-r360 .r3-compacto td, #rp-filas .r3-compacto th, #rp-filas .r3-compacto td { padding-left: 8px !important; padding-right: 8px !important; }
+#rp-r360 .r3-compacto .tabela-wrap, #rp-filas .r3-compacto .tabela-wrap, #rp-filas .r3-compacto .tabela-rolagem { overflow: visible; }
