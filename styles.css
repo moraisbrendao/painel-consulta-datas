@@ -2093,6 +2093,7 @@ body.rep-claro #pagina-reposicao .rp-abas .btn.amarelo { background: #d62f32; bo
 /* botões − + ↺ do quadro (aparecem ao passar o mouse) */
 #rp-r360 .r3-main > .cartao, #rp-r360 #r3-cards, #rp-filas .fo-quadro, #rp-filas #fo-bi { position: relative; }
 .r3-zoom { position: absolute; right: 20px; bottom: 3px; z-index: 5; display: flex; gap: 3px; opacity: 0; transition: opacity .15s; }
-#rp-r360 .r3-main > .cartao:hover > .r3-zoom, #rp-r360 #r3-cards:hover > .r3-zoom, #rp-filas .fo-quadro:hover > .r3-zoom, #rp-filas #fo-bi:hover > .r3-zoom, .r3-encolhido > .r3-zoom { opacity: 1; }
+#rp-r360 .r3-main > .cartao:hover > .r3-zoom, #rp-r360 #r3-cards:hover > .r3-zoom, #rp-filas .fo-quadro:hover > .r3-zoom, #rp-filas #fo-bi:hover > .r3-zoom { opacity: 1; }
 .r3-zoom button { width: 24px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid var(--bi-bd, #ccc); background: var(--bi-pn2, #fff); color: var(--bi-tx, #222); font: 700 14px/1 inherit; cursor: pointer; }
 .r3-zoom button:hover { border-color: var(--bi-red, #d62f32); color: var(--bi-red, #d62f32); }
+#rp-r360 .r3-compacto td, #rp-r360 .r3-compacto tfoot th, #rp-filas .r3-compacto td { padding-top: 4px !important; padding-bottom: 4px !important; }

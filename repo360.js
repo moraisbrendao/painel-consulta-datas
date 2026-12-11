@@ -426,13 +426,21 @@
   }, true);
   // botões − + ↺ em cada quadro (mais fácil que achar o canto em quadro comprido)
   const liga = (c) => { if (!c.style.width) c.__base = natural(c); if (!c.__ro) { c.__ro = new ResizeObserver(() => ajusta(c)); c.__ro.observe(c); } };
-  function garante() { document.querySelectorAll(SEL).forEach((c) => { if (!c.querySelector(":scope > .r3-zoom")) c.insertAdjacentHTML("afterbegin", `<div class="r3-zoom" title="Diminuir ou aumentar o quadro para tirar print"><button type="button" data-rz="-">−</button><button type="button" data-rz="+">+</button><button type="button" data-rz="0" title="Tamanho normal">↺</button></div>`); }); }
+  function garante() { document.querySelectorAll(SEL).forEach((c) => { if (!c.querySelector(":scope > .r3-zoom")) c.insertAdjacentHTML("afterbegin", `<div class="r3-zoom" title="Diminuir ou aumentar o quadro para tirar print"><button type="button" data-rz="-">−</button><button type="button" data-rz="+">+</button><button type="button" data-rz="tela" title="Caber inteiro na tela (para print)">⤢</button><button type="button" data-rz="0" title="Tamanho normal">↺</button></div>`); }); }
   let gt = 0; new MutationObserver(() => { clearTimeout(gt); gt = setTimeout(garante, 150); }).observe(document.body, { childList: true, subtree: true }); setTimeout(garante, 500);
   document.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest(".r3-zoom [data-rz]"); if (!b) return; e.preventDefault(); e.stopPropagation();
     const c = b.closest(SEL); if (!c) return; liga(c);
     if (b.dataset.rz === "0") { c.style.width = ""; ajusta(c); return; }
-    const w = c.getBoundingClientRect().width, nw = Math.max(220, Math.round(w * (b.dataset.rz === "-" ? 0.85 : 1 / 0.85)));
+    const cs = getComputedStyle(c), pad = c.offsetWidth - interno(c) + 0.5;
+    if (b.dataset.rz === "tela") {   // encaixa o quadro inteiro na altura da janela (para o print)
+      c.style.width = Math.min(c.parentElement.getBoundingClientRect().width, c.__base + pad) + "px"; ajusta(c);
+      const h = c.getBoundingClientRect().height, z = Math.min(1, (window.innerHeight - 40) / h);
+      if (z < 1) { c.style.width = Math.round(c.__base * z + pad) + "px"; ajusta(c); }
+      c.scrollIntoView({ block: "start" }); window.scrollBy(0, -12); return;
+    }
+    const zAt = parseFloat(c.style.getPropertyValue("--r3z")) || 1;
+    const w = Math.min(c.getBoundingClientRect().width, c.__base * zAt + pad), nw = Math.max(220, Math.round(w * (b.dataset.rz === "-" ? 0.85 : 1 / 0.85)));
     const max = c.parentElement.getBoundingClientRect().width; if (nw >= max - 2) { c.style.width = ""; ajusta(c); return; }
     c.style.width = nw + "px"; ajusta(c);
   }, true);
