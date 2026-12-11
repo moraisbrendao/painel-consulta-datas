@@ -2075,7 +2075,7 @@ body.rep-claro #pagina-reposicao .rp-abas .btn.amarelo { background: #d62f32; bo
 #rp-r360 .r3-compacto .tabela-wrap, #rp-filas .r3-compacto .tabela-wrap, #rp-filas .r3-compacto .tabela-rolagem { overflow: visible; }
 /* encolher vale para todos os quadros, inclusive os cards (zoom por variável: sobrevive ao redesenho) */
 #rp-r360 #r3-cards, #rp-filas #fo-bi { resize: horizontal; overflow: hidden; min-width: 200px; padding-bottom: 6px; }
-#rp-r360 .r3-encolhido > *, #rp-filas .r3-encolhido > * { zoom: var(--r3z, 1); }
+#rp-r360 .r3-encolhido > *:not(.r3-zoom), #rp-filas .r3-encolhido > *:not(.r3-zoom) { zoom: var(--r3z, 1); }
 #rp-r360 .r3-onde-h { margin: 6px 0 8px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--bi-mu); }
 #rp-r360 .r3-onde-lista + .r3-onde-h { margin-top: 16px; }
 #rp-r360 .r3-onde-lista .r3-al.ideia { border-left-color: var(--bi-yel); }
@@ -2089,3 +2089,10 @@ body.rep-claro #pagina-reposicao .rp-abas .btn.amarelo { background: #d62f32; bo
 /* tabelas cabem na largura: títulos das colunas de número quebram linha, células mais justas */
 #rp-r360 .tabela-pedidos thead th.num { white-space: normal; max-width: 96px; vertical-align: bottom; line-height: 1.25; }
 #rp-r360 .tabela-pedidos th, #rp-r360 .tabela-pedidos td { padding-left: 7px; padding-right: 7px; }
+
+/* botões − + ↺ do quadro (aparecem ao passar o mouse) */
+#rp-r360 .r3-main > .cartao, #rp-r360 #r3-cards, #rp-filas .fo-quadro, #rp-filas #fo-bi { position: relative; }
+.r3-zoom { position: absolute; right: 20px; bottom: 3px; z-index: 5; display: flex; gap: 3px; opacity: 0; transition: opacity .15s; }
+#rp-r360 .r3-main > .cartao:hover > .r3-zoom, #rp-r360 #r3-cards:hover > .r3-zoom, #rp-filas .fo-quadro:hover > .r3-zoom, #rp-filas #fo-bi:hover > .r3-zoom, .r3-encolhido > .r3-zoom { opacity: 1; }
+.r3-zoom button { width: 24px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid var(--bi-bd, #ccc); background: var(--bi-pn2, #fff); color: var(--bi-tx, #222); font: 700 14px/1 inherit; cursor: pointer; }
+.r3-zoom button:hover { border-color: var(--bi-red, #d62f32); color: var(--bi-red, #d62f32); }

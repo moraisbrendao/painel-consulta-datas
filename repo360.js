@@ -424,6 +424,18 @@
     if (!c.style.width) c.__base = natural(c);
     if (!c.__ro) { c.__ro = new ResizeObserver(() => ajusta(c)); c.__ro.observe(c); }
   }, true);
+  // botões − + ↺ em cada quadro (mais fácil que achar o canto em quadro comprido)
+  const liga = (c) => { if (!c.style.width) c.__base = natural(c); if (!c.__ro) { c.__ro = new ResizeObserver(() => ajusta(c)); c.__ro.observe(c); } };
+  function garante() { document.querySelectorAll(SEL).forEach((c) => { if (!c.querySelector(":scope > .r3-zoom")) c.insertAdjacentHTML("afterbegin", `<div class="r3-zoom" title="Diminuir ou aumentar o quadro para tirar print"><button type="button" data-rz="-">−</button><button type="button" data-rz="+">+</button><button type="button" data-rz="0" title="Tamanho normal">↺</button></div>`); }); }
+  let gt = 0; new MutationObserver(() => { clearTimeout(gt); gt = setTimeout(garante, 150); }).observe(document.body, { childList: true, subtree: true }); setTimeout(garante, 500);
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest(".r3-zoom [data-rz]"); if (!b) return; e.preventDefault(); e.stopPropagation();
+    const c = b.closest(SEL); if (!c) return; liga(c);
+    if (b.dataset.rz === "0") { c.style.width = ""; ajusta(c); return; }
+    const w = c.getBoundingClientRect().width, nw = Math.max(220, Math.round(w * (b.dataset.rz === "-" ? 0.85 : 1 / 0.85)));
+    const max = c.parentElement.getBoundingClientRect().width; if (nw >= max - 2) { c.style.width = ""; ajusta(c); return; }
+    c.style.width = nw + "px"; ajusta(c);
+  }, true);
   document.addEventListener("dblclick", (e) => {   // duplo clique no canto volta ao tamanho normal
     const c = e.target.closest && e.target.closest(SEL); if (!c) return;
     const r = c.getBoundingClientRect(); if (e.clientX < r.right - 24 || e.clientY < r.bottom - 24) return;
