@@ -4558,6 +4558,7 @@ ${extra}
     document.querySelectorAll(".menu-item").forEach((x) => x.classList.toggle("ativo", x.dataset.pagina === pag));
     document.querySelectorAll("main.conteudo").forEach((m) => (m.hidden = m.id !== "pagina-" + pag));
     let repClaro = false; try { repClaro = localStorage.getItem("painel.rep.tema") === "claro"; } catch (_) {}
+    repClaro = false;   // Brenda 11/12: Reposição sempre no visual BI escuro (sem a parte azul)
     document.body.classList.toggle("fundo-escuro", pag === "reposicao" && !repClaro);   // Reposição com fundo azul-escuro (pedido da Brenda); botão Preto/Branco troca
     document.body.classList.toggle("rep-claro", pag === "reposicao" && repClaro);
     if (G_PAGINAS.includes(pag)) { const pg = $("pagina-" + pag), f = $("g-filtros"); if (f.parentElement !== pg) pg.prepend(f); }

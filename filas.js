@@ -107,12 +107,42 @@
     }
     const t = contar(L, diasFila);
     h += L.length ? `<tr class="fo-t"><td>Total geral</td>${t.map((n, i) => celula(n, "*", "*", i)).join("")}${celula(L.length, "*", "*", -1, "tot")}</tr>` : `<tr><td colspan="${FAIXAS.length + 2}" class="vz">${F.length ? "Nenhum ticket nesse filtro." : "Ainda sem tickets: suba a tabela de acompanhamento (botão acima)."}</td></tr>`;
+    biFilas(L);
     $("fo-cab").innerHTML = cab("Responsável / Fila");
     $("fo-corpo").innerHTML = h;
     $("fo-pessoas").innerHTML = [...new Set(resp.values())].sort(pt).map((p) => `<option value="${esc(p)}">`).join("");
     $("fo-sub").textContent = `${fmt(L.length)} tickets em aberto (status diferente de Resolvido/Encerrado). Dias desde ${modoDias === "criado" ? "a criação do ticket" : "a última atualização do ticket"}; vermelho = 20 dias ou mais. ${editar ? "Escreva o responsável de cada fila: grava sozinho e vale para toda a Logística." : "Clique num número para ver os tickets."}`;
   }
 
+  // ---------- visão BI (Brenda 11/12): cards + faixa "Onde agir" ----------
+  const kpi = (rot, n, sub, cor, s) => `<a href="#" class="kpi r3-kpi ${cor || ""}" data-g="${esc(s.g)}" data-f="${esc(s.f)}" data-fx="${s.fx}"><span class="kpi-rot">${rot}</span><b class="kpi-num">${fmt(n)}</b><small>${sub}</small><i>↗</i></a>`;
+  const alerta = (tag, txt, sub, s) => `<a href="#" class="r3-al" data-g="${esc(s.g)}" data-f="${esc(s.f)}" data-fx="${s.fx}"><span class="r3-tag">${esc(tag)}</span><span>${txt}</span><small>${esc(sub)}</small></a>`;
+  const pctx = (a, b) => (b ? Math.round(a * 100 / b) + "%" : "–");
+  function biFilas(L) {
+    const vel = (x) => { const i = faixa(diasFila(x)); return i >= 0 && i <= VERM; }, med = (x) => { const d = diasFila(x); return d != null && d >= 10 && d < 20; };
+    const nV = L.filter(vel).length, nM = L.filter(med).length, semR = L.filter((x) => respDe(filaDe(x)) === SEM_RESP).length;
+    const porF = [...agrupa(L, filaDe).entries()].map(([f, rs]) => ({ f, g: respDe(f), n: rs.length, v: rs.filter(vel).length }));
+    const cheia = porF.slice().sort((a, b) => b.n - a.n)[0], parada = porF.slice().sort((a, b) => b.v - a.v)[0];
+    const porR = [...agrupa(L, (x) => respDe(filaDe(x))).entries()].filter(([r]) => r !== SEM_RESP).sort((a, b) => b[1].length - a[1].length)[0];
+    const al = [];
+    if (parada && parada.v) al.push(alerta("Fila mais parada", `${esc(parada.f)}: <b>${fmt(parada.v)}</b> com 20+ dias`, `${fmt(parada.n)} tickets na fila`, { g: parada.g, f: parada.f, fx: "v" }));
+    if (cheia) al.push(alerta("Fila mais cheia", `${esc(cheia.f)}: <b>${fmt(cheia.n)}</b>`, "tickets em aberto", { g: cheia.g, f: cheia.f, fx: -1 }));
+    if (porR) al.push(alerta("Responsável com mais tickets", `${esc(porR[0])}: <b>${fmt(porR[1].length)}</b>`, "em aberto", { g: porR[0], f: "*", fx: -1 }));
+    if (semR) al.push(alerta("Sem responsável", `<b>${fmt(semR)}</b> tickets`, "escreva quem cuida da fila em ✎ Editar responsáveis", { g: SEM_RESP, f: "*", fx: -1 }));
+    $("fo-bi").innerHTML = (al.length ? `<div class="r3-alertas"><span class="r3-al-tit">Onde agir</span><div class="r3-al-trilho">${al.join("")}</div></div>` : "")
+      + `<div class="kpis fo-kpis">${kpi("Tickets em aberto", L.length, `${fmt(porF.length)} filas`, "r3-hero", { g: "*", f: "*", fx: -1 })}${kpi("Parados 20+ dias", nV, `${pctx(nV, L.length)} dos tickets`, "vermelho", { g: "*", f: "*", fx: "v" })}${kpi("Parados 10 a 19 dias", nM, `${pctx(nM, L.length)} dos tickets`, "laranja", { g: "*", f: "*", fx: "m" })}${kpi("Até 9 dias", L.length - nV - nM, "em dia", "verde", { g: "*", f: "*", fx: "d" })}${kpi("Sem responsável", semR, "tickets em filas sem dono", "roxo", { g: SEM_RESP, f: "*", fx: -1 })}</div>`;
+  }
+  function biOc(L) {
+    const vel = (x) => { const i = faixa(diasO(x)); return i >= 0 && i <= VERM; }, med = (x) => { const d = diasO(x); return d != null && d >= 10 && d < 20; };
+    const nV = L.filter(vel).length, nM = L.filter(med).length, nT = L.filter((x) => /TRANSPORT/.test(norm(x.solicitante))).length;
+    const G = [...agrupa(L, linhaO()).entries()].map(([g, rs]) => ({ g, n: rs.length, v: rs.filter(vel).length }));
+    const mais = G.slice().sort((a, b) => b.n - a.n)[0], parada = G.slice().sort((a, b) => b.v - a.v)[0];
+    const al = [];
+    if (parada && parada.v) al.push(alerta("Mais tempo sem atualização", `${esc(parada.g)}: <b>${fmt(parada.v)}</b> com 20+ dias`, `${fmt(parada.n)} ocorrências`, { g: parada.g, f: "*", fx: "v" }));
+    if (mais) al.push(alerta(porO === "canal" ? "Canal com mais ocorrências" : "Transportadora com mais ocorrências", `${esc(mais.g)}: <b>${fmt(mais.n)}</b>`, "ocorrências neste filtro", { g: mais.g, f: "*", fx: -1 }));
+    $("fo-bi").innerHTML = (al.length ? `<div class="r3-alertas"><span class="r3-al-tit">Onde agir</span><div class="r3-al-trilho">${al.join("")}</div></div>` : "")
+      + `<div class="kpis fo-kpis">${kpi("Ocorrências", L.length, `${fmt(G.length)} ${porO === "canal" ? "canais" : "transportadoras"}`, "r3-hero", { g: "*", f: "*", fx: -1 })}${kpi("20+ dias sem atualização", nV, `${pctx(nV, L.length)} das ocorrências`, "vermelho", { g: "*", f: "*", fx: "v" })}${kpi("10 a 19 dias", nM, `${pctx(nM, L.length)} das ocorrências`, "laranja", { g: "*", f: "*", fx: "m" })}${kpi("Até 9 dias", L.length - nV - nM, "atualizadas há pouco", "verde", { g: "*", f: "*", fx: "d" })}${kpi("Última msg da transportadora", nT, "esperando a nossa resposta", "azul", { g: "*", f: "*", fx: -1 })}</div>`;
+  }
   const linhaO = () => (porO === "canal" ? canalO : transpO);   // linhas do quadro: transportadora ou canal
   function desenharOc() {
     $("fo-filtros").innerHTML = multi("ostatus", "Status Ocorrência", uniq(O, OF.ostatus)) + multi("osol", "Último Solicitante", uniq(O, OF.osol)) + multi("omacro", "Status macro Intelipost", uniq(O, OF.omacro))
@@ -123,6 +153,7 @@
     let h = G.map(([g, rs]) => { const v = contar(rs, diasO); return `<tr class="fo-s fo-s1"><td>${esc(g)}</td>${v.map((n, i) => celula(n, g, "*", i)).join("")}${celula(rs.length, g, "*", -1, "tot")}</tr>`; }).join("");
     const t = contar(L, diasO);
     h += L.length ? `<tr class="fo-t"><td>Total geral</td>${t.map((n, i) => celula(n, "*", "*", i)).join("")}${celula(L.length, "*", "*", -1, "tot")}</tr>` : `<tr><td colspan="${FAIXAS.length + 2}" class="vz">${O.length ? "Nenhuma ocorrência nesse filtro." : oOk ? "Ainda sem ocorrências: clique em Carregar tickets no topo (detalhamento) ou em Carregar ocorrências." : "Para usar esta visão, rode a parte 52 no Supabase."}</td></tr>`;
+    biOc(L);
     $("fo-cab").innerHTML = cab(porO === "canal" ? "Canal" : "Transportador");
     $("fo-corpo").innerHTML = h;
     $("fo-sub").textContent = `${fmt(L.length)} ocorrências (contagem de nota fiscal). Dias sem atualização = desde a data da última mensagem; vermelho = 20 dias ou mais. Clique num número para ver os casos.`;
@@ -136,7 +167,7 @@
     const inf = vis === "filas" ? fInfo : oInfo;
     if (vis === "filas" ? fOk : oOk) $("fo-info").textContent = inf ? `${vis === "filas" ? "Tabela de acompanhamento" : "Ocorrências"}: ${inf.arquivo || ""} · enviada em ${hora(inf.enviado_em)}${inf.enviado_por ? " por " + inf.enviado_por.split("@")[0] : ""}` : "Ainda não enviada.";
     else if (vis === "oc") $("fo-info").textContent = "Para usar esta visão, rode a parte 52 no Supabase.";
-    $("fo-arq-oc-l").hidden = vis !== "oc"; $("fo-arq-tab-l").hidden = vis !== "filas";
+    $("fo-arq-oc-l").hidden = vis !== "oc"; $("fo-arq-tab-l").hidden = false;
     if (vis === "filas") desenharFilas(); else desenharOc();
     desenharCasos();
   }
@@ -145,8 +176,9 @@
   function casosSel() {
     if (!sel || sel.vis !== vis) return null;
     const { g, f, fx } = sel, q = +fx;
-    if (vis === "filas") return F.filter(passaF).filter((x) => (g === "*" || respDe(filaDe(x)) === g) && (f === "*" || filaDe(x) === f) && (q < 0 || faixa(diasFila(x)) === q)).sort((a, b) => (diasFila(b) ?? -1) - (diasFila(a) ?? -1));
-    return O.filter((x) => passaO(x)).filter((x) => (g === "*" || linhaO()(x) === g) && (q < 0 || faixa(diasO(x)) === q)).sort((a, b) => (diasO(b) ?? -1) - (diasO(a) ?? -1));
+    const okD = (d) => { const i = faixa(d); return fx === "v" ? i >= 0 && i <= VERM : fx === "m" ? d != null && d >= 10 && d < 20 : fx === "d" ? !(i >= 0 && i <= VERM) && !(d != null && d >= 10 && d < 20) : q < 0 || i === q; };
+    if (vis === "filas") return F.filter(passaF).filter((x) => (g === "*" || respDe(filaDe(x)) === g) && (f === "*" || filaDe(x) === f) && okD(diasFila(x))).sort((a, b) => (diasFila(b) ?? -1) - (diasFila(a) ?? -1));
+    return O.filter((x) => passaO(x)).filter((x) => (g === "*" || linhaO()(x) === g) && okD(diasO(x))).sort((a, b) => (diasO(b) ?? -1) - (diasO(a) ?? -1));
   }
   const linkTk = (id) => `<a href="https://appv2.360multi.com/tickets/${encodeURIComponent(id)}" target="_blank" rel="noopener noreferrer" title="Abrir o ticket no Multi360">#${esc(id)} ↗</a>`;
   const linkOc = (nf) => `https://ccp.360multi.com/occurrences/${encodeURIComponent(chaveNF(nf))}`;   // ocorrência no portal do transportador: /occurrences/NF-série
@@ -155,7 +187,7 @@
     const box = $("fo-casos"), L = casosSel();
     box.hidden = !L;
     if (!L) return;
-    const { g, f, fx } = sel, rotF = +fx >= 0 ? FAIXAS[+fx][0] : "todos os dias";
+    const { g, f, fx } = sel, rotF = fx === "v" ? "20 dias ou mais" : fx === "m" ? "10 a 19 dias" : fx === "d" ? "até 9 dias" : +fx >= 0 ? FAIXAS[+fx][0] : "todos os dias";
     $("fo-casos-tit").textContent = `${[g === "*" ? (vis === "filas" ? "Todos os responsáveis" : "Todas as transportadoras") : g, f !== "*" ? f : ""].filter(Boolean).join(" › ")} · ${rotF} · ${fmt(L.length)} ${vis === "filas" ? "tickets" : "ocorrências"}`;
     const V = L.slice(0, 400);
     if (vis === "filas") {
@@ -241,8 +273,8 @@
   $("rp-filas").addEventListener("click", async (e) => {
     const v = e.target.closest("#fo-vis [data-vis]");
     if (v) { vis = v.dataset.vis; ls("painel.fo.vis", vis); sel = null; if (vis === "oc") ticketsPorNF().then(desenharCasos); return desenhar(); }
-    const a = e.target.closest("#fo-corpo a[data-g]");
-    if (a) { e.preventDefault(); const n = { vis, g: a.dataset.g, f: a.dataset.f, fx: a.dataset.fx };
+    const a = e.target.closest("#fo-corpo a[data-g], #fo-bi a[data-g]");
+    if (a) { e.preventDefault(); e.stopPropagation(); const n = { vis, g: a.dataset.g, f: a.dataset.f, fx: a.dataset.fx };
       sel = sel && sel.vis === n.vis && sel.g === n.g && sel.f === n.f && sel.fx === n.fx ? null : n;
       if (vis === "oc") await ticketsPorNF();
       desenharCasos(); if (sel) $("fo-casos").scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }

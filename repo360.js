@@ -64,6 +64,7 @@
       </div>
       <div class="acoes-robo">
         <label class="btn amarelo" title="Planilha detalhamento_reposicoes360 (aba Reposições)">⇪ Subir detalhamento de reposições<input id="r3-arq" type="file" accept=".xlsx,.xlsm,.xls" hidden></label>
+        <label class="btn contorno" for="arquivo-rep" title="Planilha TABELA DE ACOMPANHAMENTO do BI (aba Export), com todas as filas: atualiza a aba Filas atualizadas e ocorrências">⇪ Subir tabela de acompanhamento (filas)</label>
         <button id="r3-excel" class="btn contorno" type="button">Baixar Excel</button>
         <button class="btn contorno btn-lua" type="button" data-rep-lua title="Fundo preto ou branco">☾</button>
       </div>
@@ -149,7 +150,9 @@
   const nomeC = (k) => String(k).replace(/\s*[-–]\s*(ME|EPP)\b/gi, "").replace(/\b(LTDA|EIRELI|S\/?A|ME)\b\.?/gi, "").replace(/\s{2,}/g, " ").trim().toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()) || k;
   let tpTodas = false;
   const mesAnt = (k) => { if (!k) return ""; let y = +k.slice(0, 4), m = +k.slice(5, 7) - 1; if (!m) { m = 12; y--; } return `${y}-${String(m).padStart(2, "0")}`; };
-  const mesRef = (F) => { const ms = selec("mes"); if (ms.size === 1) return [...ms][0]; const k = F.map(mes).filter(Boolean).sort(); return k[k.length - 1] || ""; };
+  // mês de referência: o escolhido no filtro; sem filtro, o último mês FECHADO (o mês atual ainda está no começo)
+  const mesRef = (F) => { const ms = selec("mes"); if (ms.size === 1) return [...ms][0]; const d = new Date(), atual = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const k = F.map(mes).filter((x) => x && x < atual).sort(); return k[k.length - 1] || ""; };
   const varia = (a, b) => (!b ? (a ? `<span class="r3-up">novo</span>` : "–") : a === b ? `<span class="r3-eq">=</span>` : a > b ? `<span class="r3-up">▲ ${fmt(Math.round((a - b) * 100 / b))}%</span>` : `<span class="r3-down">▼ ${fmt(Math.round((b - a) * 100 / b))}%</span>`);
   function comparar() {   // mês de referência × mês anterior, com os outros filtros
     const G = porCards(filtrar("mes")), ref = mesRef(porCards(filtrar()));
