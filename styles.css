@@ -2047,3 +2047,19 @@ body.rep-claro #pagina-reposicao .rp-abas .btn.amarelo { background: #d62f32; bo
 #rp-r360 .r3-envio small { font-size: 11px; color: var(--bi-mu); line-height: 1.3; }
 #rp-r360 .btn-lua { font-size: 12px; min-width: 0; padding: 4px 9px; }
 #rp-r360 .btn-lua.noite { background: transparent !important; color: var(--bi-tx) !important; border-color: var(--bi-bd) !important; }
+
+/* v=581 (Brenda 11/12 17:11): filtros no canto DIREITO, BI ocupando a tela toda; Dinâmica é o 1º quadro; Onde agir virou quadro mais abaixo */
+.lado #pagina-reposicao.conteudo, .lado .conteudo#pagina-reposicao { max-width: none; padding-left: 16px; padding-right: 12px; }
+#rp-r360 .r3-grid { grid-template-columns: minmax(0, 1fr) 250px; gap: 14px; }
+#rp-r360 .r3-side { grid-column: 2; grid-row: 1; }
+#rp-r360 .r3-main { grid-column: 1; grid-row: 1; }
+@media (max-width: 1200px) { #rp-r360 .r3-grid { grid-template-columns: 1fr; } #rp-r360 .r3-side, #rp-r360 .r3-main { grid-column: 1; grid-row: auto; } }
+#rp-r360 .r3-logo { background: #0b0b0d; width: 40px; height: 40px; overflow: hidden; box-shadow: 0 0 0 2px var(--bi-red); }
+#rp-r360 .r3-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+#rp-r360 .r3-onde-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+#rp-r360 .r3-onde-lista .r3-al { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; white-space: normal; position: relative; background: var(--bi-pn2); border: 1px solid var(--bi-bd); border-left: 3px solid var(--bi-red); border-radius: 8px; padding: 10px 12px; }
+#rp-r360 .r3-onde-lista .r3-al:hover { border-color: var(--bi-red); }
+#rp-r360 .r3-onde-lista .r3-al i { position: absolute; top: 8px; right: 10px; font-style: normal; color: var(--bi-mu); }
+#rp-r360 .r3-onde-lista .r3-al-tx { font-size: 14px; }
+#rp-r360 .r3-piv tfoot th { background: var(--bi-pn2); font-weight: 800; }
+#rp-r360 .r3-piv td:first-child, #rp-r360 .r3-piv th:first-child { white-space: nowrap; }

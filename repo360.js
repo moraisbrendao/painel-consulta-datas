@@ -54,15 +54,10 @@
   box.innerHTML = `
     <div class="r3-grid"><div class="r3-main">
     <div class="r3-topo">
-      <h1><span class="r3-logo" aria-hidden="true">↻</span>Reposições</h1>
+      <h1><span class="r3-logo" aria-hidden="true"><img src="mascara.png?v=581" alt=""></span>Reposições</h1>
       <div class="r3-topo-acoes"><button class="btn mini contorno btn-lua" type="button" data-rep-lua title="Fundo preto ou branco">◐ Preto / branco</button><button id="r3-excel" class="btn mini contorno" type="button">⬇ Baixar Excel</button></div>
     </div>
-    <div class="r3-alertas" id="r3-alertas"></div>
     <section class="kpis" id="r3-cards"></section>
-    <section class="cartao r3-q">
-      <div class="cartao-topo"><div><h2>Reposições por transportadora</h2><p class="sub" id="r3-tp-sub"></p></div></div>
-      <div class="tabela-wrap"><table class="tabela-pedidos rp-tab r3-tp"><thead id="r3-tp-cab"></thead><tbody id="r3-tp-corpo"></tbody></table></div>
-    </section>
     <section class="cartao">
       <div class="cartao-topo"><div><h2>Dinâmica · tipo de reposição × transportadora × motivo</h2>
         <p class="sub" id="r3-piv-sub"></p></div>
@@ -75,6 +70,14 @@
     <section class="cartao">
       <div class="cartao-topo"><div><h2>Evolução por mês</h2><p class="sub">Tickets pela data de solicitação (segue os filtros, menos o mês). Clique num número para ver os tickets.</p></div></div>
       <div class="tabela-wrap"><table class="tabela-pedidos rp-tab"><thead id="r3-mes-cab"></thead><tbody id="r3-mes-corpo"></tbody></table></div>
+    </section>
+    <section class="cartao r3-q">
+      <div class="cartao-topo"><div><h2>Reposições por transportadora · comparação com o mês anterior</h2><p class="sub" id="r3-tp-sub"></p></div></div>
+      <div class="tabela-wrap"><table class="tabela-pedidos rp-tab r3-tp"><thead id="r3-tp-cab"></thead><tbody id="r3-tp-corpo"></tbody></table></div>
+    </section>
+    <section class="cartao r3-onde">
+      <div class="cartao-topo"><div><h2>Onde agir</h2><p class="sub">Pontos de atenção com os filtros atuais. Clique para ver os tickets.</p></div></div>
+      <div id="r3-alertas" class="r3-onde-lista"></div>
     </section>
     <div class="rp-duas">
       <section class="cartao"><div class="cartao-topo"><div><h2>Em aberto por fila atual</h2><p class="sub">Tickets que ainda não foram concluídos. Clique para ver.</p></div></div>
@@ -160,7 +163,7 @@
     // cards
     const cmp = comparar();
     $("r3-cards").innerHTML = CARDS.map(([k, rot, cor, fn, sub]) => { const n = F.filter(fn).length;
-      const extra = k === "todos" ? `NFs de reposição ${brl(F.reduce((a, r) => a + r._valor, 0))}${cmp.ref ? ` · ${rotMes(cmp.ref)}: ${fmt(cmp.A.length)} (${varia(cmp.A.length, cmp.B.length).replace(/<[^>]+>/g, "")} vs ${rotMes(cmp.ant)})` : ""}` : `${pct(n, F.length)} · ${sub}`;
+      const extra = k === "todos" ? `NFs de reposição ${brl(F.reduce((a, r) => a + r._valor, 0))}` : `${pct(n, F.length)} · ${sub}`;
       return `<button class="kpi r3-kpi ${k === "todos" ? "r3-hero " : ""}${cor}${(k === "todos" ? !cards.size : cards.has(k)) ? " ativa" : ""}" data-r3c="${k}"><span class="kpi-rot">${rot}</span><b class="kpi-num">${fmt(n)}</b><small>${esc(extra)}</small><i data-r3abre="${k}" title="Ver a lista">↗</i></button>`; }).join("");
     opcoes(); alertas(FC, cmp); transportadoras(FC, cmp); pivo(FC); meses(porCards(filtrar("mes"))); filas(FC); analistas(FC); lista(FC);
   }
@@ -189,7 +192,7 @@
     const ag = F.filter((r) => /AGUARDANDO/.test(norm(r.status))).length; if (ag) its.push(["Aguardando transportador", `<b>${fmt(ag)}</b> tickets`, "esperando retorno da transportadora", { status: F.find((r) => /AGUARDANDO/.test(norm(r.status))).status }]);
     const pf = new Map(); F.filter(aberto).forEach((r) => pf.set(val(r, "fila"), (pf.get(val(r, "fila")) || 0) + 1)); const tf = [...pf.entries()].sort((a, b) => b[1] - a[1])[0];
     if (tf) its.push(["Fila mais cheia", `${tf[0]}: <b>${fmt(tf[1])}</b>`, "tickets em aberto", { fila: tf[0], ab: 1 }]);
-    $("r3-alertas").innerHTML = its.length ? `<span class="r3-al-tit">Onde agir</span><div class="r3-al-trilho">${its.map(([t, a, b, s]) => `<a href="#" class="r3-al" data-r3s="${esc(JSON.stringify(s))}"><span class="r3-tag">${esc(t)}</span><span>${a}</span><small>${esc(b)}</small></a>`).join("")}</div>` : "";
+    $("r3-alertas").innerHTML = its.length ? its.map(([t, a, b, s]) => `<a href="#" class="r3-al" data-r3s="${esc(JSON.stringify(s))}"><span class="r3-tag">${esc(t)}</span><span class="r3-al-tx">${a}</span><small>${esc(b)}</small><i>↗</i></a>`).join("") : `<p class="vazio">Nada para destacar com esses filtros.</p>`;
   }
   function transportadoras(F, cmp) {
     const mots = (() => { const c = {}; F.forEach((r) => { if (r.motivo) c[r.motivo] = (c[r.motivo] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k]) => k); })();
@@ -198,7 +201,7 @@
       x.n++; x[tp(r)]++; if (aberto(r)) { x.ab++; if (!r.nf_promob) x.sem++; } if (/AGUARDANDO/.test(norm(r.status))) x.ag++; if (r.tipo_repo) { x.tp++; if (/TOTAL/.test(norm(r.tipo_repo))) x.tot++; } x.v += r._valor; x.mot[r.motivo] = (x.mot[r.motivo] || 0) + 1; m.set(k, x); });
     const ca = new Map(), cb = new Map(); cmp.A.forEach((r) => ca.set(val(r, "dim"), (ca.get(val(r, "dim")) || 0) + 1)); cmp.B.forEach((r) => cb.set(val(r, "dim"), (cb.get(val(r, "dim")) || 0) + 1));
     const maxN = Math.max(1, ...[...m.values()].map((x) => x.n));
-    $("r3-tp-sub").textContent = `${DIM[dimPiv][0]} (troque em "Linhas" na dinâmica). Clique num número para ver os tickets.${cmp.ref ? ` Comparação: ${rotMes(cmp.ref)} × ${rotMes(cmp.ant)}.` : ""}`;
+    $("r3-tp-sub").textContent = `${DIM[dimPiv][0]} (troque em "Linhas" na dinâmica, no 1º quadro). Clique num número para ver os tickets.${cmp.ref ? ` Comparação: ${rotMes(cmp.ref)} × ${rotMes(cmp.ant)}.` : ""}`;
     $("r3-tp-cab").innerHTML = `<tr><th>Transportadora</th><th class="num">Tickets</th><th class="num">% do total</th><th class="num">Pré</th><th class="num">Pós</th>${mots.map((mo) => `<th class="num">${esc(curto(mo))}</th>`).join("")}<th class="num">Em aberto</th><th class="num">Aguard. transp.</th><th class="num">Sem NF</th><th class="num">% Total</th><th class="num">Valor NF</th>${cmp.ref ? `<th class="num">${esc(rotMes(cmp.ref))}</th><th class="num">vs ${esc(rotMes(cmp.ant))}</th>` : ""}</tr>`;
     const ord = [...m.entries()].sort((a, b) => b[1].n - a[1].n), LIM = 15;
     $("r3-tp-corpo").innerHTML = (tpTodas ? ord : ord.slice(0, LIM)).map(([k, x]) => `<tr><td class="r3-tp-nome" title="${esc(k)}"><span class="r3-barra" style="width:${Math.round(x.n * 100 / maxN)}%"></span><span>${esc(nomeC(k))}</span></td><td class="num"><b>${cel(x.n, { dim: k })}</b></td><td class="num">${pct(x.n, F.length)}</td><td class="num">${cel(x.pre, { dim: k, tipo: "pre" })}</td><td class="num">${cel(x.pos, { dim: k, tipo: "pos" })}</td>${mots.map((mo) => `<td class="num">${cel(x.mot[mo] || 0, { dim: k, motivo: mo })}</td>`).join("")}<td class="num r3-vm">${cel(x.ab, { dim: k, ab: 1 })}</td><td class="num r3-la">${cel(x.ag, { dim: k, status: "Aguardando transportador" })}</td><td class="num r3-vm">${cel(x.sem, { dim: k, ab: 1, semnf: 1 })}</td><td class="num">${pct(x.tot, x.tp)}</td><td class="num">${x.v ? brl(x.v) : "–"}</td>${cmp.ref ? `<td class="num">${cel(ca.get(k) || 0, { dim: k, mes: cmp.ref })}</td><td class="num">${varia(ca.get(k) || 0, cb.get(k) || 0)}</td>` : ""}</tr>`).join("") || `<tr><td colspan="20" class="vazio">Nada com esses filtros.</td></tr>`;
