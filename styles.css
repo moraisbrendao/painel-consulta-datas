@@ -1963,3 +1963,57 @@ body.fundo-escuro #rp-filas > .titulo-pagina .sub, body.fundo-escuro #rp-filas >
 #rp-filas .kpi.r3-hero .kpi-num { font-size: 46px; }
 @media (max-width: 1100px) { #rp-filas .fo-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) { #rp-filas .fo-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Reposição: filtros na lateral direita (estilo BI) e janela de casos (Brenda 11/12) */
+#rp-r360 .r3-grid { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 16px; align-items: start; }
+#rp-r360 .r3-side { position: sticky; top: 10px; max-height: calc(100vh - 20px); overflow: auto; background: var(--bi-pn); border: 1px solid var(--bi-bd); border-top: 2px solid var(--bi-red); border-radius: 10px; padding: 12px; scrollbar-width: thin; }
+#rp-r360 .r3-side-topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+#rp-r360 .r3-side-topo b { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: #fff; }
+#rp-r360 .r3-side .link.limpar { color: var(--bi-yel); font-size: 12px; }
+#rp-r360 .r3-busca, #rp-r360 .r3-sl-busca { width: 100%; box-sizing: border-box; background: var(--bi-pn2); color: var(--bi-tx); border: 1px solid var(--bi-bd); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 13px; }
+#rp-r360 .r3-ativos { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+#rp-r360 .r3-ativos:empty { display: none; }
+#rp-r360 .r3-chip { background: rgba(242,193,78,.12); color: var(--bi-yel); border: 1px solid rgba(242,193,78,.5); border-radius: 999px; padding: 3px 9px; font: inherit; font-size: 11.5px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#rp-r360 .r3-sl { border-top: 1px solid var(--bi-bd); padding: 6px 0; }
+#rp-r360 .r3-sl summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; padding: 6px 2px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--bi-mu); font-weight: 700; }
+#rp-r360 .r3-sl summary::-webkit-details-marker { display: none; }
+#rp-r360 .r3-sl summary::before { content: "▸"; margin-right: 6px; color: var(--bi-red); }
+#rp-r360 .r3-sl[open] summary::before { content: "▾"; }
+#rp-r360 .r3-sl summary span { flex: 1; }
+#rp-r360 .r3-sl summary em { font-style: normal; font-size: 10.5px; letter-spacing: 0; text-transform: none; color: var(--bi-mu); }
+#rp-r360 .r3-sl.tem summary { color: #fff; }
+#rp-r360 .r3-sl.tem summary em { color: var(--bi-yel); font-weight: 700; }
+#rp-r360 .r3-sl-busca { margin: 2px 0 6px; padding: 5px 8px; font-size: 12px; }
+#rp-r360 .r3-sl-lista { max-height: 230px; overflow: auto; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; }
+#rp-r360 .r3-op { position: relative; display: flex; align-items: center; gap: 7px; padding: 4px 6px; border-radius: 6px; font-size: 12.5px; color: var(--bi-tx); cursor: pointer; overflow: hidden; }
+#rp-r360 .r3-op[hidden] { display: none; }
+#rp-r360 .r3-op:hover { background: #1c2130; }
+#rp-r360 .r3-op.on { background: rgba(229,56,59,.14); }
+#rp-r360 .r3-op input { accent-color: var(--bi-red); margin: 0; position: relative; z-index: 1; }
+#rp-r360 .r3-op-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; position: relative; z-index: 1; }
+#rp-r360 .r3-op-n { color: var(--bi-mu); font-size: 11.5px; position: relative; z-index: 1; }
+#rp-r360 .r3-op-b { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--bi-red); opacity: .55; }
+#rp-r360 .r3-sl-limpa { font-size: 11.5px; color: var(--bi-yel); margin-top: 4px; }
+#rp-r360 .r3-main { min-width: 0; }
+#rp-r360 .r3-main #r3-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* janela de casos */
+#rp-r360 .r3-modal { position: fixed; inset: 0; z-index: 9500; background: rgba(0,0,0,.65); display: flex; align-items: flex-start; justify-content: center; padding: 4vh 16px; }
+#rp-r360 .r3-modal[hidden] { display: none; }
+#rp-r360 .r3-modal-box { background: var(--bi-pn); border: 1px solid var(--bi-bd); border-top: 3px solid var(--bi-red); border-radius: 12px; width: min(1400px, 100%); max-height: 92vh; display: flex; flex-direction: column; padding: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+#rp-r360 .r3-modal-box .tabela-wrap { overflow: auto; flex: 1; }
+#rp-r360 .r3-modal-topo { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+#rp-r360 .r3-modal-topo h3 { margin: 0; color: #fff; font-size: 16px; }
+#rp-r360 .r3-modal-topo .sub { color: var(--bi-mu); margin: 4px 0 0; font-size: 12.5px; }
+#rp-r360 .r3-modal-resumo { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+#rp-r360 .r3-modal-resumo span { background: var(--bi-pn2); border: 1px solid var(--bi-bd); border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; min-width: 100px; }
+#rp-r360 .r3-modal-resumo small { color: var(--bi-mu); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; }
+#rp-r360 .r3-modal-resumo b { color: #fff; font-size: 20px; }
+#rp-r360 .r3-modal-resumo .r3-vm b { color: #ff6b6e; }
+body.r3-modal-aberto { overflow: hidden; }
+@media (max-width: 1200px) { #rp-r360 .r3-grid { grid-template-columns: 1fr; } #rp-r360 .r3-side { position: static; max-height: none; order: -1; } #rp-r360 .r3-main #r3-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+#rp-r360 label.r3-op { flex-direction: row !important; justify-content: flex-start !important; align-items: center !important; text-align: left !important; font-weight: 400 !important; text-transform: none !important; letter-spacing: 0 !important; width: auto !important; }
+#rp-r360 label.r3-op input[type=checkbox] { width: auto !important; min-width: 0 !important; flex: 0 0 auto; height: auto !important; }
+#rp-r360 .r3-main .titulo-pagina { flex-wrap: wrap; gap: 10px; }
+#rp-r360 .r3-main .titulo-pagina > div:first-child { flex: 1 1 420px; }
+#rp-r360 .r3-main .titulo-pagina h1 { white-space: nowrap; }
+#rp-r360 .r3-sl-lista > .r3-op { flex: 0 0 auto; min-height: 22px; }

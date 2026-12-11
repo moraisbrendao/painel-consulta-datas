@@ -19,7 +19,7 @@
   const SEM = "(vazio)";
 
   let R = [], T = [], info = null, ok = true, carregou = false, carregando = false;
-  let cards = new Set(), sel = null, pag = 1;
+  let cards = new Set(), pag = 1;
   let tipoPiv = ls("painel.r3.tipo") || "pos", dimPiv = ls("painel.r3.dim") || "ticket";
 
   // ---------- campos derivados ----------
@@ -32,7 +32,7 @@
     envio: ["Transportador definido para envio", (r) => r.transp_envio],
   };
   const val = (r, k) => {
-    const v = k === "mes" ? mes(r) : k === "tipo" ? tp(r) : k === "dim" ? DIM[dimPiv][1](r) : r[k];
+    const v = k === "mes" ? mes(r) : k === "tipo" ? tp(r) : k === "dim" ? DIM[dimPiv][1](r) : k === "transp_rep" ? r.transp_redesp || r.transp_repo : k === "comnf" ? (r.nf_promob ? "Com NF emitida" : "Sem NF emitida") : r[k];
     return v == null || String(v).trim() === "" ? SEM : String(v).trim();
   };
   const CARDS = [
@@ -46,20 +46,17 @@
     ["parcial", "Parcial", "", (r) => /PARCIAL/.test(norm(r.tipo_repo)), "tipo de reposição Parcial"],
     ["semnf", "Em aberto sem NF emitida", "vermelho", (r) => aberto(r) && !r.nf_promob, "ainda sem NF de reposição no Promob"],
   ];
-  const FILTROS = [["mes", "Mês"], ["tipo", "Pré ou pós"], ["transp_ticket", "Transportadora do ticket"], ["motivo", "Motivo"], ["status", "Status"], ["fila", "Fila atual"], ["tipo_repo", "Parcial ou total"], ["analisado_por", "Analisado por"]];
+  const FILTROS = [["mes", "Mês"], ["tipo", "Pré ou pós"], ["motivo", "Motivo"], ["transp_ticket", "Transportadora do ticket"], ["transp_rep", "Transportadora da reposição"], ["transp_envio", "Transportador definido para envio"],
+    ["status", "Status"], ["fila", "Fila atual"], ["tipo_repo", "Parcial ou total"], ["comnf", "NF de reposição"], ["analisado_por", "Analisado por"]];
+  const ABERTOS0 = new Set(["mes", "tipo", "motivo", "transp_ticket"]);   // blocos que já começam abertos na lateral
 
   // ---------- tela ----------
   box.innerHTML = `
-    <section class="filtros-cartao filtros-rep" aria-label="Filtros">
-      <span class="filtros-rot">⛉ Filtros</span>
-      ${FILTROS.map(([k, r]) => `<label>${r}<select id="r3-f-${k}" data-r3f="${k}" multiple data-todos="${/transp|fila|status/.test(k) ? "Todas" : "Todos"}"></select></label>`).join("")}
-      <label>Busca<input id="r3-busca" type="search" placeholder="Ticket, NF, pedido…"></label>
-      <button id="r3-limpar" class="link limpar" type="button">Limpar filtros</button>
-    </section>
+    <div class="r3-grid"><div class="r3-main">
     <div class="titulo-pagina com-acoes">
       <div>
         <h1>Reposição</h1>
-        <p class="sub">Fonte: planilha <b>detalhamento_reposicoes360</b> (aba Reposições). Cada ticket conta uma vez, mesmo que a planilha repita a linha. Clique num card para filtrar; a ↗ do card abre a lista.</p>
+        <p class="sub">Fonte: planilha <b>detalhamento_reposicoes360</b> (aba Reposições). Cada ticket conta uma vez, mesmo que a planilha repita a linha. Filtros na lateral direita. Clique num card para filtrar; a ↗ do card e qualquer número dos quadros abrem os casos.</p>
         <p id="r3-info" class="info-base">Abra a página para carregar.</p>
       </div>
       <div class="acoes-robo">
@@ -96,10 +93,23 @@
     </div>
     <section class="cartao" id="r3-lista-box">
       <div class="cartao-topo"><div><h2 id="r3-lista-tit">Tickets</h2><p class="sub" id="r3-lista-sub"></p></div>
-        <div class="acoes-titulo"><button id="r3-lista-limpar" class="btn mini contorno" type="button" hidden>✕ Tirar a seleção</button><button id="r3-lista-xl" class="btn mini amarelo" type="button">⬇ Excel desta lista</button></div></div>
+        <div class="acoes-titulo"><button id="r3-lista-xl" class="btn mini amarelo" type="button">⬇ Excel desta lista</button></div></div>
       <div class="tabela-wrap"><table class="tabela-pedidos r3-lista"><thead><tr><th>Ticket</th><th>Solicitado</th><th>Tipo</th><th>Motivo</th><th>NF do ticket</th><th>Transp. do ticket</th><th>Status</th><th>Fila atual</th><th>Parcial/Total</th><th>Analisado por</th><th>NF reposição</th><th>Transp. reposição</th><th class="num">Valor NF</th></tr></thead><tbody id="r3-lista"></tbody></table></div>
       <p class="sub" id="r3-mais"></p>
-    </section>`;
+    </section>
+    </div>
+    <aside class="r3-side" aria-label="Filtros">
+      <div class="r3-side-topo"><b>⛉ Filtros</b><button id="r3-limpar" class="link limpar" type="button">Limpar tudo</button></div>
+      <input id="r3-busca" class="r3-busca" type="search" placeholder="Buscar ticket, NF, pedido…">
+      <div id="r3-ativos" class="r3-ativos"></div>
+      <div id="r3-slicers"></div>
+    </aside></div>
+    <div id="r3-modal" class="r3-modal" hidden><div class="r3-modal-box" role="dialog" aria-modal="true">
+      <div class="r3-modal-topo"><div><h3 id="r3-modal-tit"></h3><p class="sub" id="r3-modal-sub"></p></div><div><button id="r3-modal-xl" class="btn mini amarelo" type="button">⬇ Excel destes casos</button> <button id="r3-modal-x" class="btn mini contorno" type="button">✕ Fechar</button></div></div>
+      <div class="r3-modal-resumo" id="r3-modal-resumo"></div>
+      <div class="tabela-wrap"><table class="tabela-pedidos r3-lista"><thead><tr><th>Ticket</th><th>Solicitado</th><th>Tipo</th><th>Motivo</th><th>NF do ticket</th><th>Transp. do ticket</th><th>Status</th><th>Fila atual</th><th>Parcial/Total</th><th>Analisado por</th><th>NF reposição</th><th>Transp. reposição</th><th class="num">Valor NF</th></tr></thead><tbody id="r3-modal-corpo"></tbody></table></div>
+      <p class="sub" id="r3-modal-mais"></p>
+    </div></div>`;
 
   // ---------- leitura ----------
   async function carregar() {
@@ -114,16 +124,28 @@
         else { if (r.nf_promob && !t._nfs.includes(r.nf_promob)) { t._nfs.push(r.nf_promob); t._valor += Number(r.valor) || 0; } if (!t.nf_promob && r.nf_promob) t.nf_promob = r.nf_promob; } });
       T = [...porTk.values()]; carregou = true;
     } catch (e) { ok = !/repo360|relation|schema cache|does not exist/i.test(e.message || ""); T = []; R = []; if (ok) toast("Reposição: " + e.message, true); }
-    carregando = false; opcoes(); desenhar();
+    carregando = false; desenhar();
   }
 
   // ---------- filtros ----------
-  const selec = (k) => { const s = $("r3-f-" + k); return s ? new Set([...s.selectedOptions].map((o) => o.value)) : new Set(); };
-  function opcoes() {
-    FILTROS.forEach(([k]) => { const s = $("r3-f-" + k); if (!s) return; const atual = selec(k);
-      let vs = [...new Set(T.map((r) => val(r, k)))];
-      vs = k === "mes" ? vs.sort().reverse() : vs.sort(pt);
-      s.innerHTML = vs.map((v) => `<option value="${esc(v)}"${atual.has(v) ? " selected" : ""}>${esc(k === "mes" ? rotMes(v === SEM ? "" : v) : k === "tipo" ? (v === "pre" ? "Pré-entrega" : "Pós-entrega") : v)}</option>`).join(""); });
+  const FS = {}; FILTROS.forEach(([k]) => (FS[k] = new Set()));
+  const abertos = new Set(ABERTOS0), buscaSl = {};
+  const selec = (k) => FS[k] || new Set();
+  const rotV = (k, v) => (k === "mes" ? rotMes(v === SEM ? "" : v) : k === "tipo" ? (v === "pre" ? "Pré-entrega" : "Pós-entrega") : v);
+  function opcoes() {   // lateral de filtros no estilo BI: cada bloco com busca, caixinhas e a contagem que sobra com os outros filtros
+    const html = FILTROS.map(([k, rot]) => {
+      const base = porCards(filtrar(k)), c = new Map(); base.forEach((r) => c.set(val(r, k), (c.get(val(r, k)) || 0) + 1));
+      FS[k].forEach((v) => { if (!c.has(v)) c.set(v, 0); });
+      let vs = [...c.keys()]; vs = k === "mes" ? vs.sort().reverse() : k === "tipo" || k === "comnf" ? vs.sort(pt) : vs.sort((a, b) => c.get(b) - c.get(a) || pt(a, b));
+      const max = Math.max(1, ...c.values()), n = FS[k].size, q = norm(buscaSl[k] || "");
+      return `<details class="r3-sl${n ? " tem" : ""}" data-sl="${k}"${abertos.has(k) ? " open" : ""}><summary><span>${esc(rot)}</span><em>${n ? `${n} ✓` : "Todos"}</em></summary>
+        ${vs.length > 8 ? `<input class="r3-sl-busca" data-slb="${k}" type="search" placeholder="Procurar…" value="${esc(buscaSl[k] || "")}">` : ""}
+        <div class="r3-sl-lista">${vs.map((v) => { const lb = k === "transp_ticket" || k === "transp_rep" || k === "transp_envio" ? nomeC(v) : rotV(k, v);
+          return `<label class="r3-op${FS[k].has(v) ? " on" : ""}"${q && !norm(lb).includes(q) ? " hidden" : ""} title="${esc(rotV(k, v))}"><input type="checkbox" data-slk="${k}" value="${esc(v)}"${FS[k].has(v) ? " checked" : ""}><span class="r3-op-t">${esc(lb)}</span><span class="r3-op-n">${fmt(c.get(v))}</span><span class="r3-op-b" style="width:${Math.round(c.get(v) * 100 / max)}%"></span></label>`; }).join("")}</div>
+        ${n ? `<button type="button" class="link r3-sl-limpa" data-sllimpa="${k}">Limpar</button>` : ""}</details>`; }).join("");
+    $("r3-slicers").innerHTML = html;
+    const at = FILTROS.filter(([k]) => FS[k].size).flatMap(([k, rot]) => [...FS[k]].map((v) => `<button type="button" class="r3-chip" data-chipk="${k}" data-chipv="${esc(v)}" title="Tirar este filtro">${esc(rot)}: ${esc(k.startsWith("transp") ? nomeC(v) : rotV(k, v))} ✕</button>`));
+    $("r3-ativos").innerHTML = at.join("");
   }
   function filtrar(sem) {
     const busca = norm($("r3-busca").value);
@@ -142,7 +164,7 @@
     $("r3-cards").innerHTML = CARDS.map(([k, rot, cor, fn, sub]) => { const n = F.filter(fn).length;
       const extra = k === "todos" ? `NFs de reposição ${brl(F.reduce((a, r) => a + r._valor, 0))}${cmp.ref ? ` · ${rotMes(cmp.ref)}: ${fmt(cmp.A.length)} (${varia(cmp.A.length, cmp.B.length).replace(/<[^>]+>/g, "")} vs ${rotMes(cmp.ant)})` : ""}` : `${pct(n, F.length)} · ${sub}`;
       return `<button class="kpi r3-kpi ${k === "todos" ? "r3-hero " : ""}${cor}${(k === "todos" ? !cards.size : cards.has(k)) ? " ativa" : ""}" data-r3c="${k}"><span class="kpi-rot">${rot}</span><b class="kpi-num">${fmt(n)}</b><small>${esc(extra)}</small><i data-r3abre="${k}" title="Ver a lista">↗</i></button>`; }).join("");
-    alertas(FC, cmp); transportadoras(FC, cmp); pivo(FC); meses(porCards(filtrar("mes"))); filas(FC); analistas(FC); lista(FC);
+    opcoes(); alertas(FC, cmp); transportadoras(FC, cmp); pivo(FC); meses(porCards(filtrar("mes"))); filas(FC); analistas(FC); lista(FC);
   }
   const cel = (n, s, cls) => (n ? `<a href="#" class="rp-ir r3-ir${cls ? " " + cls : ""}" data-r3s="${esc(JSON.stringify(s))}">${fmt(n)}</a>` : `<span class="r3-zero">–</span>`);
 
@@ -219,15 +241,28 @@
   const rotSel = (s) => Object.entries(s).filter(([k, v]) => !(k === "tipo" && v === "ambos")).map(([k, v]) => k === "ab" ? "em aberto" : k === "semnf" ? "sem NF emitida" : k === "tipo" ? (v === "pre" ? "pré-entrega" : "pós-entrega") : k === "mes" ? rotMes(v === SEM ? "" : v) : v).join(" · ");
   let listaAtual = [];
   function lista(F) {
-    listaAtual = sel ? F.filter((r) => casaSel(r, sel)) : F;
+    listaAtual = F.slice();
     listaAtual.sort((a, b) => String(b.data_solic || "").localeCompare(String(a.data_solic || "")) || pt(b.ticket, a.ticket));
-    $("r3-lista-tit").textContent = `Tickets${sel ? " · " + rotSel(sel) : cards.size ? " · " + [...cards].map((c) => CARDS.find((x) => x[0] === c)[1]).join(" ou ") : ""} (${fmt(listaAtual.length)})`;
+    $("r3-lista-tit").textContent = `Tickets${cards.size ? " · " + [...cards].map((c) => CARDS.find((x) => x[0] === c)[1]).join(" ou ") : ""} (${fmt(listaAtual.length)})`;
     $("r3-lista-sub").textContent = "Ordenado do mais recente. O número do ticket abre o 360.";
-    $("r3-lista-limpar").hidden = !sel;
     const ate = pag * 100;
     $("r3-lista").innerHTML = listaAtual.slice(0, ate).map((r) => `<tr><td><a href="https://appv2.360multi.com/tickets/${encodeURIComponent(r.ticket)}" target="_blank" rel="noopener">${esc(r.ticket)}</a></td><td>${brD(r.data_solic)}</td><td>${tp(r) === "pre" ? "Pré" : "Pós"}</td><td>${esc(r.motivo || "")}</td><td>${esc(r.nf_ticket || "")}</td><td>${esc(r.transp_ticket || "")}</td><td>${esc(r.status || "")}</td><td>${esc(r.fila || "")}</td><td>${esc(r.tipo_repo || "")}</td><td>${esc(r.analisado_por || "")}</td><td>${esc((r._nfs || []).join(", "))}</td><td>${esc(r.transp_redesp || r.transp_repo || "")}</td><td class="num">${r._valor ? brl(r._valor) : ""}</td></tr>`).join("") || `<tr><td colspan="13" class="vazio">Nenhum ticket.</td></tr>`;
     $("r3-mais").innerHTML = listaAtual.length > ate ? `Mostrando ${fmt(ate)} de ${fmt(listaAtual.length)}. <a href="#" id="r3-mais-btn">Mostrar mais</a> · o Excel traz todos.` : "";
   }
+  const linhaTk = (r) => `<tr><td><a href="https://appv2.360multi.com/tickets/${encodeURIComponent(r.ticket)}" target="_blank" rel="noopener">${esc(r.ticket)}</a></td><td>${brD(r.data_solic)}</td><td>${tp(r) === "pre" ? "Pré" : "Pós"}</td><td>${esc(r.motivo || "")}</td><td>${esc(r.nf_ticket || "")}</td><td>${esc(r.transp_ticket || "")}</td><td>${esc(r.status || "")}</td><td>${esc(r.fila || "")}</td><td>${esc(r.tipo_repo || "")}</td><td>${esc(r.analisado_por || "")}</td><td>${esc((r._nfs || []).join(", "))}</td><td>${esc(r.transp_redesp || r.transp_repo || "")}</td><td class="num">${r._valor ? brl(r._valor) : ""}</td></tr>`;
+  let modalL = [], modalNome = "", modalPag = 1;
+  function abrirCasos(L, titulo) {   // janela com os casos de um número clicado (Brenda 11/12: "clicar e me mostrar os casos")
+    modalL = L.slice().sort((a, b) => String(b.data_solic || "").localeCompare(String(a.data_solic || "")) || pt(b.ticket, a.ticket)); modalNome = titulo; modalPag = 1;
+    const ab = modalL.filter(aberto).length, sem = modalL.filter((r) => aberto(r) && !r.nf_promob).length, v = modalL.reduce((a, r) => a + r._valor, 0);
+    $("r3-modal-tit").textContent = `${titulo} · ${fmt(modalL.length)} tickets`;
+    $("r3-modal-sub").textContent = "Segue os filtros da lateral. O número do ticket abre o 360.";
+    $("r3-modal-resumo").innerHTML = [["Em aberto", ab, "r3-vm"], ["Sem NF emitida", sem, "r3-vm"], ["Concluídos", modalL.length - ab, ""], ["Pré", modalL.filter((r) => tp(r) === "pre").length, ""], ["Pós", modalL.filter((r) => tp(r) === "pos").length, ""]].map(([r, n, c]) => `<span class="${c}"><small>${r}</small><b>${fmt(n)}</b></span>`).join("") + `<span><small>Valor NFs</small><b>${brl(v)}</b></span>`;
+    desenharModal(); $("r3-modal").hidden = false; document.body.classList.add("r3-modal-aberto");
+  }
+  function desenharModal() { const ate = modalPag * 200; $("r3-modal-corpo").innerHTML = modalL.slice(0, ate).map(linhaTk).join("") || `<tr><td colspan="13" class="vazio">Nenhum ticket.</td></tr>`;
+    $("r3-modal-mais").innerHTML = modalL.length > ate ? `Mostrando ${fmt(ate)} de ${fmt(modalL.length)}. <a href="#" id="r3-modal-maisbtn">Mostrar mais</a> · o Excel traz todos.` : ""; }
+  const fecharModal = () => { $("r3-modal").hidden = true; document.body.classList.remove("r3-modal-aberto"); };
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("r3-modal").hidden) fecharModal(); });
   const CAB_XL = ["ID Ticket", "ID Any", "ID do pedido", "Data solicitação", "Mês", "Tipo de ticket", "Motivo Reposição", "Nota ticket", "Status do Ticket", "Transportador Nota Ticket", "volumes_reposição", "Fila atual do ticket", "Tipo de reposição", "Reposição Analisada Por", "Transportador definido para envio", "pedido_promob", "NF emitida Promob", "Valor NF Reposição", "Transp. nota reposição (Promob)", "Transp. redespacho nota reposição (Promob)"];
   const linhaXL = (r) => [r.ticket, r.id_any, r.pedido, brD(r.data_solic), rotMes(mes(r)), r.tipo, r.motivo, r.nf_ticket, r.status, r.transp_ticket, r.volumes, r.fila, r.tipo_repo, r.analisado_por, r.transp_envio, r.pedido_promob, (r._nfs || []).join(", "), r._valor || null, r.transp_repo, r.transp_redesp];
   function excel(L, nome) {
@@ -243,24 +278,31 @@
   // ---------- eventos ----------
   box.addEventListener("click", (e) => {
     const ab = e.target.closest("[data-r3abre]");
-    if (ab) { e.preventDefault(); e.stopPropagation(); const k = ab.dataset.r3abre; cards = k === "todos" ? new Set() : new Set([k]); sel = null; pag = 1; desenhar(); $("r3-lista-box").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+    if (ab) { e.preventDefault(); e.stopPropagation(); const k = ab.dataset.r3abre, cd = CARDS.find((x) => x[0] === k); abrirCasos(filtrar().filter(cd[3]), cd[1]); return; }
+    if (e.target.id === "r3-modal" || e.target.id === "r3-modal-x") { fecharModal(); return; }
+    if (e.target.id === "r3-modal-xl") { excel(modalL, "reposicoes_casos"); return; }
+    if (e.target.id === "r3-modal-maisbtn") { e.preventDefault(); modalPag++; desenharModal(); return; }
+    const ch = e.target.closest("[data-chipk]"); if (ch) { FS[ch.dataset.chipk].delete(ch.dataset.chipv); pag = 1; desenhar(); return; }
+    const sl = e.target.closest("[data-sllimpa]"); if (sl) { e.preventDefault(); FS[sl.dataset.sllimpa].clear(); pag = 1; desenhar(); return; }
     const c = e.target.closest("[data-r3c]");
     if (c) { const k = c.dataset.r3c; if (k === "todos") cards.clear(); else if (cards.has(k)) cards.delete(k); else cards.add(k); pag = 1; desenhar(); return; }
     const s = e.target.closest("[data-r3s]");
-    if (s) { e.preventDefault(); sel = JSON.parse(s.dataset.r3s); pag = 1; desenhar(); $("r3-lista-box").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+    if (s) { e.preventDefault(); const q = JSON.parse(s.dataset.r3s); abrirCasos(porCards(filtrar()).filter((r) => casaSel(r, q)), rotSel(q) || "Todos"); return; }
     const t = e.target.closest("[data-ptipo]");
     if (t) { tipoPiv = t.dataset.ptipo; ls("painel.r3.tipo", tipoPiv); desenhar(); return; }
     if (e.target.id === "r3-tp-todas") { e.preventDefault(); tpTodas = !tpTodas; desenhar(); return; }
     if (e.target.id === "r3-mais-btn") { e.preventDefault(); pag++; lista(porCards(filtrar())); return; }
-    if (e.target.id === "r3-lista-limpar") { sel = null; pag = 1; desenhar(); return; }
     if (e.target.id === "r3-lista-xl") { excel(listaAtual, "reposicoes_lista"); return; }
     if (e.target.id === "r3-excel") { excel(porCards(filtrar()), "reposicoes"); return; }
-    if (e.target.id === "r3-limpar") { FILTROS.forEach(([k]) => { const x = $("r3-f-" + k); if (x) { [...x.options].forEach((o) => (o.selected = false)); x.dispatchEvent(new Event("change")); } }); $("r3-busca").value = ""; cards.clear(); sel = null; pag = 1; desenhar(); }
+    if (e.target.id === "r3-limpar") { Object.values(FS).forEach((x) => x.clear()); $("r3-busca").value = ""; cards.clear(); pag = 1; desenhar(); }
   });
   box.addEventListener("change", (e) => {
     if (e.target.id === "r3-piv-dim") { dimPiv = e.target.value; ls("painel.r3.dim", dimPiv); desenhar(); return; }
-    if (e.target.dataset && e.target.dataset.r3f) { sel = null; pag = 1; desenhar(); }
+    if (e.target.dataset && e.target.dataset.slk) { const k = e.target.dataset.slk; if (e.target.checked) FS[k].add(e.target.value); else FS[k].delete(e.target.value); pag = 1; desenhar(); }
   });
+  box.addEventListener("toggle", (e) => { const d = e.target.closest && e.target.closest("[data-sl]"); if (d) { if (d.open) abertos.add(d.dataset.sl); else abertos.delete(d.dataset.sl); } }, true);
+  box.addEventListener("input", (e) => { const k = e.target.dataset && e.target.dataset.slb; if (!k) return; buscaSl[k] = e.target.value; const q = norm(e.target.value);
+    e.target.closest("[data-sl]").querySelectorAll(".r3-op").forEach((l) => (l.hidden = !!q && !norm(l.querySelector(".r3-op-t").textContent).includes(q))); });
   let tBusca = null; $("r3-busca").addEventListener("input", () => { clearTimeout(tBusca); tBusca = setTimeout(() => { pag = 1; desenhar(); }, 250); });
 
   // ---------- envio da planilha ----------
