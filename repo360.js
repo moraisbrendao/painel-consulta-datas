@@ -18,7 +18,7 @@
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (_) { return null; } };
   const SEM = "(vazio)";
 
-  let R = [], T = [], info = null, ok = true, carregou = false, carregando = false;
+  let R = [], T = [], info = null, infoFilas = null, ok = true, carregou = false, carregando = false;
   let cards = new Set(), pag = 1;
   let tipoPiv = ls("painel.r3.tipo") || "pos", dimPiv = ls("painel.r3.dim") || "ticket";
 
@@ -53,18 +53,9 @@
   // ---------- tela ----------
   box.innerHTML = `
     <div class="r3-grid"><div class="r3-main">
-    <div class="titulo-pagina com-acoes">
-      <div>
-        <h1>Reposição</h1>
-        <p class="sub">Fonte: planilha <b>detalhamento_reposicoes360</b> (aba Reposições). Cada ticket conta uma vez, mesmo que a planilha repita a linha. Filtros na lateral direita. Clique num card para filtrar; a ↗ do card e qualquer número dos quadros abrem os casos.</p>
-        <p id="r3-info" class="info-base">Abra a página para carregar.</p>
-      </div>
-      <div class="acoes-robo">
-        <label class="btn amarelo" title="Planilha detalhamento_reposicoes360 (aba Reposições)">⇪ Subir detalhamento de reposições<input id="r3-arq" type="file" accept=".xlsx,.xlsm,.xls" hidden></label>
-        <label class="btn contorno" for="arquivo-rep" title="Planilha TABELA DE ACOMPANHAMENTO do BI (aba Export), com todas as filas: atualiza a aba Filas atualizadas e ocorrências">⇪ Subir tabela de acompanhamento (filas)</label>
-        <button id="r3-excel" class="btn contorno" type="button">Baixar Excel</button>
-        <button class="btn contorno btn-lua" type="button" data-rep-lua title="Fundo preto ou branco">☾</button>
-      </div>
+    <div class="r3-topo">
+      <h1><span class="r3-logo" aria-hidden="true">↻</span>Reposições</h1>
+      <div class="r3-topo-acoes"><button class="btn mini contorno btn-lua" type="button" data-rep-lua title="Fundo preto ou branco">◐ Preto / branco</button><button id="r3-excel" class="btn mini contorno" type="button">⬇ Baixar Excel</button></div>
     </div>
     <div class="r3-alertas" id="r3-alertas"></div>
     <section class="kpis" id="r3-cards"></section>
@@ -98,7 +89,11 @@
       <p class="sub" id="r3-mais"></p>
     </section>
     </div>
-    <aside class="r3-side" aria-label="Filtros">
+    <aside class="r3-side" aria-label="Planilhas e filtros">
+      <div class="r3-envios">
+        <label class="r3-envio" title="Planilha detalhamento_reposicoes360 (aba Reposições)"><span>⇪ Detalhamento de reposições</span><small id="r3-info">carregando…</small><input id="r3-arq" type="file" accept=".xlsx,.xlsm,.xls" hidden></label>
+        <label class="r3-envio" for="arquivo-rep" title="Planilha TABELA DE ACOMPANHAMENTO do BI (aba Export), com todas as filas: atualiza a aba Filas atualizadas e ocorrências"><span>⇪ Tabela de acompanhamento (filas)</span><small id="r3-info-filas">–</small></label>
+      </div>
       <div class="r3-side-topo"><b>⛉ Filtros</b><button id="r3-limpar" class="link limpar" type="button">Limpar tudo</button></div>
       <input id="r3-busca" class="r3-busca" type="search" placeholder="Buscar ticket, NF, pedido…">
       <div id="r3-ativos" class="r3-ativos"></div>
@@ -118,6 +113,7 @@
       const out = []; let ult = 0;
       for (;;) { const { data, error } = await sb().from("repo360").select("*").gt("id", ult).order("id").limit(1000); if (error) throw error; out.push(...data); if (data.length < 1000) break; ult = data[data.length - 1].id; }
       const { data: inf } = await sb().from("repo360_info").select("*").limit(1); info = inf && inf[0]; ok = true;
+      try { const { data: fi } = await sb().from("filas_tk_info").select("*").limit(1); infoFilas = fi && fi[0]; } catch (_) {}
       // tira linhas exatamente repetidas; o ticket conta uma vez (a 1ª linha dele), as NFs de reposição de todas as linhas aparecem na lista
       const vistos = new Set(); R = out.filter((r) => { const { id, ...x } = r; const k = JSON.stringify(x); if (vistos.has(k)) return false; vistos.add(k); return true; });
       const porTk = new Map(); R.forEach((r) => { const t = porTk.get(r.ticket); if (!t) porTk.set(r.ticket, { ...r, _nfs: r.nf_promob ? [r.nf_promob] : [], _valor: Number(r.valor) || 0 });
@@ -157,7 +153,9 @@
   // ---------- desenho ----------
   function desenhar() {
     if (!ok) { $("r3-info").innerHTML = "Falta rodar a <b>parte 128</b> no Supabase (SQL Editor) para usar a Reposição nova."; return; }
-    $("r3-info").textContent = info ? `${info.arquivo || "planilha"} · enviada em ${new Date(info.enviado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}${info.enviado_por ? " por " + info.enviado_por.split("@")[0] : ""} · ${fmt(T.length)} tickets` : "Nenhuma planilha enviada ainda. Clique em ⇪ Subir detalhamento de reposições.";
+    const qd = (d) => new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", " às");
+    $("r3-info").textContent = info ? `último: ${qd(info.enviado_em)}${info.enviado_por ? " · " + info.enviado_por.split("@")[0] : ""} · ${fmt(T.length)} tickets` : "ainda não enviado";
+    $("r3-info-filas").textContent = infoFilas ? `último: ${qd(infoFilas.enviado_em)}${infoFilas.enviado_por ? " · " + infoFilas.enviado_por.split("@")[0] : ""}` : "ainda não enviada";
     const F = filtrar(), FC = porCards(F);
     // cards
     const cmp = comparar();
@@ -353,6 +351,7 @@
     carregou = false; await carregar();
   });
 
+  window.addEventListener("filas-atualizadas", () => { carregou = false; if (!box.hidden) carregar(); });
   new MutationObserver(() => { if (!box.hidden && !carregou) carregar(); }).observe(box, { attributes: true, attributeFilter: ["hidden"] });
   if (!box.hidden && !carregou) setTimeout(carregar, 300);
 })();
