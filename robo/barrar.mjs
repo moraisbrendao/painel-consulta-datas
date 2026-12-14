@@ -338,7 +338,7 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
   const envio = Date.parse(((await chamar("barrar_info?select=enviado_em&limit=1").catch(() => []))[0] || {}).enviado_em || "") || 0;
   // Brenda 04/12: decisão automática do robô de antes da regra do redespacho é reconferida já (sem esperar 3 h)
   const antesRegra = (x) => /^rob/i.test(x.decisao_por || "") && !/Flog/.test(x.decisao_por || "") && (x.rastreio || {}).regra !== "0412";
-  const falta = L.filter((x) => antesRegra(x) || (envio && x.conferido_em && Date.parse(x.conferido_em) < envio) || process.env.TRANSP === "refazer" || process.env.TRANSP === "segregado" || /^h:/.test(process.env.TRANSP || "") || !x.conferido_em || Date.now() - new Date(x.conferido_em).getTime() > 3 * 3600e3).slice(0, limite);
+  const falta = L.filter((x) => antesRegra(x) || (envio && x.conferido_em && Date.parse(x.conferido_em) < envio) || process.env.TRANSP === "refazer" || process.env.TRANSP === "segregado" || /^h:/.test(process.env.TRANSP || "") || !x.conferido_em || Date.now() - new Date(x.conferido_em).getTime() > 24 * 3600e3).slice(0, limite);   // Brenda 14/12: não pesar o portal → reconfere só 1x por dia (planilha nova reconfere já)
   log(`barrar: ${L.length} notas na planilha sem ação no portal · ${falta.length} para conferir`);
   if (!falta.length) return;
   await R.carregarSenhasDB();
@@ -381,6 +381,7 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
       rastreio.alvo = alvo; rastreio.alvo_e_redesp = !!(temRdBase || tk.redesp); rastreio.alvo_fonte = temRdBase ? "redespacho da base" : tk.redesp ? "redespacho do ticket" : tk.transp ? "transportadora do ticket" : "transportadora da planilha"; rastreio.regra = "0412"; rastreio.transp_ticket = tk.transp; rastreio.redesp_ticket = tk.redesp;
       if (!rastreio.transp && alvo && rastreio.fonte && !/^(sem cte|sem nf|sem permissao)$/.test(rastreio.situacao || "")) rastreio.transp = alvo;
       const pt = await lerPortal(p, x.nf, R);
+      await p.waitForTimeout(6000);   // Brenda 14/12: "não pese o portal" → uma consulta a cada ~8 s, uma nota por vez
       let print_path = x.print_path, print_rastreio = x.print_rastreio || null;
       if (rastreio.fonte) { try { print_rastreio = await subirArquivo("barrar", `${encodeURIComponent(x.nf)}-rastreio.png`, await printRastreio(ctx, x.nf, rastreio)); } catch (e) { soma("print do rastreio falhou"); } }
       if (pt.print) { try { print_path = await subirArquivo("barrar", `${encodeURIComponent(x.nf)}.png`, pt.print); } catch (e) { soma("print não subiu"); } delete pt.print; }

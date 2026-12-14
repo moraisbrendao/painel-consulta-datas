@@ -10,7 +10,7 @@ const log = (...a) => { const t = a.map((x) => String(x).replace(/\d{5,}/g, "###
 const SO_360 = /^(anota-portal|repo-pre-solicitar|tk360|tk360-fech|repo-sla|repo-itens|at|debitos-lista|debitos-acao|repo-debito|repo-pre|aguardando|faltas)$/;
 // !! Brenda 10/12 17:53: PAUSA GERAL. Só a Conferência SSW (lote/conferencia/real) continua; Barrar, Nota não localizada e Aguardando ficam parados.
 // Brenda 14/12: "barrar" (só conferir: rastreio + leitura do portal) liberado; barrar-portal (clicar no portal) continua pausado
-const PAUSA_GERAL = /^(barrar|barrar-portal|naoloc|naoloc-teste|aguardando|aguardando-teste)$/;
+const PAUSA_GERAL = /^(barrar-portal|naoloc|naoloc-teste|aguardando|aguardando-teste)$/;
 if (PAUSA_GERAL.test(MODO)) { console.log(`Modo ${MODO}: pausado até nova ordem (Brenda 10/12). Nada a fazer.`); process.exit(0); }
 if (SO_360.test(MODO) && (await import("./multi360.mjs")).PAUSA_360) { console.log(`Modo ${MODO}: 360 pausado até nova ordem (Brenda 07/12). Nada a fazer.`); process.exit(0); }
 const ANDAMENTO = { aguardando: process.env.TRANSP === "AT" ? "Fila Aguardando entrega AT" : process.env.TRANSP === "AE" ? "Fila Aguardando entrega" : process.env.TRANSP === "marcados" ? "Aguardando entrega: marcados como entregues" : "Fila Aguardando entrega (AE e AT)", "conferencia-tudo": "Conferir tudo agora (SSW)", "repo-itens": "Itens da reposição (Multi360)", "repo-pre": "Reposição pré: analisando o portal", "repo-pre-solicitar": "Reposição pré: solicitando reposição", "at": "Assistência Técnica: peças e rastreio", "repo-sla": "SLA dos tickets de reposição (Multi360)", "debitos-lista": "Débitos: lendo os tickets no 360", "flog-cte": "Flog: emissão do CT-e e previsão (SSW)", "debitos-acao": /^real$/i.test(process.env.TRANSP || "") ? "Débitos: executando a ação no 360" : undefined, barrar: "Barrar entrega: conferir", faltas: "Falta de volumes: retornos", "barrar-portal": "Barrar entrega: portal", transportadora: "Conferência de uma transportadora", naoloc: "Nota não localizada", "naoloc-teste": "Nota não localizada (teste)" }[MODO];
@@ -1873,7 +1873,7 @@ if (MODO === "barrar" || MODO === "barrar-portal") {   // Barrar entrega: confer
   const nav = await chromium.launch(); const ctx = await nav.newContext({ viewport: { width: 1600, height: 900 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
   const B = await import("./barrar.mjs");
   try {
-    if (MODO === "barrar") await B.conferirBarrar({ chamar, log, ctx, subirArquivo, limite: Number(process.env.SSW_LIMITE) || 200,
+    if (MODO === "barrar") await B.conferirBarrar({ chamar, log, ctx, subirArquivo, limite: Math.min(Number(process.env.SSW_LIMITE) || 60, 60),   /* Brenda 14/12: máx. 60 notas por rodada (não pesar o portal) */
       R: { jadlog, bento, transito, formato, EH_FORMATO, pagina, lerEntrega, cnpjDaSerie, chaveDe, sohTexto, carregarSenhasDB, EH_JADLOG, EH_BENTO, EH_TRANSITO, chamar } });
     else await B.aplicarBarrar({ chamar, log, ctx, soTicket: process.env.TRANSP === "ticket", soAuto: process.env.TRANSP === "auto", soLink: process.env.TRANSP === "link" });
   } finally { await nav.close(); }
