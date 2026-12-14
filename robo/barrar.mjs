@@ -353,16 +353,20 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
   await R.carregarSenhasDB();
   const M = await import("./multi360.mjs");
   let m360 = null; if (!SEM_360) { try { m360 = await M.entrarMulti360(ctx, log, CRED_EDU()); } catch (e) { log("barrar: não entrei no 360:", String(e.message).slice(0, 100)); } }
-  const p = await entrarPortal(ctx, log, undefined, true); await abrirBarrar(p, log);
+  // 14/12: o portal passou a ter reCAPTCHA no login → o robô NÃO tenta mais entrar (não contornamos captcha).
+  // Confere só o rastreio e mantém as anotações da última leitura do portal.
+  const SEM_PORTAL = true;
+  const p = SEM_PORTAL ? null : await entrarPortal(ctx, log, undefined, true); if (p) await abrirBarrar(p, log);
+  if (SEM_PORTAL) log("barrar: portal com reCAPTCHA no login → só rastreio (anotações da última leitura do portal)");
   // 28/11: o campo "Filtrar por nota" não respondia (16 erros de locator.fill Timeout): espera o campo, recarrega se preciso e mostra o que tem na tela
   const SEL_FILTRO = "input[placeholder^='Filtrar por nota'], input[placeholder*='nota' i]";
   const campoOk = async () => { const f = p.locator(SEL_FILTRO).first(); await f.waitFor({ state: "visible", timeout: 20000 }).catch(() => {}); return (await f.count()) && (await f.isEditable().catch(() => false)); };
-  for (let t = 0; t < 3 && !(await campoOk()); t++) {
+  for (let t = 0; p && t < 3 && !(await campoOk()); t++) {
     const tela = await p.evaluate(() => ({ url: location.pathname, inputs: [...document.querySelectorAll("input")].map((i) => i.placeholder || i.type), dialogs: [...document.querySelectorAll("[role=dialog],[role=alertdialog]")].map((d) => d.innerText.slice(0, 80)) })).catch(() => ({}));
     log(`barrar-portal: campo de busca não apareceu (tentativa ${t + 1}) · tela ${JSON.stringify(tela).replace(/\d/g, "#").slice(0, 300)}`);
     await p.keyboard.press("Escape").catch(() => {}); await p.reload({ timeout: 30000 }).catch(() => {}); await p.waitForTimeout(3000); await abrirBarrar(p, log).catch(() => {});
   }
-  if (!(await campoOk())) throw new Error("o campo 'Filtrar por nota' do portal não apareceu");
+  if (p && !(await campoOk())) throw new Error("o campo 'Filtrar por nota' do portal não apareceu");
   const cont = {}; const soma = (k) => (cont[k] = (cont[k] || 0) + 1); let autoN = 0;
   for (const x of falta) {
     try {
@@ -373,7 +377,7 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
       const bB = await daBase(chamar, x.nf), rdBase = String(bB.rd || "").trim(), temRdBase = !!rdBase && !/^(sem\b|-$|n\/?a$)/i.test(rdBase);
       // sem 360 (08/12): redespacho da base, senão a transportadora da planilha; nenhuma = erro (verificar à mão)
       // Brenda 14/12 (NF 160548-25): pedido "Não informado" → a transportadora vem do portal (o portal é lido antes do rastreio)
-      const pt = await lerPortal(p, x.nf, R);
+      const pt = p ? await lerPortal(p, x.nf, R) : (() => { const o = { ...(x.portal || {}) }; delete o.print; return o; })();
       const tpPed = String(x.transp_pedido || "").trim(), tpPedOk = tpPed && !SEM_NOME.test(tpPed) ? tpPed : null;
       const tpPortal = String((pt || {}).transp || "").replace(/\s+-\s+filial.*$/i, "").trim() || null;
       let alvo = (temRdBase ? rdBase : null) || tk.redesp || tk.transp || (SEM_360 ? tpPedOk || tpPortal : null) || null, semAlvo = null;
@@ -394,7 +398,7 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
       if (alvo) rastreio = outraTransp(ajustaRaj(await ajustaFm(chamar, rastreio, x, soma), alvo, x, soma), alvo, soma);
       rastreio.alvo = alvo; rastreio.alvo_e_redesp = !!(temRdBase || tk.redesp); rastreio.alvo_fonte = temRdBase ? "redespacho da base" : tk.redesp ? "redespacho do ticket" : tk.transp ? "transportadora do ticket" : "transportadora da planilha"; rastreio.regra = "0412"; rastreio.transp_ticket = tk.transp; rastreio.redesp_ticket = tk.redesp;
       if (!rastreio.transp && alvo && rastreio.fonte && !/^(sem cte|sem nf|sem permissao)$/.test(rastreio.situacao || "")) rastreio.transp = alvo;
-      await p.waitForTimeout(6000);   // Brenda 14/12: "não pese o portal" → uma consulta a cada ~8 s, uma nota por vez
+      if (p) await p.waitForTimeout(6000);   // Brenda 14/12: "não pese o portal" → uma consulta a cada ~8 s, uma nota por vez
       let print_path = x.print_path, print_rastreio = x.print_rastreio || null;
       if (rastreio.fonte) { try { print_rastreio = await subirArquivo("barrar", `${encodeURIComponent(x.nf)}-rastreio.png`, await printRastreio(ctx, x.nf, rastreio)); } catch (e) { soma("print do rastreio falhou"); } }
       if (pt.print) { try { print_path = await subirArquivo("barrar", `${encodeURIComponent(x.nf)}.png`, pt.print); } catch (e) { soma("print não subiu"); } delete pt.print; }
