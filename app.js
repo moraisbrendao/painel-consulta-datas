@@ -179,14 +179,14 @@
       // Ctrl+F5 / atualizar: volta para a página (e a aba de Alterar pedidos) em que a pessoa estava
       let volta = "gerencial", voltaAp = "";
       try { volta = localStorage.getItem("painel.pagina") || "gerencial"; voltaAp = localStorage.getItem("painel.ap") || ""; } catch (_) {}
-      // Brenda 14/12: Ocorrências voltou a ser página própria no menu   // Ocorrências agora fica dentro de Alterar pedidos
+      if (volta === "ocorrencias") { volta = "alterar"; voltaAp = "oc"; }   // Ocorrências fica dentro do Severino   // Ocorrências agora fica dentro de Alterar pedidos
       const botaoMenu = document.querySelector(`.menu-item[data-pagina="${volta}"]`);
       if (!botaoMenu || ((volta === "logins" || volta === "integracoes") && !document.body.dataset.admin) || volta === "sac") volta = "gerencial";
       if (!podePag(volta)) volta = primeiraPag();
       irPara(volta);
       carregarGerencial();   // a Visão Gerencial não depende do resto: começa junto
       carregar();
-      if (volta === "alterar") { carregarAlterar(); const b = voltaAp && !["barrar", "oc"].includes(voltaAp) && document.querySelector(`#ap-abas [data-ap="${voltaAp}"]`); if (b) b.click(); }
+      if (volta === "alterar") { carregarAlterar(); const b = voltaAp && voltaAp !== "barrar" && document.querySelector(`#ap-abas [data-ap="${voltaAp}"]`); if (b) b.click(); }
       if (volta === "conferencia") carregarConferencia();
       if (volta === "retornos") setTimeout(function esperaBase() { if (base.length) abrirRetornos(); else setTimeout(esperaBase, 800); }, 800);
       ligarTempoReal();
@@ -3841,7 +3841,7 @@ ${extra}
     try { localStorage.setItem("painel.ap", b.dataset.ap); } catch (_) {}
     $("ap-abas").querySelectorAll("button").forEach((x) => { const at = x === b; x.classList.toggle("amarelo", at); x.classList.toggle("contorno", !at); });
     $("ap-sec-data").hidden = b.dataset.ap !== "data"; $("ap-sec-troca").hidden = b.dataset.ap !== "troca"; $("ap-sec-ag").hidden = !["ag", "at"].includes(b.dataset.ap); $("ap-sec-dv").hidden = b.dataset.ap !== "dv"; $("ap-sec-oc").hidden = b.dataset.ap !== "oc"; $("pagina-barrar").hidden = b.dataset.ap !== "barrar"; $("ap-sec-nl").hidden = b.dataset.ap !== "nl";
-    if (b.dataset.ap === "oc" && paginaAtual === "alterar") { setTimeout(() => { irPara("ocorrencias"); desenharOcorrencias(); }, 0); }   // Brenda 14/12: Ocorrências é página própria de novo
+    if (b.dataset.ap === "oc") { const de = $("pagina-ocorrencias"), para = $("ap-sec-oc"); while (de.firstChild) para.appendChild(de.firstChild); desenharOcorrencias(); }   // Brenda 14/12: Ocorrências fica só dentro do Severino
     if (b.dataset.ap === "dv") desenharDivTP();
     if (b.dataset.ap === "troca") carregarTrocas();
     if (b.dataset.ap === "ag" || b.dataset.ap === "at") { agFila = b.dataset.ap === "at" ? "AT" : "AE"; agCard = "tratar"; agBusca = ""; $("ag-busca").value = "";
@@ -4553,6 +4553,7 @@ ${extra}
     // Brenda 14/12: Barrar entrega volta ao menu (robô só confere; ela faz no portal e no 360) → abre Severino só com a aba do Barrar
     const soBarrar = false;
     if (pag === "barrar") { pag = "reposicao"; try { localStorage.setItem("painel.rep", "barrar"); } catch (_) {} setTimeout(() => { const b = document.querySelector('#rep-abas [data-ra="barrar"]'); if (b) b.click(); }, 300); }   // Brenda 14/12: Barrar entrega fica dentro de Reposições
+    if (pag === "ocorrencias") { pag = "alterar"; try { localStorage.setItem("painel.ap", "oc"); } catch (_) {} setTimeout(() => { const b = document.querySelector('#ap-abas [data-ap="oc"]'); if (b) b.click(); }, 300); }   // Brenda 14/12: Ocorrências só dentro do Severino
     if (["debitos", "at", "divtp"].includes(pag)) pag = "preventivo";   // Brenda 14/12: Severino voltou (só visão, sem robô)   // Brenda 14/12: Ocorrências voltou ao menu (só template, sem robô)
       // Brenda 10/12: telas dos robôs fora do E-loggia (robôs pausados)
     if (pag === "retornos") pag = "preventivo";   // Cobrança do dia saiu do menu (Brenda 23/11)
