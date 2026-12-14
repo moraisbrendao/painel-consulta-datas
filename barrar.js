@@ -104,7 +104,7 @@
     [/transiga/i, "Transiga"], [/trans\s*sua/i, "Trans Sua"], [/aceville/i, "Aceville"], [/atual\s*cargas/i, "Atual Cargas"], [/bento\s*brasil/i, "Bento Brasil"], [/formato/i, "Formato"],
     [/tr[aâ]nsito\s*brasil/i, "Trânsito Brasil"], [/petrymar/i, "Petrymar"], [/transcai/i, "Transcai"], [/flog\b/i, "Flog"], [/zafer/i, "Zafer"], [/prolog/i, "Prolog"], [/r[aá]pido\s*al[eé]m/i, "Rápido Além Paraíba"], [/\bi\.?\s*d\.?\s*h\b/i, "IDH"]];
   const fnv = (x) => { let h = 0x811c9dc5; for (const c of x) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
-  const MESMA_DE = { e1120140: "Transvanio" };   // 2 primeiras palavras do nome (sem acento, maiúsculas) → transportadora
+  const MESMA_DE = { e1120140: "Transvanio", "86b81139": "Transvanio" };   // 2 primeiras palavras do nome (sem acento, maiúsculas) → transportadora
   function nomeBase(t) {
     t = String(t || "").trim(); if (!t) return "";
     const dois = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9 ]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).join(" ");

@@ -170,7 +170,11 @@ export const anotFlogBarrada = (r, pt) => /\bFLOG\b/.test(sa((r || {}).alvo || (
 export const segregadoDominalog = (r, pt) => EH_DOMINALOG((r || {}).alvo || (pt || {}).transp) && (((pt || {}).anotacoes || []).some((a) => PAL_SEGREGADO_DOM.test(sa(a.texto)) || /PEDIDO\s+SEGREGADO/.test(sa(a.texto))) || /SEGREGAD/.test(sa((r || {}).evento)));
 const sa = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
 const GEN = new Set(["LTDA", "ME", "SA", "S", "A", "E", "DE", "DA", "DO", "EIRELI", "TRANSPORTE", "TRANSPORTES", "TRANSPORTADORA", "LOGISTICA", "LOG", "CARGAS", "CARGA", "EXPRESS", "EXPRESSO", "STANDARD", "FILIAL", "MATRIZ", "SERVICOS", "SP", "RJ", "MG", "PE", "PR", "SC", "RS", "BA", "CE", "GO", "ES"]);
-const pals = (t) => sa(t).replace(/[^A-Z0-9]+/g, " ").split(" ").filter((w) => w.length > 1 && !GEN.has(w));
+// Brenda 14/12: transportadora de pessoa (MEI) = outro nome da mesma transportadora; só o hash das 2 primeiras palavras fica no código (nome nunca no repo público)
+const fnvH = (x) => { let h = 0x811c9dc5; for (const c of x) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
+const MESMA_DE = { e1120140: "TRANSVANIO", "86b81139": "TRANSVANIO" };
+const pals = (t) => { const w = sa(t).replace(/[^A-Z0-9]+/g, " ").trim().split(" "); const m = MESMA_DE[fnvH(w.slice(0, 2).join(" "))]; if (m) return [m];
+  return w.filter((w) => w.length > 1 && !GEN.has(w)); };
 const VM = (w) => (w === "VM" || w === "TEMPO" || w === "JUSTO" ? "VM" : w);   // VM Transportes e Tempo Justo são a mesma
 export function mesmaTransp(a, b) {
   const x = new Set(pals(a).map(VM)), y = pals(b).map(VM); if (!x.size || !y.length) return null;
@@ -347,7 +351,7 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
   const envio = Date.parse(((await chamar("barrar_info?select=enviado_em&limit=1").catch(() => []))[0] || {}).enviado_em || "") || 0;
   // Brenda 04/12: decisão automática do robô de antes da regra do redespacho é reconferida já (sem esperar 3 h)
   const antesRegra = (x) => /^rob/i.test(x.decisao_por || "") && !/Flog/.test(x.decisao_por || "") && (x.rastreio || {}).regra !== "0412";
-  const falta = L.filter((x) => antesRegra(x) || SEM_NOME.test(String((x.rastreio || {}).alvo || "")) || (envio && x.conferido_em && Date.parse(x.conferido_em) < envio) || process.env.TRANSP === "refazer" || process.env.TRANSP === "segregado" || /^h:/.test(process.env.TRANSP || "") || !x.conferido_em || Date.now() - new Date(x.conferido_em).getTime() > 24 * 3600e3).slice(0, limite);   // Brenda 14/12: não pesar o portal → reconfere só 1x por dia (planilha nova reconfere já)
+  const falta = L.filter((x) => antesRegra(x) || (/\(N[AÃ]O [EÉ] A /.test(String((x.rastreio || {}).evento || "")) && mesmaTransp((x.rastreio || {}).transp || "", (x.rastreio || {}).alvo || "")) || SEM_NOME.test(String((x.rastreio || {}).alvo || "")) || (envio && x.conferido_em && Date.parse(x.conferido_em) < envio) || process.env.TRANSP === "refazer" || process.env.TRANSP === "segregado" || /^h:/.test(process.env.TRANSP || "") || !x.conferido_em || Date.now() - new Date(x.conferido_em).getTime() > 24 * 3600e3).slice(0, limite);   // Brenda 14/12: não pesar o portal → reconfere só 1x por dia (planilha nova reconfere já)
   log(`barrar: ${L.length} notas na planilha sem ação no portal · ${falta.length} para conferir`);
   if (!falta.length) return;
   await R.carregarSenhasDB();
