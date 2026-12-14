@@ -186,7 +186,7 @@
       irPara(volta);
       carregarGerencial();   // a Visão Gerencial não depende do resto: começa junto
       carregar();
-      if (volta === "alterar") { carregarAlterar(); const b = voltaAp && voltaAp !== "barrar" && document.querySelector(`#ap-abas [data-ap="${voltaAp}"]`); if (b) b.click(); }
+      if (volta === "alterar") { carregarAlterar(); const b = voltaAp && document.querySelector(`#ap-abas [data-ap="${voltaAp}"]`); if (b) b.click(); }
       if (volta === "conferencia") carregarConferencia();
       if (volta === "retornos") setTimeout(function esperaBase() { if (base.length) abrirRetornos(); else setTimeout(esperaBase, 800); }, 800);
       ligarTempoReal();
@@ -3840,7 +3840,7 @@ ${extra}
   $("ap-abas").addEventListener("click", (e) => { const b = e.target.closest("button[data-ap]"); if (!b) return;
     try { localStorage.setItem("painel.ap", b.dataset.ap); } catch (_) {}
     $("ap-abas").querySelectorAll("button").forEach((x) => { const at = x === b; x.classList.toggle("amarelo", at); x.classList.toggle("contorno", !at); });
-    $("ap-sec-data").hidden = b.dataset.ap !== "data"; $("ap-sec-troca").hidden = b.dataset.ap !== "troca"; $("ap-sec-ag").hidden = !["ag", "at"].includes(b.dataset.ap); $("ap-sec-dv").hidden = b.dataset.ap !== "dv"; $("ap-sec-oc").hidden = b.dataset.ap !== "oc"; $("pagina-barrar").hidden = b.dataset.ap !== "barrar"; $("ap-sec-nl").hidden = b.dataset.ap !== "nl";
+    $("ap-sec-data").hidden = b.dataset.ap !== "data"; $("ap-sec-troca").hidden = b.dataset.ap !== "troca"; $("ap-sec-ag").hidden = !["ag", "at"].includes(b.dataset.ap); $("ap-sec-dv").hidden = b.dataset.ap !== "dv"; $("ap-sec-oc").hidden = b.dataset.ap !== "oc"; { const pb = $("pagina-barrar"); if (b.dataset.ap === "barrar" && pb.parentElement === $("rp-barrar")) $("ap-sec-nl").after(pb); pb.hidden = b.dataset.ap !== "barrar"; } $("ap-sec-nl").hidden = b.dataset.ap !== "nl";
     if (b.dataset.ap === "oc") { const de = $("pagina-ocorrencias"), para = $("ap-sec-oc"); while (de.firstChild) para.appendChild(de.firstChild); desenharOcorrencias(); }   // Brenda 14/12: Ocorrências fica só dentro do Severino
     if (b.dataset.ap === "dv") desenharDivTP();
     if (b.dataset.ap === "troca") carregarTrocas();
@@ -4552,7 +4552,6 @@ ${extra}
   function irPara(pag) {
     // Brenda 14/12: Barrar entrega volta ao menu (robô só confere; ela faz no portal e no 360) → abre Severino só com a aba do Barrar
     const soBarrar = false;
-    if (pag === "barrar") { pag = "reposicao"; try { localStorage.setItem("painel.rep", "barrar"); } catch (_) {} setTimeout(() => { const b = document.querySelector('#rep-abas [data-ra="barrar"]'); if (b) b.click(); }, 300); }   // Brenda 14/12: Barrar entrega fica dentro de Reposições
     if (pag === "ocorrencias") { pag = "alterar"; try { localStorage.setItem("painel.ap", "oc"); } catch (_) {} setTimeout(() => { const b = document.querySelector('#ap-abas [data-ap="oc"]'); if (b) b.click(); }, 300); }   // Brenda 14/12: Ocorrências só dentro do Severino
     if (["debitos", "at", "divtp"].includes(pag)) pag = "preventivo";   // Brenda 14/12: Severino voltou (só visão, sem robô)   // Brenda 14/12: Ocorrências voltou ao menu (só template, sem robô)
       // Brenda 10/12: telas dos robôs fora do E-loggia (robôs pausados)
@@ -5907,7 +5906,7 @@ ${extra}
   });
   $("pagina-reposicao").addEventListener("change", (e) => { const s = e.target.closest(".pv-sel"); if (!s) return; pv[s.dataset.pv] = s.value; filtrarRep(); });
   $("rep-abas").addEventListener("click", (e) => { const b = e.target.closest("[data-ra]"); if (!b) return; repAba = b.dataset.ra; if (repAba !== "det") { repCard = ""; repFaixa = -1; pvDet = null; pvAberto = false; gargAberto = false; volAberto = false; } try { localStorage.setItem("painel.rep", repAba); } catch (_) {} filtrarRep(); });
-  try { const s = localStorage.getItem("painel.rep"); if (["r360", "filasoc", "barrar", "chamados"].includes(s)) repAba = s; } catch (_) {}   // Brenda 11/12: só Reposições (nova) e Filas
+  try { const s = localStorage.getItem("painel.rep"); if (["r360", "filasoc", "chamados"].includes(s)) repAba = s; } catch (_) {}   /* Brenda 14/12: Barrar voltou para o Severino */   // Brenda 11/12: só Reposições (nova) e Filas
   const FILTROS_REP = ["rep-ano", "rep-mes", "rep-de", "rep-ate", "rep-tipo", "rep-transp", "rep-motivo", "rep-filial", "rep-status", "rep-resp", "rep-serie"];
   FILTROS_REP.forEach((id) => $(id).addEventListener("change", () => { rpdPag = 1; filtrarRep(); }));
   // ---------------- "↶ Voltar" / Ctrl+Z em todas as abas ----------------
