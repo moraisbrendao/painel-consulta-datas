@@ -417,13 +417,17 @@
     const OCN_MOTIVOS = [["Destinatário ausente", "Cliente ausente / estabelecimento fechado"], ["Endereço não localizado", "Endereço não localizado"],
       ["Mudança de endereço", "Cliente mudou-se"], ["Recusa", "Cliente recusou a entrega"], ["Confirmação de dados", "Precisamos confirmar dados (endereço, telefone…)"]];
     // parte 124 (Brenda 03/12): a transportadora confirma pelo link que segurou a mercadoria → robô marca BARRADO no portal
+    // 14/12 (Brenda): botões de barrar no portal e de inserir ocorrência retirados do link (robôs pausados)
+    const SEM_BOTOES_ROBO = true;
     function brBloco(x) {
+      if (SEM_BOTOES_ROBO) return "";
       const p = esc(x.pedido), o = brSt.get(x.pedido);
       if (o && o.situacao === "registrado") return `<div class="br-st ok">✓ Barrar registrado no portal. Obrigado!</div>`;
       if (o && o.situacao === "aguardando") return `<div class="br-st">⏳ Barrar confirmado em ${hmOc(o.em)}. Nosso robô vai registrar no portal em alguns minutos.</div>`;
       return `<div class="br-st">${o && o.situacao === "erro" ? "⚠ Não conseguimos registrar no portal. Pode tentar de novo; se repetir, a Logística da Multimóveis vai olhar. " : ""}<button type="button" class="btn-barrar" data-brl="${p}">✋ Mercadoria segurada: barrar no portal</button></div>`;
     }
     function ocnBloco(x) {
+      if (SEM_BOTOES_ROBO) return "";
       const p = esc(x.pedido), o = ocIns.get(x.pedido);
       if (o && o.situacao === "inserida") return `<div class="ocn"><span class="ocn-st ok">✓ Ocorrência inserida no portal (${esc(o.motivo)}). Acompanhe o retorno do SAC no <b>portal do transportador</b>, em Ocorrências.</span></div>`;
       if (o && o.situacao === "aguardando") return `<div class="ocn"><span class="ocn-st">⏳ Ocorrência pedida (${esc(o.motivo)}) em ${hmOc(o.criado_em)}. Será inserida no portal em alguns minutos.</span></div>`;
