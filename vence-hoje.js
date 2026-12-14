@@ -43,17 +43,17 @@
   }
 
   function classifica(p) {
-    const st = String(p.status || ""), fi = fech.get(p.pedido) || "";
-    if (/cancel/i.test(st) || /cancel/i.test(fi)) return "canc";
+    const st = String(p.status || "").trim();   // Brenda 14/12: mesmos números do gráfico de Produtividade → só a base
+    if (/^cancel/i.test(st)) return "canc";
     const ent = d10(p.entrega);
-    if (ent || /entreg/i.test(st) || /entreg/i.test(fi)) { if (!ent) return "ok_sd"; return ent <= dia ? "ok" : "atr_ent"; }
+    if (/^entreg/i.test(st)) { if (!ent) return "ok_sd"; return ent <= dia ? "ok" : "atr_ent"; }
     return "nao";
   }
   const retorno = (p) => { const t = window.__tratDe ? window.__tratDe(p.pedido) : null; if (!t) return null;
     const nd = d10(t.nova_data); return { nd, obs: String(t.observacao || "").trim(), fonte: t.nova_data_fonte || "" }; };
 
   function base() {
-    return todas.filter((p) => d10(p.prevOrig) === dia).map((p) => ({ ...p, _c: classifica(p), _r: retorno(p) })).filter((p) => p._c !== "canc");
+    return todas.filter((p) => d10(p.prevOrig || p.prev) === dia).map((p) => ({ ...p, _c: classifica(p), _r: retorno(p) })).filter((p) => p._c !== "canc");
   }
 
   function desenhar() {
@@ -61,14 +61,13 @@
     $("vh-data").value = dia;
     document.querySelectorAll("#vh [data-vh-d]").forEach((b) => b.classList.toggle("amarelo", somaDia(hojeISO(), +b.dataset.vhD) === dia));
     const hoje = hojeISO(), passado = dia < hoje, futuro = dia > hoje;
-    const B0 = todas.filter((p) => d10(p.prevOrig) === dia);
-    carregarFech(B0.map((p) => p.pedido));
+    const B0 = todas.filter((p) => d10(p.prevOrig || p.prev) === dia);
     const canc = B0.filter((p) => classifica(p) === "canc").length;
     const B = base(), BT = tpSel ? B.filter((p) => (p.transp || "—") === tpSel) : B;
     const n = (c) => BT.filter((p) => (Array.isArray(c) ? c.includes(p._c) : p._c === c)).length;
     const okN = n(["ok", "ok_sd"]), atrEnt = n("atr_ent"), nao = n("nao"), comND = BT.filter((p) => p._c === "nao" && p._r && p._r.nd && p._r.nd > dia).length;
     const naoRot = passado ? "Virou atraso" : futuro ? "Ainda não entregues" : "Ainda não entregues hoje";
-    $("vh-info").textContent = `Dia ${br(dia)}${tpSel ? " · " + tpSel : ""} · ${fmt(BT.length)} pedidos com prometido nesse dia${canc ? ` · ${fmt(canc)} cancelado(s) fora da conta` : ""}. Entregas pela base + arquivo da Intelipost.`;
+    $("vh-info").textContent = `Dia ${br(dia)}${tpSel ? " · " + tpSel : ""} · ${fmt(BT.length)} pedidos com prometido nesse dia${canc ? ` · ${fmt(canc)} cancelado(s) fora da conta` : ""}. Mesma regra do gráfico de Produtividade (status da base "Carregar planilha").`;
     $("vh-th-nao").textContent = passado ? "Viraram atraso" : "Não entregues";
     const C = [["todos", "Vencem no dia", BT.length, "prometido ao cliente", ""], ["ok", "Entregues no prazo", okN, `${pct(okN, BT.length)} do dia`, "verde"],
       ["nao", naoRot, nao, passado ? `${pct(nao, BT.length)} · ${fmt(comND)} com nova data` : `${fmt(comND)} já com nova data`, "vermelho"],
@@ -90,13 +89,13 @@
     lista = BT.filter(filtro);
     $("vh-lista-tit").textContent = `${C.find((c) => c[0] === sel)[1]} · ${fmt(lista.length)} pedido(s)${tpSel ? " · " + tpSel : ""}`;
     $("vh-linhas").innerHTML = lista.slice(0, 300).map((p) => `<tr data-pedido="${esc(p.pedido)}" class="clicavel"><td><b>${esc(p.pedido)}</b><div class="s">NF ${esc(p.nf)}${p.serie ? "-" + esc(p.serie) : ""}</div></td><td>${esc(p.transp || "—")}</td><td>${esc([p.cidade, p.uf].filter(Boolean).join(" / "))}</td><td>${br(d10(p.prevOrig))}</td>
-      <td>${p.entrega ? br(d10(p.entrega)) : p._c === "ok_sd" ? '<span class="s">entregue na Intelipost</span>' : "—"}</td><td>${esc(p.micro || "")}</td>
+      <td>${p.entrega ? br(d10(p.entrega)) : p._c === "ok_sd" ? '<span class="s">entregue (sem data na base)</span>' : "—"}</td><td>${esc(p.micro || "")}</td>
       <td>${p._r ? `${p._r.nd ? `<b>${br(p._r.nd)}</b> ` : ""}<span class="s">${esc(p._r.obs.slice(0, 120))}</span>` : '<span class="s">sem retorno</span>'}</td></tr>`).join("") + (lista.length > 300 ? `<tr><td colspan="7" class="s">… mais ${fmt(lista.length - 300)} no Excel</td></tr>` : "");
   }
 
   function excel() {
     if (!window.XLSX || !lista.length) return;
-    const rot = { ok: "Entregue no prazo", ok_sd: "Entregue (Intelipost)", atr_ent: "Entregue depois do dia", nao: dia < hojeISO() ? "Virou atraso" : "Não entregue" };
+    const rot = { ok: "Entregue no prazo", ok_sd: "Entregue (sem data)", atr_ent: "Entregue depois do dia", nao: dia < hojeISO() ? "Virou atraso" : "Não entregue" };
     const L = [["Pedido", "NF", "Transportadora", "Cidade", "UF", "Prometido", "Entrega", "Situação", "Micro status", "Nova data (retorno)", "Observação"]]
       .concat(lista.map((p) => [p.pedido, p.nf + (p.serie ? "-" + p.serie : ""), p.transp || "", p.cidade || "", p.uf || "", br(d10(p.prevOrig)), p.entrega ? br(d10(p.entrega)) : "", rot[p._c] || "", p.micro || "", p._r && p._r.nd ? br(p._r.nd) : "", p._r ? p._r.obs : ""]));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(L), "Vence " + br(dia).replace("/", "-")); XLSX.writeFile(wb, `vence-${dia}.xlsx`);
