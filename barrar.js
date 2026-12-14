@@ -28,7 +28,7 @@
   const passa = (x) => {
     if (card === "difer") { if (x.mesma_transp !== false || cobrando(x) || sit(x) === "feito") return false; } else if (card !== "todos" && sit(x) !== card) return false;
     const t = $("br-transp").value; if (t && (x.transp_pedido || "") !== t) return false;
-    if (brTranspP && card === "manual" && alvoTransp(x) !== brTranspP) return false;   // filtro de transportadora dos pendentes (mesmo nome dos quadrinhos)
+    if (brTranspP && card === "manual" && (grupoDe.get(x.nf) || alvoTransp(x)) !== brTranspP) return false;   // filtro de transportadora dos pendentes (mesmo nome dos quadrinhos)
     const q = norm($("br-busca").value).split(/[\s,;]+/).filter(Boolean);
     if (cobrando(x) && !q.length) return false;   // Brenda 14/12: na cobrança sai da lista (fica só no quadrinho da transportadora); a busca ainda acha
     return !q.length || q.some((b) => norm(x.nf).includes(b) || norm(x.ticket).includes(b) || norm(x.decisao_por).includes(b));
@@ -77,6 +77,7 @@
   document.addEventListener("click", (e) => { if (e.target.id === "br-ver-velha") { verVelha = true; assinatura = ""; carregar(); } });
   function desenhar() {
     if (!ok) return;
+    if (MANUAL) gruposErro();   // grupos dos quadrinhos antes de filtrar a lista
     if (velha && !verVelha) $("br-info").innerHTML = `<b>Quadros limpos:</b> a última planilha é de ${esc(hora(info.enviado_em))}. Suba a planilha de hoje para ver as notas. Continuam aqui as ${fmt(L.length)} de "Erro: verificar" (transportadora não atuou) para cobrar. <button type="button" class="link" id="br-ver-velha">ver a de ${esc(new Date(info.enviado_em).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }))} mesmo assim</button>`;
     else $("br-info").textContent = info ? `Planilha: ${info.arquivo || ""} · ${hora(info.enviado_em)}${info.enviado_por ? " por " + info.enviado_por.split("@")[0] : ""} · ${fmt(L.length)} notas${velha ? " (de um dia anterior)" : ""}` : "Nenhuma planilha enviada ainda.";
     const tps = [...new Set(L.map((x) => x.transp_pedido || ""))].filter(Boolean).sort((a, b) => a.localeCompare(b, "pt-BR")), atual = $("br-transp").value;
@@ -139,11 +140,13 @@
     for (const t of nomes) { if (!m.has(t)) continue; const k = chaveNome(t); if (k.length < 3 || /^(TRANS|RAPIDO|EXPRESSO|LOG|CARGAS|TRANSP)$/.test(k)) continue;
       for (const u of [...m.keys()]) { if (u === t || /^\(/.test(u)) continue; const ku = chaveNome(u); if (ku === k || ku.startsWith(k + " ")) { m.set(t, m.get(t).concat(m.get(u))); m.delete(u); } } }
   }
+  let grupoDe = new Map();
   function gruposErro() {
     // só as que ainda não têm decisão aprovada; cada nota uma vez só
     const m = new Map(), vistas = new Set();
     L.filter((x) => sit(x) === "manual").forEach((x) => { if (vistas.has(x.nf)) return; vistas.add(x.nf); const t = alvoTransp(x); m.set(t, (m.get(t) || []).concat(x)); });
     juntarNomes(m);
+    grupoDe = new Map(); m.forEach((xs, t) => xs.forEach((x) => grupoDe.set(x.nf, t)));   // lista de baixo filtra pelo mesmo grupo do quadrinho
     return [...m.entries()].map(([t, xs]) => [t, xs.sort((a, b) => (diasDesde(b.ticket_criado) ?? -1) - (diasDesde(a.ticket_criado) ?? -1))]).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "pt-BR"));
   }
   function msgTransp(t, xs) {   // texto limpo (Brenda 23/11): cabeçalho curto + uma linha por nota com dias e último status
@@ -178,9 +181,9 @@
     const linha = box.querySelector(".br-busca-linha");
     const grade = box.querySelector(".br-et-grade");   // Brenda 14/12: filtrando só a transportadora, o quadrinho dela (com as notas na cobrança) vem primeiro e a lista depois
     if (q && linha && brTranspP && !brBusca.trim() && grade) grade.after(brSecGeral); else if (q && linha) linha.after(brSecGeral); else if (brSecAncora.parentNode && brSecGeral.previousSibling !== brSecAncora) brSecAncora.after(brSecGeral);
-    const cobN = brTranspP ? L.filter((x) => cobrando(x) && alvoTransp(x) === brTranspP).length : 0, n = $("br-linhas") ? $("br-linhas").querySelectorAll("tr:not(:has(td.vazio))").length : 0, info = box.querySelector(".br-busca-info");
+    const cobN = brTranspP ? L.filter((x) => cobrando(x) && (grupoDe.get(x.nf) || alvoTransp(x)) === brTranspP).length : 0, n = $("br-linhas") ? $("br-linhas").querySelectorAll("tr:not(:has(td.vazio))").length : 0, info = box.querySelector(".br-busca-info");
     const outros = [$("br-transp").value && `transportadora do pedido "${esc($("br-transp").value)}" (filtro do topo)`, brTranspP && brBusca.trim() && `pesquisa "${esc(brBusca.trim())}"`].filter(Boolean);
-    if (info) info.innerHTML = q ? (n ? `${n} encontrada(s) ${brTranspP && !brBusca.trim() ? "na lista, logo abaixo do quadrinho" + (cobN ? ` (+ ${cobN} na cobrança, só no quadrinho)` : "") : "na lista, logo abaixo"}.${outros.length ? ` Também filtrando por ${outros.join(" e ")}.` : ""}` : `Nenhuma nota aqui${outros.length ? ` com ${outros.join(" e ")}` : ""}.`) : "";
+    if (info) info.innerHTML = q ? (n ? `${n} encontrada(s) ${brTranspP && !brBusca.trim() ? "na lista, logo abaixo do quadrinho" + (cobN ? `; mais ${cobN} na cobrança (marcadas 📲 no quadrinho, não aparecem na lista)` : "") : "na lista, logo abaixo"}.${outros.length ? ` Também filtrando por ${outros.join(" e ")}.` : ""}` : `Nenhuma nota aqui${outros.length ? ` com ${outros.join(" e ")}` : ""}.`) : "";
   }
   document.addEventListener("change", (e) => { const sl = e.target.closest("#br-erro-transp .br-busca-t"); if (!sl) return; brTranspP = sl.value; if (brTranspP) $("br-transp").value = ""; desenhar(); });   // o filtro do topo é pela transportadora do pedido (planilha), que pode ser outra: limpa para não esconder notas
   document.addEventListener("input", (e) => { const i = e.target.closest("#br-erro-transp .br-busca"); if (!i) return; brBusca = i.value; $("br-busca").value = i.value; desenhar(); });
@@ -221,7 +224,7 @@
       <div class="br-et-grade">${G.map(([t, xs, env], i) => { const mx = Math.max(...xs.map((x) => diasDesde(x.ticket_criado) ?? 0));
         const ult = env ? xs.map((x) => x.cobrado_em).sort().pop() : null;
         return `<div class="br-et-q${env ? " br-et-enviado" : ""}" data-t="${esc(t)}"><div class="br-et-cab"><b>${esc(t)}</b><span class="chip ${mx >= 5 ? "vermelho" : mx >= 2 ? "ambar" : ""}">${plural(xs.length, "nota", "notas")} · mais antiga há ${plural(mx, "dia", "dias")}</span></div>
-          <div class="br-et-lista"><table><thead><tr><th>Nota</th><th class="num">Dias</th><th>Anotações e rastreio</th></tr></thead><tbody>${xs.map((x) => `<tr data-busca="${esc(x.nf + " " + (x.ticket || ""))}"><td>${esc(x.nf)}${x.ticket ? ` <a href="https://appv2.360multi.com/tickets/${encodeURIComponent(x.ticket)}" target="_blank" rel="noopener noreferrer">#${esc(x.ticket)}</a>` : ""}${cobrando(x) ? `<div><button type="button" class="btn mini contorno br-cobrar" data-nf="${esc(x.nf)}" data-c="0" title="Tira a nota da cobrança: ela volta para a lista">↩ Tirar</button></div>` : ""}<div><button type="button" class="btn mini amarelo br-fiz" data-nf="${esc(x.nf)}" title="Já resolveu no portal: a nota sai do quadrinho e vai para Feitas por você">✓ Já fiz no portal</button></div></td><td class="num">${diasDesde(x.ticket_criado) ?? "—"}</td><td class="s">${anotsDe(x).map((a) => `<div class="br-et-an">${a.por ? `<b>${esc(a.por)}</b> · ` : ""}${a.quando ? `<span class="s">${esc(a.quando)}</span>` : ""}${a.por || a.quando ? "<br>" : ""}${esc(a.texto)}</div>`).join("")}<div class="br-et-rast"><b>Status atual do rastreio:</b> ${esc(ultStatus(x))}${x.print_rastreio ? ` · <a href="#" class="br-print" data-p="${esc(x.print_rastreio)}">ver print do rastreio</a>` : ""}</div></td></tr>`).join("")}</tbody></table></div>
+          <div class="br-et-lista"><table><thead><tr><th>Nota</th><th class="num">Dias</th><th>Anotações e rastreio</th></tr></thead><tbody>${xs.map((x) => `<tr data-busca="${esc(x.nf + " " + (x.ticket || ""))}"><td>${esc(x.nf)}${x.ticket ? ` <a href="https://appv2.360multi.com/tickets/${encodeURIComponent(x.ticket)}" target="_blank" rel="noopener noreferrer">#${esc(x.ticket)}</a>` : ""}${cobrando(x) ? `<div class="s">📲 na cobrança (não aparece na lista abaixo)</div>` : ""}${cobrando(x) ? `<div><button type="button" class="btn mini contorno br-cobrar" data-nf="${esc(x.nf)}" data-c="0" title="Tira a nota da cobrança: ela volta para a lista">↩ Tirar</button></div>` : ""}<div><button type="button" class="btn mini amarelo br-fiz" data-nf="${esc(x.nf)}" title="Já resolveu no portal: a nota sai do quadrinho e vai para Feitas por você">✓ Já fiz no portal</button></div></td><td class="num">${diasDesde(x.ticket_criado) ?? "—"}</td><td class="s">${anotsDe(x).map((a) => `<div class="br-et-an">${a.por ? `<b>${esc(a.por)}</b> · ` : ""}${a.quando ? `<span class="s">${esc(a.quando)}</span>` : ""}${a.por || a.quando ? "<br>" : ""}${esc(a.texto)}</div>`).join("")}<div class="br-et-rast"><b>Status atual do rastreio:</b> ${esc(ultStatus(x))}${x.print_rastreio ? ` · <a href="#" class="br-print" data-p="${esc(x.print_rastreio)}">ver print do rastreio</a>` : ""}</div></td></tr>`).join("")}</tbody></table></div>
           <textarea class="br-et-msg" rows="6" data-i="${i}" data-t="${esc(t)}">${esc(msgTransp(t, xs))}</textarea>
           <div class="br-et-bts"><button type="button" class="btn amarelo mini br-et-copiar" data-i="${i}">Copiar mensagem</button><button type="button" class="btn contorno mini br-et-xls" data-i="${i}">↓ Excel</button><button type="button" class="btn mini br-et-ok ${env ? "verde" : "contorno"}" data-i="${i}" title="${env ? "Clique para desfazer" : "Marque depois de mandar a mensagem para a transportadora"}">${env ? `✓ Enviado ${new Date(ult).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : "✓ OK, enviei"}</button></div></div>`; }).join("") || `<p class="vazio">Nenhuma nota em "Erro: verificar".</p>`}</div>`;
     box._G = G; box._C = C; contarAnot(); aplicarBusca(box);
