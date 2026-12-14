@@ -20,13 +20,13 @@
   const SUG = { barrar: "Barrar ✓", nao_barrar: "Não barrar ✗", manual: "Erro: verificar" };
   // "não está mais na lista" não é erro de verdade (a busca do portal demorava): volta para Aprovadas e vai no próximo envio (Brenda 26/11)
   const reenvio = (x) => x.portal_status === "erro" && /não está mais na lista/i.test(x.portal_msg || "");
-  const sit = (x) => (x.portal_status === "feito" || (MANUAL && x.ticket_status === "feito") ? "feito" : MANUAL && (x.ticket_status === "cobrar" || autoCobrar(x)) ? "cobrar" : MANUAL ? (!x.conferido_em ? "robo" : x.sugestao === "nao_barrar" ? (x.sugestao_opcao === "Entregue" ? "nb_entregue" : "nb_naorec") : x.sugestao || "manual") : x.portal_status === "erro" && !reenvio(x) ? "erro" : x.decisao ? "aprovado" : !x.conferido_em ? "robo" : x.sugestao === "nao_barrar" ? (x.sugestao_opcao === "Entregue" ? "nb_entregue" : "nb_naorec") : x.sugestao || "manual");
+  const sit = (x) => (x.portal_status === "feito" || (MANUAL && x.ticket_status === "feito") ? "feito" : MANUAL && (x.ticket_status === "cobrar" || autoCobrar(x)) ? "manual" :   /* Brenda 14/12 15:10: na cobrança fica em Erro: verificar */ MANUAL ? (!x.conferido_em ? "robo" : x.sugestao === "nao_barrar" ? (x.sugestao_opcao === "Entregue" ? "nb_entregue" : "nb_naorec") : x.sugestao || "manual") : x.portal_status === "erro" && !reenvio(x) ? "erro" : x.decisao ? "aprovado" : !x.conferido_em ? "robo" : x.sugestao === "nao_barrar" ? (x.sugestao_opcao === "Entregue" ? "nb_entregue" : "nb_naorec") : x.sugestao || "manual");
   const CARDS0 = [["barrar", "Barrar ✓", "status atual: devolução", "verde"], ["nb_entregue", "Não barrar ✗ · Entregue", "entregue no rastreio", "vermelho"], ["nb_naorec", "Não barrar ✗ · Não recebido", "anotação: transportadora não recebeu", "vermelho"],
     ["manual", "Erro: verificar", "nada no rastreio ou ticket sem transportadora", "laranja"], ["difer", "Transportadora diferente", "rastreio × portal", "roxo"], ["robo", "Aguardando o robô", "ainda não conferidas", ""],
     ["aprovado", "Aprovadas", "vão para o portal", "azul"], ["feito", "Feitas no portal", "✓/✗ já clicado", "verde"], ["erro", "Erro no portal", "", "vermelho"], ["todos", "Todas", "da última planilha", ""]];
-  const CARDS = MANUAL ? CARDS0.filter(([k]) => !["aprovado", "erro"].includes(k)).map((c) => (c[0] === "feito" ? ["feito", "Feitas por você", "portal e 360 marcados como feitos", "verde"] : c)).flatMap((c) => (c[0] === "feito" ? [["cobrar", "📲 Na cobrança (WhatsApp)", "esperando a transportadora confirmar", "azul"], c] : [c])) : CARDS0;
+  const CARDS = MANUAL ? CARDS0.filter(([k]) => !["aprovado", "erro"].includes(k)).map((c) => (c[0] === "feito" ? ["feito", "Feitas por você", "portal e 360 marcados como feitos", "verde"] : c)) : CARDS0;
   const passa = (x) => {
-    if (card === "difer") { if (x.mesma_transp !== false || sit(x) === "cobrar" || sit(x) === "feito") return false; } else if (card !== "todos" && sit(x) !== card) return false;
+    if (card === "difer") { if (x.mesma_transp !== false || cobrando(x) || sit(x) === "feito") return false; } else if (card !== "todos" && sit(x) !== card) return false;
     const t = $("br-transp").value; if (t && (x.transp_pedido || "") !== t) return false;
     if (brTranspP && card === "manual" && alvoTransp(x) !== brTranspP) return false;   // filtro de transportadora dos pendentes (mesmo nome dos quadrinhos)
     const q = norm($("br-busca").value).split(/[\s,;]+/).filter(Boolean);
@@ -79,7 +79,7 @@
     else $("br-info").textContent = info ? `Planilha: ${info.arquivo || ""} · ${hora(info.enviado_em)}${info.enviado_por ? " por " + info.enviado_por.split("@")[0] : ""} · ${fmt(L.length)} notas${velha ? " (de um dia anterior)" : ""}` : "Nenhuma planilha enviada ainda.";
     const tps = [...new Set(L.map((x) => x.transp_pedido || ""))].filter(Boolean).sort((a, b) => a.localeCompare(b, "pt-BR")), atual = $("br-transp").value;
     $("br-transp").innerHTML = `<option value="">Todas</option>` + tps.map((t) => `<option${t === atual ? " selected" : ""}>${esc(t)}</option>`).join("");
-    const n = (k) => (k === "todos" ? L.length : k === "difer" ? L.filter((x) => x.mesma_transp === false && sit(x) !== "cobrar" && sit(x) !== "feito").length : L.filter((x) => sit(x) === k).length);
+    const n = (k) => (k === "todos" ? L.length : k === "difer" ? L.filter((x) => x.mesma_transp === false && !cobrando(x) && sit(x) !== "feito").length : L.filter((x) => sit(x) === k).length);
     $("br-cards").innerHTML = CARDS.map(([k, rot, sub, cor]) => `<button type="button" class="kpi ${cor}${card === k ? " ativa" : ""}" data-br="${k}"><span class="kpi-rot">${rot}</span><b class="kpi-num">${fmt(n(k))}</b><small>${sub}</small><i>↗</i></button>`).join("");
     const V = L.filter(passa);
     $("br-titulo").textContent = `${CARDS.find((c) => c[0] === card)[1]} (${fmt(V.length)})`;
@@ -119,14 +119,14 @@
   // Não vale quando a sugestão já é Barrar (Dominalog/Flog barrado/segregado) ou Entregue. "↩ Tirar" grava nao_cobrar.
   function autoCobrar(x) { if (x.ticket_status === "nao_cobrar" || !x.conferido_em || x.sugestao === "barrar" || (x.sugestao === "nao_barrar" && x.sugestao_opcao === "Entregue")) return false;
     return anotsDe(x).some((a) => /SOLICIT/.test(String(a.texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase())); }
-  const cobrando = (x) => sit(x) === "cobrar";   // Brenda 14/12: nota mandada à mão para o quadro de cobrança (WhatsApp)
+  const cobrando = (x) => MANUAL && sit(x) === "manual" && (x.ticket_status === "cobrar" || autoCobrar(x));   // Brenda 14/12: nota mandada à mão para o quadro de cobrança (WhatsApp)
   const diasDesde = (d) => (d ? Math.max(0, Math.floor((Date.now() - Date.parse(String(d).replace(" ", "T"))) / 864e5)) : null);
   const ultStatus = (x) => { const r = x.rastreio || {}; return r.evento ? `${r.evento}${r.data_evento ? " em " + br(r.data_evento) : ""}` : r.situacao && !/^erro/i.test(r.situacao) ? r.situacao : "sem informação no rastreio"; };
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
   function gruposErro() {
     // só as que ainda não têm decisão aprovada; cada nota uma vez só
     const m = new Map(), vistas = new Set();
-    L.filter((x) => sit(x) === "manual" || cobrando(x)).forEach((x) => { if (vistas.has(x.nf)) return; vistas.add(x.nf); const t = alvoTransp(x); m.set(t, (m.get(t) || []).concat(x)); });
+    L.filter((x) => sit(x) === "manual").forEach((x) => { if (vistas.has(x.nf)) return; vistas.add(x.nf); const t = alvoTransp(x); m.set(t, (m.get(t) || []).concat(x)); });
     return [...m.entries()].map(([t, xs]) => [t, xs.sort((a, b) => (diasDesde(b.ticket_criado) ?? -1) - (diasDesde(a.ticket_criado) ?? -1))]).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "pt-BR"));
   }
   function msgTransp(t, xs) {   // texto limpo (Brenda 23/11): cabeçalho curto + uma linha por nota com dias e último status
