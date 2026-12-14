@@ -324,18 +324,24 @@ function ajustaRaj(r, alvo, x, soma) {
   if (!REGRA_RAJ(alvo, serie) || !r || r.situacao !== "entregue") return r;
   if (r.transp && (mesmaTransp(r.transp, alvo) || (/rajlog/i.test(alvo) && /rajlog/i.test(r.transp)))) return r;
   soma(`milk run série ${serie}: entregue de outra transportadora descartado`);
-  const o = { ...r, situacao: "nao entregue", evento: `ENTREGUE POR ${String(r.transp || "OUTRA").toUpperCase()} (NÃO É A ${String(alvo).toUpperCase()})`.slice(0, 80), data_evento: null };
+  const o = { ...r, situacao: "nao entregue", evento: txtRepasse(r, alvo), data_evento: null };
   Object.defineProperty(o, "_html", { value: r._html, enumerable: false }); return o;
 }
 
 // Brenda 04/12: só vale o rastreio da transportadora que entrega (alvo). Se o SSW mostra que quem está com a mercadoria é OUTRA
 // (ex.: a de transferência entregou ao redespacho), não serve: "entregue" vira não entregue e outros status viram "sem CT-e da alvo".
+// Brenda 14/12 (série 35, NF 1850-35): "entregue" no rastreio de outra transportadora (first mile) = entregue à transportadora do redespacho, NÃO ao cliente
+function txtRepasse(r, alvo) {
+  const d = String(r.data_evento || "").match(/^(\d{4})-(\d{2})-(\d{2})/), dt = d ? ` EM ${d[3]}/${d[2]}/${d[1].slice(2)}` : "";
+  const nome = (t) => sa(t).replace(/[^A-Z0-9 ]+/g, " ").split(/\s+/).filter((w) => w && !GEN.has(w)).slice(0, 3).join(" ") || "OUTRA";
+  return `${nome(r.transp)} ENTREGOU À ${nome(alvo)} (REDESPACHO)${dt} · NÃO FOI ENTREGUE AO CLIENTE`.slice(0, 140);
+}
 function outraTransp(r, alvo, soma) {
   if (!r || !r.transp || !r.situacao || /^(sem cte|sem nf|sem permissao)$/.test(r.situacao) || r.fonte !== "SSW") return r;
   if (mesmaTransp(r.transp, alvo) !== false) return r;
   soma("rastreio de outra transportadora descartado");
   const o = r.situacao === "entregue"
-    ? { ...r, situacao: "nao entregue", evento: `ENTREGUE POR ${String(r.transp).toUpperCase()} (NÃO É A ${String(alvo).toUpperCase()})`.slice(0, 80), data_evento: null }
+    ? { ...r, situacao: "nao entregue", evento: txtRepasse(r, alvo), data_evento: null }
     : { ...r, situacao: "sem cte", evento: `SÓ CT-E DA ${String(r.transp).toUpperCase()} (NÃO É A ${String(alvo).toUpperCase()})`.slice(0, 80), data_evento: null };
   Object.defineProperty(o, "_html", { value: r._html, enumerable: false }); return o;
 }
@@ -351,7 +357,7 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
   const envio = Date.parse(((await chamar("barrar_info?select=enviado_em&limit=1").catch(() => []))[0] || {}).enviado_em || "") || 0;
   // Brenda 04/12: decisão automática do robô de antes da regra do redespacho é reconferida já (sem esperar 3 h)
   const antesRegra = (x) => /^rob/i.test(x.decisao_por || "") && !/Flog/.test(x.decisao_por || "") && (x.rastreio || {}).regra !== "0412";
-  const falta = L.filter((x) => antesRegra(x) || (/\(N[AÃ]O [EÉ] A /.test(String((x.rastreio || {}).evento || "")) && mesmaTransp((x.rastreio || {}).transp || "", (x.rastreio || {}).alvo || "")) || SEM_NOME.test(String((x.rastreio || {}).alvo || "")) || (envio && x.conferido_em && Date.parse(x.conferido_em) < envio) || process.env.TRANSP === "refazer" || process.env.TRANSP === "segregado" || /^h:/.test(process.env.TRANSP || "") || !x.conferido_em || Date.now() - new Date(x.conferido_em).getTime() > 24 * 3600e3).slice(0, limite);   // Brenda 14/12: não pesar o portal → reconfere só 1x por dia (planilha nova reconfere já)
+  const falta = L.filter((x) => antesRegra(x) || /^ENTREGUE POR .*\(N[AÃ]O [EÉ] A /.test(String((x.rastreio || {}).evento || "")) || (/\(N[AÃ]O [EÉ] A /.test(String((x.rastreio || {}).evento || "")) && mesmaTransp((x.rastreio || {}).transp || "", (x.rastreio || {}).alvo || "")) || SEM_NOME.test(String((x.rastreio || {}).alvo || "")) || (envio && x.conferido_em && Date.parse(x.conferido_em) < envio) || process.env.TRANSP === "refazer" || process.env.TRANSP === "segregado" || /^h:/.test(process.env.TRANSP || "") || !x.conferido_em || Date.now() - new Date(x.conferido_em).getTime() > 24 * 3600e3).slice(0, limite);   // Brenda 14/12: não pesar o portal → reconfere só 1x por dia (planilha nova reconfere já)
   log(`barrar: ${L.length} notas na planilha sem ação no portal · ${falta.length} para conferir`);
   if (!falta.length) return;
   await R.carregarSenhasDB();
