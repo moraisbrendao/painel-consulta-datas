@@ -137,7 +137,7 @@
   // abas liberadas para o login (null = todas). Passo a passo é de todos; Logins segue a regra de administrador.
   let acessoPag = null;
   const LIVRES = ["ajuda", "logins", "linksrast"];
-  const podePag = (p) => !acessoPag || LIVRES.includes(p) || acessoPag.has(p) || (p === "at" && acessoPag.has("reposicao")) || (p === "a10" && acessoPag.has("preventivo")) || (p === "debitos" && acessoPag.has("reposicao")) || (p === "retlink" && acessoPag.has("preventivo")) || (p === "barrar" && acessoPag.has("alterar"));   // AT nasceu dentro de Reposição: quem vê Reposição vê AT
+  const podePag = (p) => !acessoPag || LIVRES.includes(p) || acessoPag.has(p) || (p === "at" && acessoPag.has("reposicao")) || (p === "a10" && acessoPag.has("preventivo")) || (p === "debitos" && acessoPag.has("reposicao")) || (p === "retlink" && acessoPag.has("preventivo")) || (p === "barrar" && acessoPag.has("alterar")) || (p === "ocorrencias" && (acessoPag.has("alterar") || acessoPag.has("preventivo")));   // AT nasceu dentro de Reposição: quem vê Reposição vê AT
   const primeiraPag = () => { const b = [...document.querySelectorAll(".menu-lateral .menu-item")].find((x) => x.dataset.pagina && !x.classList.contains("sem-acesso") && x.dataset.pagina !== "logins" && getComputedStyle(x).display !== "none"); return b ? b.dataset.pagina : "ajuda"; };
   function aplicarAcesso() {
     document.querySelectorAll(".menu-lateral .menu-item[data-pagina]").forEach((b) => b.classList.toggle("sem-acesso", !podePag(b.dataset.pagina)));
@@ -176,7 +176,7 @@
       // Ctrl+F5 / atualizar: volta para a página (e a aba de Alterar pedidos) em que a pessoa estava
       let volta = "gerencial", voltaAp = "";
       try { volta = localStorage.getItem("painel.pagina") || "gerencial"; voltaAp = localStorage.getItem("painel.ap") || ""; } catch (_) {}
-      if (volta === "ocorrencias") { volta = "alterar"; voltaAp = "oc"; }   // Ocorrências agora fica dentro de Alterar pedidos
+      // Brenda 14/12: Ocorrências voltou a ser página própria no menu   // Ocorrências agora fica dentro de Alterar pedidos
       const botaoMenu = document.querySelector(`.menu-item[data-pagina="${volta}"]`);
       if (!botaoMenu || ((volta === "logins" || volta === "integracoes") && !document.body.dataset.admin) || volta === "sac") volta = "gerencial";
       if (!podePag(volta)) volta = primeiraPag();
@@ -3838,7 +3838,7 @@ ${extra}
     try { localStorage.setItem("painel.ap", b.dataset.ap); } catch (_) {}
     $("ap-abas").querySelectorAll("button").forEach((x) => { const at = x === b; x.classList.toggle("amarelo", at); x.classList.toggle("contorno", !at); });
     $("ap-sec-data").hidden = b.dataset.ap !== "data"; $("ap-sec-troca").hidden = b.dataset.ap !== "troca"; $("ap-sec-ag").hidden = !["ag", "at"].includes(b.dataset.ap); $("ap-sec-dv").hidden = b.dataset.ap !== "dv"; $("ap-sec-oc").hidden = b.dataset.ap !== "oc"; $("pagina-barrar").hidden = b.dataset.ap !== "barrar"; $("ap-sec-nl").hidden = b.dataset.ap !== "nl";
-    if (b.dataset.ap === "oc") { const de = $("pagina-ocorrencias"), para = $("ap-sec-oc"); while (de.firstChild) para.appendChild(de.firstChild); desenharOcorrencias(); }
+    if (b.dataset.ap === "oc" && paginaAtual === "alterar") { setTimeout(() => { irPara("ocorrencias"); desenharOcorrencias(); }, 0); }   // Brenda 14/12: Ocorrências é página própria de novo
     if (b.dataset.ap === "dv") desenharDivTP();
     if (b.dataset.ap === "troca") carregarTrocas();
     if (b.dataset.ap === "ag" || b.dataset.ap === "at") { agFila = b.dataset.ap === "at" ? "AT" : "AE"; agCard = "tratar"; agBusca = ""; $("ag-busca").value = "";
@@ -4550,7 +4550,8 @@ ${extra}
     // Brenda 14/12: Barrar entrega volta ao menu (robô só confere; ela faz no portal e no 360) → abre Severino só com a aba do Barrar
     const soBarrar = false;
     if (pag === "barrar") { pag = "reposicao"; try { localStorage.setItem("painel.rep", "barrar"); } catch (_) {} setTimeout(() => { const b = document.querySelector('#rep-abas [data-ra="barrar"]'); if (b) b.click(); }, 300); }   // Brenda 14/12: Barrar entrega fica dentro de Reposições
-    if (["alterar", "debitos", "at", "divtp", "ocorrencias"].includes(pag)) pag = "preventivo";   // Brenda 10/12: telas dos robôs fora do E-loggia (robôs pausados)
+    if (["alterar", "debitos", "at", "divtp"].includes(pag)) pag = "preventivo";   // Brenda 14/12: Ocorrências voltou ao menu (só template, sem robô)
+      // Brenda 10/12: telas dos robôs fora do E-loggia (robôs pausados)
     if (pag === "retornos") pag = "preventivo";   // Cobrança do dia saiu do menu (Brenda 23/11)
     if (pag === "responsaveis") { pag = "preventivo"; setTimeout(abrirRespPrev, 100); }
     if (pag === "barrar") { pag = "alterar"; try { localStorage.setItem("painel.ap", "barrar"); } catch (_) {} setTimeout(() => { const b = document.querySelector('#ap-abas [data-ap="barrar"]'); if (b) b.click(); }, 300); }   // Barrar entrega agora fica dentro de Alterar pedidos   // Responsáveis agora fica dentro do Preventivo
