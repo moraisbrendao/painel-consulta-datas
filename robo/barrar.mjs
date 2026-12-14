@@ -348,7 +348,10 @@ function outraTransp(r, alvo, soma) {
 
 export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirArquivo }) {
   const L = [];
-  for (let de = 0; ; de += 1000) { const P = await chamar(`barrar_entrega?select=*&na_planilha=eq.true&portal_status=is.null&order=ticket_criado.asc.nullslast&limit=1000&offset=${de}`); L.push(...P); if (P.length < 1000) break; }
+  const envio0 = ((await chamar("barrar_info?select=enviado_em&limit=1").catch(() => []))[0] || {}).enviado_em || null;
+  // Brenda 14/12: feita antes da planilha atual e que voltou na planilha = caso voltou para o Barrar → confere de novo
+  const filtroSt = envio0 ? `or=(portal_status.is.null,portal_em.lt.${encodeURIComponent(envio0)})` : "portal_status=is.null";
+  for (let de = 0; ; de += 1000) { const P = await chamar(`barrar_entrega?select=*&na_planilha=eq.true&${filtroSt}&order=ticket_criado.asc.nullslast&limit=1000&offset=${de}`); L.push(...P); if (P.length < 1000) break; }
   // só algumas notas (teste pedido pela Brenda): TRANSP = "h:" + hashes sha256[:16] das NFs, para não expor o número no registro público
   if (/^h:/.test(process.env.TRANSP || "")) { const { createHash } = await import("node:crypto"); const hs = new Set(process.env.TRANSP.slice(2).split(",")); L.splice(0, L.length, ...L.filter((x) => hs.has(createHash("sha256").update(String(x.nf)).digest("hex").slice(0, 16)))); log(`barrar: filtro por hash → ${L.length} nota(s)`); }
   // TRANSP = "segregado": reconfere já, sem esperar 3 h, as notas Dominalog/Flog com anotação de segregado (conferidas antes da regra de 24/11)
