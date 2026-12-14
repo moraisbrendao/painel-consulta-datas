@@ -113,14 +113,16 @@
     return n || t;
   }
   window.__nomeTranspBase = nomeBase;   // faltas.js usa o mesmo agrupamento
-  const alvoTransp = (x) => { const r = x.rastreio || {}; return nomeBase(r.redesp_ticket || r.transp_ticket || x.transp_pedido) || "(sem transportadora no ticket)"; };
+  const semNome = (t) => !t || /^\s*(n[aã]o informad|-+\s*$|sem\b)/i.test(String(t));   // Brenda 14/12: "Não informado" → usa a do portal / do rastreio
+  const alvoTransp = (x) => { const r = x.rastreio || {}, p = x.portal || {}; const t = [r.redesp_ticket, r.transp_ticket, x.transp_pedido, p.transp, r.transp].find((v) => !semNome(v)); return nomeBase(t) || "(sem transportadora no ticket)"; };
+  const cobrando = (x) => MANUAL && x.ticket_status === "cobrar" && sit(x) !== "feito";   // Brenda 14/12: nota mandada à mão para o quadro de cobrança (WhatsApp)
   const diasDesde = (d) => (d ? Math.max(0, Math.floor((Date.now() - Date.parse(String(d).replace(" ", "T"))) / 864e5)) : null);
   const ultStatus = (x) => { const r = x.rastreio || {}; return r.evento ? `${r.evento}${r.data_evento ? " em " + br(r.data_evento) : ""}` : r.situacao && !/^erro/i.test(r.situacao) ? r.situacao : "sem informação no rastreio"; };
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
   function gruposErro() {
     // só as que ainda não têm decisão aprovada; cada nota uma vez só
     const m = new Map(), vistas = new Set();
-    L.filter((x) => sit(x) === "manual").forEach((x) => { if (vistas.has(x.nf)) return; vistas.add(x.nf); const t = alvoTransp(x); m.set(t, (m.get(t) || []).concat(x)); });
+    L.filter((x) => sit(x) === "manual" || cobrando(x)).forEach((x) => { if (vistas.has(x.nf)) return; vistas.add(x.nf); const t = alvoTransp(x); m.set(t, (m.get(t) || []).concat(x)); });
     return [...m.entries()].map(([t, xs]) => [t, xs.sort((a, b) => (diasDesde(b.ticket_criado) ?? -1) - (diasDesde(a.ticket_criado) ?? -1))]).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "pt-BR"));
   }
   function msgTransp(t, xs) {   // texto limpo (Brenda 23/11): cabeçalho curto + uma linha por nota com dias e último status
@@ -274,7 +276,8 @@
     const sug = x.sugestao ? `<span class="chip ${x.sugestao === "barrar" ? "verde" : x.sugestao === "nao_barrar" ? "vermelho" : "ambar"}">${SUG[x.sugestao]}</span>${x.sugestao_opcao ? `<div class="s">${esc(x.sugestao_opcao)}</div>` : ""}${x.sugestao_motivo ? `<div class="s">${esc(x.sugestao_motivo)}</div>` : ""}` : "";
     const travado = !!x.portal_status && x.portal_status === "feito";
     const dec = MANUAL ? no360(x) : celDec(x);
-    const port = MANUAL ? (sit(x) === "feito" ? `<span class="chip verde">✓ Feito</span><div class="s">${esc(String(x.ticket_msg || x.portal_msg || "").replace(/@.*/, ""))} ${hora(x.portal_em)}</div>` : x.conferido_em && x.sugestao !== "manual" ? `<button type="button" class="btn mini amarelo br-fiz" data-nf="${esc(x.nf)}">✓ Fiz no portal e no 360</button>` : "") : fazerMao(x) ? fazerMao(x) : x.portal_status === "feito" ? `<span class="chip verde">✓ Feito</span><div class="s">${esc(x.portal_msg || "")} ${hora(x.portal_em)}</div>` : reenvio(x) ? `<span class="s">na próxima ida ao portal (o robô procura de novo)</span>` : x.portal_status === "erro" ? `<span class="txt-vermelho">⚠ ${esc(x.portal_msg || "erro")}</span>` : x.decisao ? `<span class="s">na próxima ida ao portal</span>` : "";
+    const port = MANUAL ? (sit(x) === "feito" ? `<span class="chip verde">✓ Feito</span><div class="s">${esc(String(x.ticket_msg || x.portal_msg || "").replace(/@.*/, ""))} ${hora(x.portal_em)}</div>` : (x.conferido_em && x.sugestao !== "manual" ? `<button type="button" class="btn mini amarelo br-fiz" data-nf="${esc(x.nf)}">✓ Fiz no portal e no 360</button>` : "")
+      + (x.conferido_em && x.sugestao !== "manual" ? (cobrando(x) ? `<div><span class="chip azul">📲 no quadro de cobrança · ${esc(alvoTransp(x))}</span> <button type="button" class="btn mini contorno br-cobrar" data-nf="${esc(x.nf)}" data-c="0">↩ Tirar</button></div>` : `<div><button type="button" class="btn mini contorno br-cobrar" data-nf="${esc(x.nf)}" data-c="1" title="Manda a nota para o quadro da transportadora (mensagem do WhatsApp) para confirmar com ela">📲 Cobrar a transportadora</button></div>`) : "")) : fazerMao(x) ? fazerMao(x) : x.portal_status === "feito" ? `<span class="chip verde">✓ Feito</span><div class="s">${esc(x.portal_msg || "")} ${hora(x.portal_em)}</div>` : reenvio(x) ? `<span class="s">na próxima ida ao portal (o robô procura de novo)</span>` : x.portal_status === "erro" ? `<span class="txt-vermelho">⚠ ${esc(x.portal_msg || "erro")}</span>` : x.decisao ? `<span class="s">na próxima ida ao portal</span>` : "";
     return `<tr><td><input type="checkbox" class="br-sel" data-nf="${esc(x.nf)}"${marcadas.has(x.nf) ? " checked" : ""}${travado ? " disabled" : ""}></td>
       <td><b>${esc(x.nf)}</b>${x.ticket ? `<div><a href="https://appv2.360multi.com/tickets/${encodeURIComponent(x.ticket)}" target="_blank" rel="noopener noreferrer">#${esc(x.ticket)}</a></div>` : ""}${x.status_intelipost ? `<div class="s">${esc(x.status_intelipost)}</div>` : ""}</td>
       <td>${tp}</td><td>${rast}${x.print_rastreio ? `<div><a href="#" class="br-print" data-p="${esc(x.print_rastreio)}">ver print do rastreio</a></div>` : ""}</td><td>${an}</td><td>${sug}</td><td>${dec}</td><td>${port}${x.ticket_status === "feito" ? `<div class="s">✓ prints no ticket (comentário interno)</div>` : x.ticket_status === "erro" ? `<div class="s txt-vermelho">⚠ ticket: ${esc(x.ticket_msg || "erro")}</div>` : ""}</td></tr>`;
@@ -326,6 +329,10 @@
   document.addEventListener("click", async (e) => {
     const cp = e.target.closest(".br-copiar"); if (cp) { try { await navigator.clipboard.writeText(cp.dataset.t); toast("Copiado: " + cp.dataset.t); } catch (_) { toast("Não consegui copiar.", true); } return; }
     const bx = e.target.closest(".br-baixar"); if (bx) { e.preventDefault(); return window.__baixarPrint(bx.dataset.p, bx.dataset.n); }
+    const cb = e.target.closest(".br-cobrar"); if (cb) { const x = L.find((y) => y.nf === cb.dataset.nf); if (!x) return; const on = cb.dataset.c === "1";
+      const campos = { ticket_status: on ? "cobrar" : null, ticket_msg: on ? "mandada para o quadro de cobrança" : null };
+      const { error } = await sb().from("barrar_entrega").update(campos).eq("nf", x.nf); if (error) return toast("Não consegui salvar: " + error.message, true);
+      Object.assign(x, campos); desenhar(); return toast(on ? `NF ${x.nf} foi para o quadro de ${alvoTransp(x)} (Pendentes de barrar por transportadora).` : "Tirada do quadro de cobrança."); }
     const fz = e.target.closest(".br-fiz"); if (!fz) return; const x = L.find((y) => y.nf === fz.dataset.nf); if (!x) return;
     const email = (((await sb().auth.getSession()).data.session || {}).user || {}).email || null, agora = new Date().toISOString(), msg = `feito à mão por ${email || "Logística"}`;
     const campos = { portal_status: "feito", portal_msg: msg, portal_em: agora, ticket_status: "feito", ticket_msg: msg };
