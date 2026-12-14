@@ -28,7 +28,7 @@
   const passa = (x) => {
     if (card === "difer") { if (x.mesma_transp !== false || cobrando(x) || sit(x) === "feito") return false; } else if (card !== "todos" && sit(x) !== card) return false;
     const t = $("br-transp").value; if (t && (x.transp_pedido || "") !== t) return false;
-    if (brTranspP && card === "manual" && (grupoDe.get(x.nf) || alvoTransp(x)) !== brTranspP) return false;   // filtro de transportadora dos pendentes (mesmo nome dos quadrinhos)
+    if (brTranspP && (card === "manual" || (MANUAL && card === "todos")) && (grupoDe.get(x.nf) || alvoTransp(x)) !== brTranspP) return false;   // 14/12: no card Todas também (o filtro fica visível lá)   // filtro de transportadora dos pendentes (mesmo nome dos quadrinhos)
     const q = norm($("br-busca").value).split(/[\s,;]+/).filter(Boolean);
     if (cobrando(x) && !q.length) return false;   // Brenda 14/12: na cobrança sai da lista (fica só no quadrinho da transportadora); a busca ainda acha
     return !q.length || q.some((b) => norm(x.nf).includes(b) || norm(x.ticket).includes(b) || norm(x.decisao_por).includes(b));
