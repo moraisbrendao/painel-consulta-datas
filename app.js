@@ -5223,10 +5223,11 @@ ${extra}
     if ($("rp-barrar")) { $("rp-barrar").hidden = repAba !== "barrar";   // Brenda 14/12: Barrar entrega como aba de Reposições (a tela é movida para cá)
       const pb = $("pagina-barrar"); if (repAba === "barrar" && pb) { if (pb.parentElement !== $("rp-barrar")) $("rp-barrar").appendChild(pb); pb.hidden = false; } }
     if ($("rp-repopre")) $("rp-repopre").hidden = repAba !== "repopre";
+    if ($("rp-chamados")) { $("rp-chamados").hidden = repAba !== "chamados"; if (repAba === "chamados" && window.__chamadosAbrir) window.__chamadosAbrir(); }   // Brenda 14/12: visão do sininho
     if (repAba === "sla") { repAba = "geral"; gargAberto = true; }   // a aba virou parte do card Gargalos por fila (Brenda 24/11)
     if ($("rp-sla")) $("rp-sla").hidden = !(repAba === "geral" && gargAberto);
-    document.querySelectorAll("#pagina-reposicao > .filtros-rep, #pagina-reposicao > .titulo-pagina").forEach((el) => (el.hidden = repAba === "faltas" || repAba === "filasoc" || repAba === "barrar" || repAba === "repopre" || repAba === "at" || repAba === "r360"));
-    if (repAba === "r360" || repAba === "filasoc" || repAba === "barrar") { $("rep-vazio").hidden = true; return; }   // Brenda 11/12: Reposição nova (repo360.js) e Filas não usam o BI antigo
+    document.querySelectorAll("#pagina-reposicao > .filtros-rep, #pagina-reposicao > .titulo-pagina").forEach((el) => (el.hidden = repAba === "faltas" || repAba === "filasoc" || repAba === "barrar" || repAba === "chamados" || repAba === "repopre" || repAba === "at" || repAba === "r360"));
+    if (repAba === "r360" || repAba === "filasoc" || repAba === "barrar" || repAba === "chamados") { $("rep-vazio").hidden = true; return; }   // Brenda 11/12: Reposição nova (repo360.js) e Filas não usam o BI antigo
     const fl = repAba === "pre" || repAba === "pos";
     repFiltradas = filtroRep(fl ? ["rep-tipo"] : []).filter((r) => !fl || r._t === repAba);
     if (repAba === "det" && repCard) repFiltradas = repFiltradas.filter(casaCard);
@@ -5901,7 +5902,7 @@ ${extra}
   });
   $("pagina-reposicao").addEventListener("change", (e) => { const s = e.target.closest(".pv-sel"); if (!s) return; pv[s.dataset.pv] = s.value; filtrarRep(); });
   $("rep-abas").addEventListener("click", (e) => { const b = e.target.closest("[data-ra]"); if (!b) return; repAba = b.dataset.ra; if (repAba !== "det") { repCard = ""; repFaixa = -1; pvDet = null; pvAberto = false; gargAberto = false; volAberto = false; } try { localStorage.setItem("painel.rep", repAba); } catch (_) {} filtrarRep(); });
-  try { const s = localStorage.getItem("painel.rep"); if (["r360", "filasoc", "barrar"].includes(s)) repAba = s; } catch (_) {}   // Brenda 11/12: só Reposições (nova) e Filas
+  try { const s = localStorage.getItem("painel.rep"); if (["r360", "filasoc", "barrar", "chamados"].includes(s)) repAba = s; } catch (_) {}   // Brenda 11/12: só Reposições (nova) e Filas
   const FILTROS_REP = ["rep-ano", "rep-mes", "rep-de", "rep-ate", "rep-tipo", "rep-transp", "rep-motivo", "rep-filial", "rep-status", "rep-resp", "rep-serie"];
   FILTROS_REP.forEach((id) => $(id).addEventListener("change", () => { rpdPag = 1; filtrarRep(); }));
   // ---------------- "↶ Voltar" / Ctrl+Z em todas as abas ----------------

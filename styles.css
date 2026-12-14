@@ -2104,6 +2104,6 @@ body.rep-claro #pagina-reposicao .rp-abas .btn.amarelo { background: #d62f32; bo
 .br-360-txt { background: #fff7d6; border-radius: 4px; padding: 1px 5px; }
 .txt-verde { color: #15803d; } .txt-verm { color: #c2262a; }
 /* Barrar entrega dentro de Reposições (fundo escuro): títulos legíveis */
-body.fundo-escuro #rp-barrar .titulo-pagina h1 { color: #fff; }
-body.fundo-escuro #rp-barrar .titulo-pagina .sub, body.fundo-escuro #rp-barrar .titulo-pagina .info-base { color: #b9c0cc; }
-body.fundo-escuro #rp-barrar .titulo-pagina .sub b { color: #fff; }
+body.fundo-escuro #rp-barrar .titulo-pagina h1, body.fundo-escuro #rp-chamados .titulo-pagina h1 { color: #fff; }
+body.fundo-escuro #rp-barrar .titulo-pagina .sub, body.fundo-escuro #rp-barrar .titulo-pagina .info-base, body.fundo-escuro #rp-chamados .titulo-pagina .sub, body.fundo-escuro #rp-chamados .info-base { color: #b9c0cc; }
+body.fundo-escuro #rp-barrar .titulo-pagina .sub b, body.fundo-escuro #rp-chamados .titulo-pagina .sub b { color: #fff; }

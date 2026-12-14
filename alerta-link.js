@@ -70,6 +70,7 @@
     h += `<button type="button" class="al-sino${n ? " al-tem" : ""}" data-al-sino title="Central de alertas">🔔${n ? `<span class="al-n">${n}</span>` : ""}</button>`;
     c.innerHTML = h;
   }
+  window.__alertaRedesenhar = () => { memVisto.clear(); desenhar(); };   // aba Chamados de rastreio (chamados.js) marca/desmarca
   function marcar(ids) { const v = vistos(); ids.forEach((i) => { v.add(i); memVisto.add(i); }); ls.set(K_VISTO, [...v].slice(-800)); desenhar(); }
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-al-visto]"); if (b) return marcar([Number(b.dataset.alVisto)]);
