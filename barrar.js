@@ -347,15 +347,17 @@
   });
   document.addEventListener("click", async (e) => {
     const a = e.target.closest(".br-print"); if (!a || !(e.target.closest("#br-linhas") || e.target.closest("#br-erro-transp"))) return; e.preventDefault();
-    try { let u = urls.get(a.dataset.p); if (!u) { const { data, error } = await sb().storage.from("barrar").createSignedUrl(a.dataset.p, 3600); if (error) throw error; u = data.signedUrl; urls.set(a.dataset.p, u); } window.open(u, "_blank", "noopener"); }
+    try { window.open(await urlPrint(a.dataset.p), "_blank", "noopener"); }
     catch (err) { toast("Não consegui abrir o print: " + (err.message || err), true); }
   });
-  async function urlPrint(p) { let u = urls.get(p); if (!u) { const { data, error } = await sb().storage.from("barrar").createSignedUrl(p, 3600); if (error) throw error; u = data.signedUrl; urls.set(p, u); } return u; }
-  function encherImgs() { document.querySelectorAll("#br-linhas img.br-img:not([src])").forEach(async (im) => { try { im.src = await urlPrint(im.dataset.p); } catch (_) { im.alt = "print não abriu"; } }); }
+  // 14/12: o link assinado vale 1 h; guardado por 50 min (antes ficava para sempre e o print dava erro com a tela aberta muito tempo)
+  async function urlPrint(p, novo) { const c = urls.get(p); if (c && !novo && typeof c === "object" && Date.now() - c.em < 50 * 60e3) return c.u;
+    const { data, error } = await sb().storage.from("barrar").createSignedUrl(p, 3600); if (error) throw new Error(/not.?found/i.test(error.message || "") ? "o print não está mais guardado (o robô gera de novo na próxima conferência)" : error.message); urls.set(p, { u: data.signedUrl, em: Date.now() }); return data.signedUrl; }
+  function encherImgs() { document.querySelectorAll("#br-linhas img.br-img:not([src])").forEach(async (im) => { try { im.onerror = async () => { if (im.dataset.tent) { im.alt = "print não abriu"; return; } im.dataset.tent = "1"; try { im.src = await urlPrint(im.dataset.p, true); } catch (_) {} }; im.src = await urlPrint(im.dataset.p); } catch (err) { im.alt = "print não abriu"; im.title = String(err.message || err); } }); }
   async function pngDe(blob) { if (blob.type === "image/png") return blob; const bm = await createImageBitmap(blob), c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height; c.getContext("2d").drawImage(bm, 0, 0); return await new Promise((ok) => c.toBlob(ok, "image/png")); }
   document.addEventListener("click", async (e) => {
     const im = e.target.closest("#br-linhas img.br-img"); if (!im) return; e.preventDefault();
-    try { const r = await fetch(await urlPrint(im.dataset.p)); const b = await pngDe(await r.blob());
+    try { let r = await fetch(await urlPrint(im.dataset.p)); if (!r.ok) r = await fetch(await urlPrint(im.dataset.p, true)); if (!r.ok) throw new Error("o print não abriu (" + r.status + ")"); const b = await pngDe(await r.blob());
       await navigator.clipboard.write([new ClipboardItem({ "image/png": b })]); im.classList.add("br-copiada"); setTimeout(() => im.classList.remove("br-copiada"), 1500); toast("Imagem copiada: é só colar (Ctrl+V) no 360."); }
     catch (err) { toast("Não consegui copiar a imagem: " + (err.message || err) + ". Clique com o botão direito › Copiar imagem.", true); }
   });
