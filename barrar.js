@@ -20,11 +20,11 @@
   const SUG = { barrar: "Barrar ✓", nao_barrar: "Não barrar ✗", manual: "Erro: verificar" };
   // "não está mais na lista" não é erro de verdade (a busca do portal demorava): volta para Aprovadas e vai no próximo envio (Brenda 26/11)
   const reenvio = (x) => x.portal_status === "erro" && /não está mais na lista/i.test(x.portal_msg || "");
-  const sit = (x) => (x.portal_status === "feito" || (MANUAL && x.ticket_status === "feito") ? "feito" : MANUAL ? (!x.conferido_em ? "robo" : x.sugestao === "nao_barrar" ? (x.sugestao_opcao === "Entregue" ? "nb_entregue" : "nb_naorec") : x.sugestao || "manual") : x.portal_status === "erro" && !reenvio(x) ? "erro" : x.decisao ? "aprovado" : !x.conferido_em ? "robo" : x.sugestao === "nao_barrar" ? (x.sugestao_opcao === "Entregue" ? "nb_entregue" : "nb_naorec") : x.sugestao || "manual");
+  const sit = (x) => (x.portal_status === "feito" || (MANUAL && x.ticket_status === "feito") ? "feito" : MANUAL && x.ticket_status === "cobrar" ? "cobrar" : MANUAL ? (!x.conferido_em ? "robo" : x.sugestao === "nao_barrar" ? (x.sugestao_opcao === "Entregue" ? "nb_entregue" : "nb_naorec") : x.sugestao || "manual") : x.portal_status === "erro" && !reenvio(x) ? "erro" : x.decisao ? "aprovado" : !x.conferido_em ? "robo" : x.sugestao === "nao_barrar" ? (x.sugestao_opcao === "Entregue" ? "nb_entregue" : "nb_naorec") : x.sugestao || "manual");
   const CARDS0 = [["barrar", "Barrar ✓", "status atual: devolução", "verde"], ["nb_entregue", "Não barrar ✗ · Entregue", "entregue no rastreio", "vermelho"], ["nb_naorec", "Não barrar ✗ · Não recebido", "anotação: transportadora não recebeu", "vermelho"],
     ["manual", "Erro: verificar", "nada no rastreio ou ticket sem transportadora", "laranja"], ["difer", "Transportadora diferente", "rastreio × portal", "roxo"], ["robo", "Aguardando o robô", "ainda não conferidas", ""],
     ["aprovado", "Aprovadas", "vão para o portal", "azul"], ["feito", "Feitas no portal", "✓/✗ já clicado", "verde"], ["erro", "Erro no portal", "", "vermelho"], ["todos", "Todas", "da última planilha", ""]];
-  const CARDS = MANUAL ? CARDS0.filter(([k]) => !["aprovado", "erro"].includes(k)).map((c) => (c[0] === "feito" ? ["feito", "Feitas por você", "portal e 360 marcados como feitos", "verde"] : c)) : CARDS0;
+  const CARDS = MANUAL ? CARDS0.filter(([k]) => !["aprovado", "erro"].includes(k)).map((c) => (c[0] === "feito" ? ["feito", "Feitas por você", "portal e 360 marcados como feitos", "verde"] : c)).flatMap((c) => (c[0] === "feito" ? [["cobrar", "📲 Na cobrança (WhatsApp)", "esperando a transportadora confirmar", "azul"], c] : [c])) : CARDS0;
   const passa = (x) => {
     if (card === "difer") { if (x.mesma_transp !== false) return false; } else if (card !== "todos" && sit(x) !== card) return false;
     const t = $("br-transp").value; if (t && (x.transp_pedido || "") !== t) return false;
@@ -115,7 +115,7 @@
   window.__nomeTranspBase = nomeBase;   // faltas.js usa o mesmo agrupamento
   const semNome = (t) => !t || /^\s*(n[aã]o informad|-+\s*$|sem\b)/i.test(String(t));   // Brenda 14/12: "Não informado" → usa a do portal / do rastreio
   const alvoTransp = (x) => { const r = x.rastreio || {}, p = x.portal || {}; const t = [r.redesp_ticket, r.transp_ticket, x.transp_pedido, p.transp, r.transp].find((v) => !semNome(v)); return nomeBase(t) || "(sem transportadora no ticket)"; };
-  const cobrando = (x) => MANUAL && x.ticket_status === "cobrar" && sit(x) !== "feito";   // Brenda 14/12: nota mandada à mão para o quadro de cobrança (WhatsApp)
+  const cobrando = (x) => sit(x) === "cobrar";   // Brenda 14/12: nota mandada à mão para o quadro de cobrança (WhatsApp)
   const diasDesde = (d) => (d ? Math.max(0, Math.floor((Date.now() - Date.parse(String(d).replace(" ", "T"))) / 864e5)) : null);
   const ultStatus = (x) => { const r = x.rastreio || {}; return r.evento ? `${r.evento}${r.data_evento ? " em " + br(r.data_evento) : ""}` : r.situacao && !/^erro/i.test(r.situacao) ? r.situacao : "sem informação no rastreio"; };
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
@@ -174,7 +174,7 @@
     let box = $("br-erro-transp");
     if (!box) { box = document.createElement("section"); box.id = "br-erro-transp"; box.className = "cartao br-et"; $("br-cards").after(box); }
     if (brSecGeral && box.contains(brSecGeral)) brSecAncora.after(brSecGeral);   // devolve a tabela geral ao lugar antes de redesenhar
-    box.hidden = !(card === "manual" || (MANUAL && card === "todos")); if (box.hidden) return;   // Brenda 14/12: quadros de cobrança (WhatsApp) sempre à vista no modo manual
+    box.hidden = !(card === "manual" || (MANUAL && (card === "todos" || card === "cobrar"))); if (box.hidden) return;   // Brenda 14/12: quadros de cobrança (WhatsApp) sempre à vista no modo manual
     const rolT = [...box.querySelectorAll(".br-et-lista, .tabela-wrap")].map((el) => el.scrollTop);
     const msgs = new Map([...box.querySelectorAll(".br-et-msg")].filter((t) => t.dataset.editada).map((t) => [t.dataset.t, t.value]));
     brBusca = $("br-busca").value;
