@@ -101,7 +101,7 @@
   // por isso comparado só por um código: o nome não fica no código público)
   const NOME_BASE = [[/via\s*cargas/i, "Transiga"], [/^\s*js\b/i, "Trans Sua"], [/transvanio/i, "Transvanio"], [/dominalog/i, "Dominalog"], [/\btsl\b/i, "TSL"], [/tempo\s*justo|^\s*vm\b|vm\s+transportes/i, "Tempo Justo"], [/zelog/i, "Zelog"], [/jadlog/i, "Jadlog"],
     [/transiga/i, "Transiga"], [/trans\s*sua/i, "Trans Sua"], [/aceville/i, "Aceville"], [/atual\s*cargas/i, "Atual Cargas"], [/bento\s*brasil/i, "Bento Brasil"], [/formato/i, "Formato"],
-    [/tr[aâ]nsito\s*brasil/i, "Trânsito Brasil"], [/petrymar/i, "Petrymar"], [/transcai/i, "Transcai"], [/flog\b/i, "Flog"], [/zafer/i, "Zafer"], [/prolog/i, "Prolog"], [/r[aá]pido\s*al[eé]m/i, "Rápido Além Paraíba"]];
+    [/tr[aâ]nsito\s*brasil/i, "Trânsito Brasil"], [/petrymar/i, "Petrymar"], [/transcai/i, "Transcai"], [/flog\b/i, "Flog"], [/zafer/i, "Zafer"], [/prolog/i, "Prolog"], [/r[aá]pido\s*al[eé]m/i, "Rápido Além Paraíba"], [/\bi\.?\s*d\.?\s*h\b/i, "IDH"]];
   const fnv = (x) => { let h = 0x811c9dc5; for (const c of x) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
   const MESMA_DE = { e1120140: "Transvanio" };   // 2 primeiras palavras do nome (sem acento, maiúsculas) → transportadora
   function nomeBase(t) {
@@ -130,10 +130,19 @@
   const diasDesde = (d) => (d ? Math.max(0, Math.floor((Date.now() - Date.parse(String(d).replace(" ", "T"))) / 864e5)) : null);
   const ultStatus = (x) => { const r = x.rastreio || {}; return r.evento ? `${r.evento}${r.data_evento ? " em " + br(r.data_evento) : ""}` : r.situacao && !/^erro/i.test(r.situacao) ? r.situacao : "sem informação no rastreio"; };
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  // Brenda 14/12: transportadora que repete o nome vira um quadrinho só (ex.: "IDH", "Idh", "IDH Cargas"): mesma grafia sem acento/maiúsculas,
+  // ou um nome que começa com o nome inteiro de outro (fica o nome mais curto)
+  const chaveNome = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  function juntarNomes(m) {
+    const nomes = [...m.keys()].filter((t) => !/^\(/.test(t)).sort((a, b) => chaveNome(a).length - chaveNome(b).length || (m.get(b).length - m.get(a).length));
+    for (const t of nomes) { if (!m.has(t)) continue; const k = chaveNome(t); if (k.length < 3 || /^(TRANS|RAPIDO|EXPRESSO|LOG|CARGAS|TRANSP)$/.test(k)) continue;
+      for (const u of [...m.keys()]) { if (u === t || /^\(/.test(u)) continue; const ku = chaveNome(u); if (ku === k || ku.startsWith(k + " ")) { m.set(t, m.get(t).concat(m.get(u))); m.delete(u); } } }
+  }
   function gruposErro() {
     // só as que ainda não têm decisão aprovada; cada nota uma vez só
     const m = new Map(), vistas = new Set();
     L.filter((x) => sit(x) === "manual").forEach((x) => { if (vistas.has(x.nf)) return; vistas.add(x.nf); const t = alvoTransp(x); m.set(t, (m.get(t) || []).concat(x)); });
+    juntarNomes(m);
     return [...m.entries()].map(([t, xs]) => [t, xs.sort((a, b) => (diasDesde(b.ticket_criado) ?? -1) - (diasDesde(a.ticket_criado) ?? -1))]).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "pt-BR"));
   }
   function msgTransp(t, xs) {   // texto limpo (Brenda 23/11): cabeçalho curto + uma linha por nota com dias e último status
