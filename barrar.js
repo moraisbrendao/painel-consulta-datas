@@ -133,7 +133,7 @@
     return `Olá, ${t}! Estamos com ${plural(xs.length, "nota pendente", "notas pendentes")} de barrar. Conseguimos seguir com a barragem ${xs.length === 1 ? "dela" : "delas"}?\n\n`
       + xs.map((x) => { const d = diasDesde(x.ticket_criado); const a = anotsDe(x)[0]; return `• NF ${x.nf}${d !== null ? ` · há ${plural(d, "dia", "dias")}` : ""} · rastreio: ${ultStatus(x)}${a ? ` · última anotação${a.por ? " de " + a.por : ""}${a.quando ? " em " + String(a.quando).split(",")[0] : ""}: ${a.texto}` : ""}`; }).join("\n\n")   // linha em branco entre as notas (Brenda 23/11)
       // Brenda 14/12: a transportadora precisa atuar no nosso portal; sem isso não seguimos com a devolução do valor ao cliente
-      + `\n\n*Importante:* por favor, registrem a resposta no nosso Portal do Transportador (ccp.360multi.com › Barrar Entregas): ✓ *Confirmar bloqueio* quando a mercadoria estiver barrada, ou ✗ com o motivo (ex.: Entregue). Dependemos dessa atuação no portal para seguir com a devolução do valor ao cliente. Obrigado!`;
+      + `\n\nPodem também confirmar no nosso portal, em Barrar Entregas? Precisamos dessa resposta lá para seguir com a devolução do valor ao cliente. Obrigada!`;
   }
   const linhasXls = (xs) => xs.map((x) => { const r = x.rastreio || {}; return [alvoTransp(x), x.nf, x.ticket || "", x.ticket_criado ? br(x.ticket_criado) : "", diasDesde(x.ticket_criado) ?? "", ultStatus(x), r.fonte || "", x.sugestao_motivo || "", anotTexto(x)]; });
   const CAB_ERRO = ["Transportadora", "Nota", "Ticket", "Ticket aberto em", "Dias pendente", "Último status no rastreio", "Fonte do rastreio", "Observação do robô", "Anotações no portal"];
