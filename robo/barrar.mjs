@@ -130,7 +130,9 @@ const PAL_BARRAR = /SEGREGAD|DEVOLU|DEVOLVID|EM RETORNO|RETORNO AO REMETENTE/;
 const ENTREGUE_ATUA = true;
 // RULE (Brenda 08/12): o Barrar NÃO usa mais o 360 (nem leitura do ticket, nem comentário). Só rastreio + Portal do Transportador.
 const SEM_360 = true;
-const ENTREGUE_AUTO = true;   // entregue: o robô aprova e aplica sozinho (Brenda, 18/11)   // entregue = não barrado (Entregue) + print do rastreio (Brenda, 18/11)
+// Brenda 14/12: o robô só confere e sugere; não aprova nada sozinho nem clica no portal (ela faz à mão no portal e no 360)
+const SO_CONFERIR = true;
+const ENTREGUE_AUTO = !SO_CONFERIR;   // entregue: o robô aprova e aplica sozinho (Brenda, 18/11)   // entregue = não barrado (Entregue) + print do rastreio (Brenda, 18/11)
 const PAL_DEVOLUCAO = /DEVOLU|DEVOLVID|RETORNO AO REMETENTE|EM RETORNO/;
 const PAL_NAO_RECEBEU = /N[AÃ]O\s+(FOI\s+)?(LOCALIZAD|ENCONTRAD|CONSTA|RECEB|IDENTIFICAD)|SEM\s+(REGISTRO|EMISS)|N[AÃ]O\s+TEMOS|DESCONHEC/;
 const OP_NAO_RECEBEU = "Sem Emissão em Sistema / Material Não Recebido";
@@ -389,8 +391,8 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
       // regra (Brenda, 24/11): Dominalog com anotação "Devolução solicitada, pedido segregado." → o robô marca BARRADO sozinho, com o print da anotação no ticket
       // Flog: por enquanto só sugere barrar (a Brenda aprova) até termos exemplos para testar (Brenda, 24/11 15:52)
       // 26/11 (Brenda): Flog com anotação de mercadoria barrada/cancelada/segregada → o robô aprova sozinho (flogAuto); segregado só no rastreio da Flog continua sugestão
-      const autoDom = s.dominalog && (s.flogAuto || nomeSeg(rastreio, pt) !== "Flog") && !x.decisao && !!(print_path || print_rastreio);
-      const desfaz = !auto && !autoDom && /^rob/i.test(x.decisao_por || "") && !/Flog/.test(x.decisao_por || "") && !(s.sugestao === x.decisao && (x.decisao === "barrar" || s.opcao === x.decisao_opcao));
+      const autoDom = !SO_CONFERIR && s.dominalog && (s.flogAuto || nomeSeg(rastreio, pt) !== "Flog") && !x.decisao && !!(print_path || print_rastreio);
+      const desfaz = !SO_CONFERIR && !auto && !autoDom && /^rob/i.test(x.decisao_por || "") && !/Flog/.test(x.decisao_por || "") && !(s.sugestao === x.decisao && (x.decisao === "barrar" || s.opcao === x.decisao_opcao));
       if (desfaz) soma("aprovação automática de entregue desfeita");
       await chamar(`barrar_entrega?nf=eq.${encodeURIComponent(x.nf)}`, "PATCH", { rastreio, portal: pt, ...(desfaz ? { decisao: null, decisao_opcao: null, decisao_motivo: null, decisao_por: null, decisao_em: null } : {}), mesma_transp: mesma, sugestao: s.sugestao, sugestao_opcao: s.opcao, sugestao_motivo: s.motivo, conferido_em: new Date().toISOString(), print_path, print_rastreio,
         ...(auto ? { decisao: "nao_barrar", decisao_opcao: "Entregue", decisao_motivo: s.motivo, decisao_por: s.flogEntregue ? "robô (Flog: mercadoria entregue)" : "robô (entregue automático)", decisao_em: new Date().toISOString() } : {}),
@@ -401,7 +403,7 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
     } catch (e) { soma("erro"); log("  erro:", String(e.message).split("\n")[0].replace(/\d{4,}/g, "#").slice(0, 120)); }
   }
   log("barrar: " + Object.entries(cont).map(([k, v]) => `${k} ${v}`).join(" · "));
-  if (autoN) { log(`barrar: aplicando no portal os ${autoN} caso(s) aprovados pelo robô (entregue ou segregado Dominalog/Flog)`); await aplicarBarrar({ chamar, log, ctx, soAuto: true }); }
+  if (autoN && !SO_CONFERIR) { log(`barrar: aplicando no portal os ${autoN} caso(s) aprovados pelo robô (entregue ou segregado Dominalog/Flog)`); await aplicarBarrar({ chamar, log, ctx, soAuto: true }); }
 }
 
 // Aplica no portal só o que alguém da Logística aprovou no painel (decisao preenchida)

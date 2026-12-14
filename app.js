@@ -137,7 +137,7 @@
   // abas liberadas para o login (null = todas). Passo a passo é de todos; Logins segue a regra de administrador.
   let acessoPag = null;
   const LIVRES = ["ajuda", "logins", "linksrast"];
-  const podePag = (p) => !acessoPag || LIVRES.includes(p) || acessoPag.has(p) || (p === "at" && acessoPag.has("reposicao")) || (p === "a10" && acessoPag.has("preventivo")) || (p === "debitos" && acessoPag.has("reposicao")) || (p === "retlink" && acessoPag.has("preventivo"));   // AT nasceu dentro de Reposição: quem vê Reposição vê AT
+  const podePag = (p) => !acessoPag || LIVRES.includes(p) || acessoPag.has(p) || (p === "at" && acessoPag.has("reposicao")) || (p === "a10" && acessoPag.has("preventivo")) || (p === "debitos" && acessoPag.has("reposicao")) || (p === "retlink" && acessoPag.has("preventivo")) || (p === "barrar" && acessoPag.has("alterar"));   // AT nasceu dentro de Reposição: quem vê Reposição vê AT
   const primeiraPag = () => { const b = [...document.querySelectorAll(".menu-lateral .menu-item")].find((x) => x.dataset.pagina && !x.classList.contains("sem-acesso") && x.dataset.pagina !== "logins" && getComputedStyle(x).display !== "none"); return b ? b.dataset.pagina : "ajuda"; };
   function aplicarAcesso() {
     document.querySelectorAll(".menu-lateral .menu-item[data-pagina]").forEach((b) => b.classList.toggle("sem-acesso", !podePag(b.dataset.pagina)));
@@ -4547,15 +4547,18 @@ ${extra}
   function abrirRespPrev() { const d = $("prev-resp"); d.open = true; setTimeout(() => d.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }
   $("btn-prev-resp").addEventListener("click", abrirRespPrev);
   function irPara(pag) {
-    if (["alterar", "barrar", "debitos", "at", "divtp", "ocorrencias"].includes(pag)) pag = "preventivo";   // Brenda 10/12: telas dos robôs fora do E-loggia (robôs pausados)
+    // Brenda 14/12: Barrar entrega volta ao menu (robô só confere; ela faz no portal e no 360) → abre Severino só com a aba do Barrar
+    const soBarrar = false;
+    if (pag === "barrar") { pag = "reposicao"; try { localStorage.setItem("painel.rep", "barrar"); } catch (_) {} setTimeout(() => { const b = document.querySelector('#rep-abas [data-ra="barrar"]'); if (b) b.click(); }, 300); }   // Brenda 14/12: Barrar entrega fica dentro de Reposições
+    if (["alterar", "debitos", "at", "divtp", "ocorrencias"].includes(pag)) pag = "preventivo";   // Brenda 10/12: telas dos robôs fora do E-loggia (robôs pausados)
     if (pag === "retornos") pag = "preventivo";   // Cobrança do dia saiu do menu (Brenda 23/11)
     if (pag === "responsaveis") { pag = "preventivo"; setTimeout(abrirRespPrev, 100); }
     if (pag === "barrar") { pag = "alterar"; try { localStorage.setItem("painel.ap", "barrar"); } catch (_) {} setTimeout(() => { const b = document.querySelector('#ap-abas [data-ap="barrar"]'); if (b) b.click(); }, 300); }   // Barrar entrega agora fica dentro de Alterar pedidos   // Responsáveis agora fica dentro do Preventivo
     if (perfil !== "sac" && !podePag(pag)) { toast("Você não tem acesso a essa aba. Fale com a administradora do painel.", true); pag = primeiraPag(); }
     paginaAtual = pag;
-    try { localStorage.setItem("painel.pagina", pag); } catch (_) {}
+    try { localStorage.setItem("painel.pagina", soBarrar ? "barrar" : pag); } catch (_) {}
     $("topo-pagina").textContent = { gerencial: "Visão Gerencial", entregas: "Entregas e SLA", uf: "Atrasos por UF", canais: "Análise de canais", drop: "Dropshipping", a10: "Atrasos +10 dias", reclame: "Reclame Aqui", debitos: "Débitos", retlink: "Retornos dos links", linksrast: "Links de rastreio", integracoes: "Integrações", cobmassa: "Cobrança em massa", transp: "Transportadoras", divtp: "Transportadora divergente", alterar: "Severino", preventivo: "Preventivo", ocorrencias: "Ocorrências", responsaveis: "Responsáveis", reposicao: "Reposição", at: "Assistência Técnica", conferencia: "Conferência SSW", documentos: "Gerar XML", barrar: "Barrar entrega", retornos: "Cobrança do dia", ajuda: "Passo a passo", sac: "Consulta SAC", logins: "Logins" }[pag] || "";
-    document.querySelectorAll(".menu-item").forEach((x) => x.classList.toggle("ativo", x.dataset.pagina === pag));
+    document.querySelectorAll(".menu-item").forEach((x) => x.classList.toggle("ativo", x.dataset.pagina === (soBarrar ? "barrar" : pag)));
     document.querySelectorAll("main.conteudo").forEach((m) => (m.hidden = m.id !== "pagina-" + pag));
     let repClaro = false; try { repClaro = localStorage.getItem("painel.rep.tema") === "claro"; } catch (_) {}
     document.body.classList.toggle("fundo-escuro", pag === "reposicao" && !repClaro);   // Reposição com fundo azul-escuro (pedido da Brenda); botão Preto/Branco troca
@@ -5217,11 +5220,13 @@ ${extra}
     if ($("rp-faltas")) $("rp-faltas").hidden = repAba !== "faltas";
     if ($("rp-filas")) $("rp-filas").hidden = repAba !== "filasoc";
     if ($("rp-r360")) $("rp-r360").hidden = repAba !== "r360";
+    if ($("rp-barrar")) { $("rp-barrar").hidden = repAba !== "barrar";   // Brenda 14/12: Barrar entrega como aba de Reposições (a tela é movida para cá)
+      const pb = $("pagina-barrar"); if (repAba === "barrar" && pb) { if (pb.parentElement !== $("rp-barrar")) $("rp-barrar").appendChild(pb); pb.hidden = false; } }
     if ($("rp-repopre")) $("rp-repopre").hidden = repAba !== "repopre";
     if (repAba === "sla") { repAba = "geral"; gargAberto = true; }   // a aba virou parte do card Gargalos por fila (Brenda 24/11)
     if ($("rp-sla")) $("rp-sla").hidden = !(repAba === "geral" && gargAberto);
-    document.querySelectorAll("#pagina-reposicao > .filtros-rep, #pagina-reposicao > .titulo-pagina").forEach((el) => (el.hidden = repAba === "faltas" || repAba === "filasoc" || repAba === "repopre" || repAba === "at" || repAba === "r360"));
-    if (repAba === "r360" || repAba === "filasoc") { $("rep-vazio").hidden = true; return; }   // Brenda 11/12: Reposição nova (repo360.js) e Filas não usam o BI antigo
+    document.querySelectorAll("#pagina-reposicao > .filtros-rep, #pagina-reposicao > .titulo-pagina").forEach((el) => (el.hidden = repAba === "faltas" || repAba === "filasoc" || repAba === "barrar" || repAba === "repopre" || repAba === "at" || repAba === "r360"));
+    if (repAba === "r360" || repAba === "filasoc" || repAba === "barrar") { $("rep-vazio").hidden = true; return; }   // Brenda 11/12: Reposição nova (repo360.js) e Filas não usam o BI antigo
     const fl = repAba === "pre" || repAba === "pos";
     repFiltradas = filtroRep(fl ? ["rep-tipo"] : []).filter((r) => !fl || r._t === repAba);
     if (repAba === "det" && repCard) repFiltradas = repFiltradas.filter(casaCard);
@@ -5896,7 +5901,7 @@ ${extra}
   });
   $("pagina-reposicao").addEventListener("change", (e) => { const s = e.target.closest(".pv-sel"); if (!s) return; pv[s.dataset.pv] = s.value; filtrarRep(); });
   $("rep-abas").addEventListener("click", (e) => { const b = e.target.closest("[data-ra]"); if (!b) return; repAba = b.dataset.ra; if (repAba !== "det") { repCard = ""; repFaixa = -1; pvDet = null; pvAberto = false; gargAberto = false; volAberto = false; } try { localStorage.setItem("painel.rep", repAba); } catch (_) {} filtrarRep(); });
-  try { const s = localStorage.getItem("painel.rep"); if (["r360", "filasoc"].includes(s)) repAba = s; } catch (_) {}   // Brenda 11/12: só Reposições (nova) e Filas
+  try { const s = localStorage.getItem("painel.rep"); if (["r360", "filasoc", "barrar"].includes(s)) repAba = s; } catch (_) {}   // Brenda 11/12: só Reposições (nova) e Filas
   const FILTROS_REP = ["rep-ano", "rep-mes", "rep-de", "rep-ate", "rep-tipo", "rep-transp", "rep-motivo", "rep-filial", "rep-status", "rep-resp", "rep-serie"];
   FILTROS_REP.forEach((id) => $(id).addEventListener("change", () => { rpdPag = 1; filtrarRep(); }));
   // ---------------- "↶ Voltar" / Ctrl+Z em todas as abas ----------------

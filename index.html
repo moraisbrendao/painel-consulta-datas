@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=590">
+  <link rel="stylesheet" href="styles.css?v=591">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -1179,6 +1179,7 @@
       <div class="acoes-titulo rp-abas" id="rep-abas">
         <button class="btn amarelo" data-ra="r360">▦ Reposições</button>
         <button class="btn contorno" data-ra="filasoc">🗂 Filas atualizadas e ocorrências</button>
+        <button class="btn contorno" data-ra="barrar">⛔ Barrar entrega</button>
         <!-- Brenda 11/12: BI antigo e telas de robô fora (código mantido) -->
         <button class="btn contorno" data-ra="geral" style="display:none">▦ Visão geral</button>
         <button class="btn contorno" data-ra="pre" style="display:none">Pré-entrega</button>
@@ -1419,6 +1420,7 @@
         </section>
       </div>
       <!-- 6) Filas atualizadas e ocorrências (filas.js) -->
+      <div id="rp-barrar" hidden></div>
       <div id="rp-filas" hidden>
         <div class="titulo-pagina com-acoes">
           <div>
@@ -1771,7 +1773,7 @@
       <div class="titulo-pagina com-acoes">
         <div>
           <h1>Barrar entrega</h1>
-          <p class="sub">1) Envie a planilha de tickets <b>Barrar entrega</b>. 2) <b>Conferir agora</b>: o robô olha cada nota no rastreio (status atual em devolução = barrar ✓; entregue = não barrar ✗) e no portal (anotação de "não localizado" e nota fora do rastreio = não barrar ✗), tira print da anotação e sugere. 3) Confira, marque e clique <b>Aprovar</b>. 4) <b>Mandar para o portal</b>: o robô só clica nas aprovadas.</p>
+          <p class="sub">Envie a planilha de tickets <b>Barrar entrega</b>. O robô confere cada nota no rastreio (status atual em devolução = barrar ✓; entregue = não barrar ✗) e lê as anotações do portal, <b>sem clicar em nada</b> e sem usar o 360. Os quadros mostram o que fazer no portal, o comentário para o 360 e os prints para anexar: você faz e marca ✓ Fiz.</p>
           <p id="br-info" class="info-base">Nenhuma planilha enviada ainda.</p>
         </div>
         <div class="acoes-robo">
@@ -1789,7 +1791,7 @@
           <thead><tr><th><input type="checkbox" id="br-todos" aria-label="Marcar todas"></th><th>Nota / ticket</th><th>Transportadora (pedido · portal)</th><th>Rastreio</th><th>Anotação no portal</th><th>Sugestão do robô</th><th>Decisão</th><th>Portal</th></tr></thead>
           <tbody id="br-linhas"></tbody></table></div>
       </section>
-      <section class="cartao">
+      <section class="cartao br-so-robo">
         <div class="cartao-topo"><div><h2>Envios ao portal</h2><p class="sub">Cada envio com o horário em que o robô aplicou no portal, separando o que você aprovou e o que o robô fez sozinho (entregues). Clique para ver as notas.</p></div></div>
         <div id="br-envios"></div>
       </section>
@@ -2101,36 +2103,36 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=590"></script>
-  <script src="mapa-brasil.js?v=590"></script>
-  <script src="cidades-br.js?v=590"></script>
-  <script src="transp-analises.js?v=590"></script>
-  <script src="colunas.js?v=590"></script>
-  <script src="reclame.js?v=590"></script>
-  <script src="debitos.js?v=590"></script>
-  <script src="atraso10.js?v=590"></script>
-  <script src="troca-notas.js?v=590"></script>
-  <script src="app.js?v=590"></script>
-  <script src="ordenar.js?v=590"></script>
-  <script src="menu.js?v=590"></script>
-  <script src="ajuda.js?v=590"></script>
-  <script src="documentos.js?v=590"></script>
-  <script src="barrar.js?v=590"></script>
-  <script src="naoloc.js?v=590"></script>
-  <script src="faltas.js?v=590"></script>
-  <script src="repopre.js?v=590"></script>
-  <script src="at.js?v=590"></script>
-  <script src="motor.js?v=590"></script>
-  <script src="retornos-semana.js?v=590"></script>
-  <script src="links.js?v=590"></script>
-  <script src="retlink.js?v=590"></script>
-  <script src="linksrast.js?v=590"></script>
-  <script src="integracoes.js?v=590"></script>
-  <script src="cobranca-massa.js?v=590"></script>
-  <script src="gargalos.js?v=590"></script>
-  <script src="filas.js?v=590"></script>
-  <script src="repo360.js?v=590"></script>
-  <script src="filtros.js?v=590"></script>
-  <script src="alerta-link.js?v=590"></script>
+  <script src="config.js?v=591"></script>
+  <script src="mapa-brasil.js?v=591"></script>
+  <script src="cidades-br.js?v=591"></script>
+  <script src="transp-analises.js?v=591"></script>
+  <script src="colunas.js?v=591"></script>
+  <script src="reclame.js?v=591"></script>
+  <script src="debitos.js?v=591"></script>
+  <script src="atraso10.js?v=591"></script>
+  <script src="troca-notas.js?v=591"></script>
+  <script src="app.js?v=591"></script>
+  <script src="ordenar.js?v=591"></script>
+  <script src="menu.js?v=591"></script>
+  <script src="ajuda.js?v=591"></script>
+  <script src="documentos.js?v=591"></script>
+  <script src="barrar.js?v=591"></script>
+  <script src="naoloc.js?v=591"></script>
+  <script src="faltas.js?v=591"></script>
+  <script src="repopre.js?v=591"></script>
+  <script src="at.js?v=591"></script>
+  <script src="motor.js?v=591"></script>
+  <script src="retornos-semana.js?v=591"></script>
+  <script src="links.js?v=591"></script>
+  <script src="retlink.js?v=591"></script>
+  <script src="linksrast.js?v=591"></script>
+  <script src="integracoes.js?v=591"></script>
+  <script src="cobranca-massa.js?v=591"></script>
+  <script src="gargalos.js?v=591"></script>
+  <script src="filas.js?v=591"></script>
+  <script src="repo360.js?v=591"></script>
+  <script src="filtros.js?v=591"></script>
+  <script src="alerta-link.js?v=591"></script>
 </body>
 </html>
