@@ -132,6 +132,7 @@ const ENTREGUE_ATUA = true;
 const SEM_360 = true;
 // Brenda 14/12: o robô só confere e sugere; não aprova nada sozinho nem clica no portal (ela faz à mão no portal e no 360)
 const SO_CONFERIR = true;
+const SEM_NOME = /^\s*(n[aã]o\s+informad|-+\s*$|sem\b|n\/?a\s*$)/i;
 const ENTREGUE_AUTO = !SO_CONFERIR;   // entregue: o robô aprova e aplica sozinho (Brenda, 18/11)   // entregue = não barrado (Entregue) + print do rastreio (Brenda, 18/11)
 const PAL_DEVOLUCAO = /DEVOLU|DEVOLVID|RETORNO AO REMETENTE|EM RETORNO/;
 const PAL_NAO_RECEBEU = /N[AÃ]O\s+(FOI\s+)?(LOCALIZAD|ENCONTRAD|CONSTA|RECEB|IDENTIFICAD)|SEM\s+(REGISTRO|EMISS)|N[AÃ]O\s+TEMOS|DESCONHEC/;
@@ -338,7 +339,7 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
   const envio = Date.parse(((await chamar("barrar_info?select=enviado_em&limit=1").catch(() => []))[0] || {}).enviado_em || "") || 0;
   // Brenda 04/12: decisão automática do robô de antes da regra do redespacho é reconferida já (sem esperar 3 h)
   const antesRegra = (x) => /^rob/i.test(x.decisao_por || "") && !/Flog/.test(x.decisao_por || "") && (x.rastreio || {}).regra !== "0412";
-  const falta = L.filter((x) => antesRegra(x) || (envio && x.conferido_em && Date.parse(x.conferido_em) < envio) || process.env.TRANSP === "refazer" || process.env.TRANSP === "segregado" || /^h:/.test(process.env.TRANSP || "") || !x.conferido_em || Date.now() - new Date(x.conferido_em).getTime() > 24 * 3600e3).slice(0, limite);   // Brenda 14/12: não pesar o portal → reconfere só 1x por dia (planilha nova reconfere já)
+  const falta = L.filter((x) => antesRegra(x) || SEM_NOME.test(String((x.rastreio || {}).alvo || "")) || (envio && x.conferido_em && Date.parse(x.conferido_em) < envio) || process.env.TRANSP === "refazer" || process.env.TRANSP === "segregado" || /^h:/.test(process.env.TRANSP || "") || !x.conferido_em || Date.now() - new Date(x.conferido_em).getTime() > 24 * 3600e3).slice(0, limite);   // Brenda 14/12: não pesar o portal → reconfere só 1x por dia (planilha nova reconfere já)
   log(`barrar: ${L.length} notas na planilha sem ação no portal · ${falta.length} para conferir`);
   if (!falta.length) return;
   await R.carregarSenhasDB();
@@ -363,7 +364,12 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
       // depois o redespacho do ticket; só sem redespacho vale a transportadora (de transferência) do ticket
       const bB = await daBase(chamar, x.nf), rdBase = String(bB.rd || "").trim(), temRdBase = !!rdBase && !/^(sem\b|-$|n\/?a$)/i.test(rdBase);
       // sem 360 (08/12): redespacho da base, senão a transportadora da planilha; nenhuma = erro (verificar à mão)
-      let alvo = (temRdBase ? rdBase : null) || tk.redesp || tk.transp || (SEM_360 ? String(x.transp_pedido || "").trim() || null : null) || null, semAlvo = null;
+      // Brenda 14/12 (NF 160548-25): pedido "Não informado" → a transportadora vem do portal (o portal é lido antes do rastreio)
+      const pt = await lerPortal(p, x.nf, R);
+      const tpPed = String(x.transp_pedido || "").trim(), tpPedOk = tpPed && !SEM_NOME.test(tpPed) ? tpPed : null;
+      const tpPortal = String((pt || {}).transp || "").replace(/\s+-\s+filial.*$/i, "").trim() || null;
+      let alvo = (temRdBase ? rdBase : null) || tk.redesp || tk.transp || (SEM_360 ? tpPedOk || tpPortal : null) || null, semAlvo = null;
+      if (SEM_360 && !tpPedOk && tpPortal) soma("transportadora do pedido não informada → a do portal");
       if (temRdBase && rdBase !== (tk.redesp || tk.transp)) soma("redespacho da base no lugar do ticket");
       // Brenda 03/12: mesma regra da Conferência SSW — séries 35/36: DLOG, Zarpelog e TSL só fazem first mile (drop) → o rastreio delas não vale
       // (exceção TSL com entrega no RJ); usa o redespacho da base; sem redespacho = verificar à mão
@@ -380,7 +386,6 @@ export async function conferirBarrar({ chamar, log, ctx, R, limite = 200, subirA
       if (alvo) rastreio = outraTransp(ajustaRaj(await ajustaFm(chamar, rastreio, x, soma), alvo, x, soma), alvo, soma);
       rastreio.alvo = alvo; rastreio.alvo_e_redesp = !!(temRdBase || tk.redesp); rastreio.alvo_fonte = temRdBase ? "redespacho da base" : tk.redesp ? "redespacho do ticket" : tk.transp ? "transportadora do ticket" : "transportadora da planilha"; rastreio.regra = "0412"; rastreio.transp_ticket = tk.transp; rastreio.redesp_ticket = tk.redesp;
       if (!rastreio.transp && alvo && rastreio.fonte && !/^(sem cte|sem nf|sem permissao)$/.test(rastreio.situacao || "")) rastreio.transp = alvo;
-      const pt = await lerPortal(p, x.nf, R);
       await p.waitForTimeout(6000);   // Brenda 14/12: "não pese o portal" → uma consulta a cada ~8 s, uma nota por vez
       let print_path = x.print_path, print_rastreio = x.print_rastreio || null;
       if (rastreio.fonte) { try { print_rastreio = await subirArquivo("barrar", `${encodeURIComponent(x.nf)}-rastreio.png`, await printRastreio(ctx, x.nf, rastreio)); } catch (e) { soma("print do rastreio falhou"); } }
