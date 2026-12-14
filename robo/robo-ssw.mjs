@@ -1873,7 +1873,7 @@ if (MODO === "barrar" || MODO === "barrar-portal") {   // Barrar entrega: confer
   const nav = await chromium.launch(); const ctx = await nav.newContext({ viewport: { width: 1600, height: 900 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
   const B = await import("./barrar.mjs");
   try {
-    if (MODO === "barrar") await B.conferirBarrar({ chamar, log, ctx, subirArquivo, limite: Math.min(Number(process.env.SSW_LIMITE) || 60, 60),   /* Brenda 14/12: máx. 60 notas por rodada (não pesar o portal) */
+    if (MODO === "barrar") await B.conferirBarrar({ chamar, log, ctx, subirArquivo, limite: Number(process.env.SSW_LIMITE) || 400,   /* 14/12: portal fora (reCAPTCHA) → sem limite de 60; confere a planilha toda */
       R: { jadlog, bento, transito, formato, EH_FORMATO, pagina, lerEntrega, cnpjDaSerie, chaveDe, sohTexto, carregarSenhasDB, EH_JADLOG, EH_BENTO, EH_TRANSITO, chamar } });
     else await B.aplicarBarrar({ chamar, log, ctx, soTicket: process.env.TRANSP === "ticket", soAuto: process.env.TRANSP === "auto", soLink: process.env.TRANSP === "link" });
   } finally { await nav.close(); }

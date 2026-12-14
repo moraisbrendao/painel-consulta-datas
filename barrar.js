@@ -366,7 +366,7 @@
     if (error) return toast(/rodar_robo_barrar|function/i.test(error.message) ? "Rode a parte 49 no Supabase." : "Não consegui chamar o robô: " + error.message, true);
     toast(txt);
   };
-  if (MANUAL) { $("br-conferir").hidden = false; $("br-conferir").textContent = "↻ Conferir as próximas (até 60)"; $("br-conferir").title = "O robô confere no máximo 60 notas por vez, devagar, para não pesar o portal"; }
+  if (MANUAL) { $("br-conferir").hidden = false; $("br-conferir").textContent = "↻ Conferir agora"; $("br-conferir").title = "O robô confere no rastreio todas as notas da planilha que ainda não foram conferidas"; }
   $("br-conferir").addEventListener("click", () => robo("barrar", "Robô chamado: ele confere o rastreio e o portal de cada nota. Acompanhe pelo aviso no canto da tela."));
   document.addEventListener("input", (e) => { const m = e.target.closest("#br-erro-transp .br-et-msg"); if (m) m.dataset.editada = "1";
     const t = e.target.closest("#br-erro-transp .br-an-mot"); if (!t) return;
