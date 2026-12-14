@@ -16,7 +16,11 @@ export async function entrarPortal(ctx, log, cred, leitura = false) {
   // login próprio do Barrar (segredos BARRAR_EMAIL/BARRAR_SENHA, ex.: o usuário da Brenda); senão o do robô de ocorrências
   const PORTAL_EMAIL = process.env.BARRAR_EMAIL || process.env.PORTAL_EMAIL, PORTAL_SENHA = process.env.BARRAR_EMAIL ? process.env.BARRAR_SENHA : process.env.PORTAL_SENHA;
   if (!PORTAL_EMAIL || !PORTAL_SENHA) throw new Error("Faltam os segredos do portal no GitHub.");
-  return entrarPortalCom(ctx, log, PORTAL_EMAIL, PORTAL_SENHA, process.env.BARRAR_EMAIL ? "BARRAR_EMAIL" : "PORTAL_EMAIL");
+  try { return await entrarPortalCom(ctx, log, PORTAL_EMAIL, PORTAL_SENHA, process.env.BARRAR_EMAIL ? "BARRAR_EMAIL" : "PORTAL_EMAIL"); }
+  catch (e) {   // 14/12: só leitura → se o login do Barrar falhar, tenta uma vez o login do robô de ocorrências
+    if (!leitura || !process.env.BARRAR_EMAIL || !process.env.PORTAL_EMAIL || !process.env.PORTAL_SENHA) throw e;
+    return entrarPortalCom(ctx, log, process.env.PORTAL_EMAIL, process.env.PORTAL_SENHA, "PORTAL_EMAIL");
+  }
 }
 async function entrarPortalCom(ctx, log, EMAIL, SENHA, nome) {
   log(`Login do portal: ${nome}`);
@@ -26,8 +30,12 @@ async function entrarPortalCom(ctx, log, EMAIL, SENHA, nome) {
     await p.locator("input[name=email]").fill(EMAIL);
     await p.locator("input[name=password]").fill(SENHA);
     await p.locator("form button[type=submit]").click();
-    await p.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30000 });
-  } catch (e) { await p.close().catch(() => {}); throw e; }
+    await p.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 45000 });
+  } catch (e) {
+    // 14/12: mostra o que a tela de login diz (mensagens de erro, sem dados digitados; números mascarados)
+    const tela = await p.evaluate(() => ({ url: location.pathname, msgs: [...document.querySelectorAll("[role=alert], .error, .alert, .toast, .invalid-feedback, .text-danger, .v-messages__message, p, span")].map((el) => el.innerText.trim()).filter((t) => t && t.length < 140 && /senha|inv|incorret|bloque|tentativ|erro|captcha|expir|aguard|acesso/i.test(t)).slice(0, 6) })).catch(() => ({}));
+    log(`Login do portal (${nome}) não passou: ${JSON.stringify(tela).replace(/\d/g, "#").slice(0, 400)}`);
+    await p.close().catch(() => {}); throw e; }
   log("Entrei no portal.");
   return p;
 }
