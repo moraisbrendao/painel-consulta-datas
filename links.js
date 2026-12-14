@@ -18,11 +18,23 @@
   const passaT = (nome) => { const S = transpTopo(); return !S.size || S.has(nome); };
 
   const base = () => (window.__basePainel ? window.__basePainel(false) : []) || [];
+  // Brenda 14/12: tirar do link/Onde agir tudo que já foi entregue ou cancelado: além do status da base, confere o "Enviar Intelipost" mais recente
+  // (intelipost_fechados), a Conferência SSW (entregue) e o micro status
+  const FIM_RX = /^(entregue|cancelad)|entrega realizada|cancelad|devolvid/i;
+  let fimSet = new Set(), fimEm = 0, fimN = 0;
+  const fim = (p) => !!p && (p.entregue_ip || fimSet.has(p.pedido) || FIM_RX.test(String(p.status_intelipost || "")) || FIM_RX.test(String(p.micro_status || "")));
+  async function carregarFim(peds) { if (!sb() || (Date.now() - fimEm < 300000 && peds.length === fimN)) return; fimEm = Date.now(); fimN = peds.length;
+    const novo = new Set();
+    try { for (let i = 0; i < peds.length; i += 300) { const parte = peds.slice(i, i + 300);
+        const [f, c] = await Promise.all([sb().from("intelipost_fechados").select("pedido").in("pedido", parte), sb().from("conferencia_ssw").select("pedido").eq("situacao", "entregue").in("pedido", parte)]);
+        (f.data || []).forEach((r) => novo.add(r.pedido)); (c.data || []).forEach((r) => novo.add(r.pedido)); }
+      const mudou = novo.size !== fimSet.size || [...novo].some((p) => !fimSet.has(p)); fimSet = novo;
+      if (mudou) { lkaAss = ""; try { desenharAgir(); } catch (_) {} try { window.dispatchEvent(new Event("links:fim")); } catch (_) {} } } catch (_) {} }
   // mesma regra da função link_pendentes: já expedido, sem nova data válida, atrasado / vence até amanhã / nova data vencida
   function pendentes(nomes) {
     const S = new Set(nomes), h = hojeISO(), am = amanha();
     return base().filter((p) => {
-      if (!S.has(p.transportadora) || p.entregue_ip || !p.data_expedicao) return false;
+      if (!S.has(p.transportadora) || fim(p) || !p.data_expedicao) return false;
       const t = p._t || {}, nova = t.nova_data || null, prom = p.prev_original || p.prev_atual || null;
       if (nova && nova >= h) return false;
       return (prom && prom <= am) || /^vencido/i.test(p.range_atrasos || "") || (nova && nova < h);
@@ -245,7 +257,7 @@
   function desenharHoje() {
     if (!$("lkh") || !pg.classList.contains("pv-links") || !kd) return;
     const pf = window.__passaFiltrosPrev || (() => true), h = hojeISO(), am = amanha(), B = base(), bm = new Map(B.map((p) => [p.pedido, p]));
-    const precisa = (p) => { if (p.entregue_ip || !p.data_expedicao) return false; const t = p._t || {}, nova = t.nova_data || null, prom = p.prev_original || p.prev_atual || null;
+    const precisa = (p) => { if (fim(p) || !p.data_expedicao) return false; const t = p._t || {}, nova = t.nova_data || null, prom = p.prev_original || p.prev_atual || null;
       if (nova && nova >= h) return false; return (prom && prom <= am) || /^vencido/i.test(p.range_atrasos || "") || (nova && nova < h); };
     const linF = links.filter((l) => l.ativo && passaT(l.nome)).map((l) => {
       const S = new Set(l.transportadoras || []);
@@ -299,12 +311,13 @@
     carregarBarrar();
     const pf = window.__passaFiltrosPrev || (() => true), h = hojeISO(), am = amanha(), B = base();
     const sT = $("lka-transp"), ativos = links.filter((l) => l.ativo && passaT(l.nome));
+    { const ST = new Set(links.filter((l) => l.ativo).flatMap((l) => l.transportadoras || [])); carregarFim(B.filter((p) => ST.has(p.transportadora)).map((p) => p.pedido)); }
     const opts = ativos.map((l) => l.nome).join("|"); if (sT.dataset.o !== opts) { const v = sT.value; sT.innerHTML = `<option value="">Todas as transportadoras</option>` + ativos.map((l) => `<option${l.nome === v ? " selected" : ""}>${esc(l.nome)}</option>`).join(""); sT.dataset.o = opts; }
     const ultR = new Map(), datasR = new Map(); kd.respostas.forEach((r) => { const u = ultR.get(r.pedido); if (!u || u.em <= r.em) ultR.set(r.pedido, r);
       if (r.nova_data) { if (!datasR.has(r.pedido)) datasR.set(r.pedido, new Set()); datasR.get(r.pedido).add(r.nova_data); } });
     const L = [];
     ativos.filter((l) => !sT.value || l.nome === sT.value).forEach((l) => { const S = new Set(l.transportadoras || []);
-      B.forEach((p) => { if (!S.has(p.transportadora) || p.entregue_ip || !p.data_expedicao || !pf(p)) return;
+      B.forEach((p) => { if (!S.has(p.transportadora) || fim(p) || !p.data_expedicao || !pf(p)) return;
         const t = p._t || {}, nova = t.nova_data || null, prom = p.prev_original || p.prev_atual || null, r = ultR.get(p.pedido) || null;
         const precisa = !(nova && nova >= h) && ((prom && prom <= am) || /^vencido/i.test(p.range_atrasos || "") || (nova && nova < h));
         let b = null;

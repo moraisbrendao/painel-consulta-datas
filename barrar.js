@@ -84,6 +84,7 @@
     const V = L.filter(passa);
     $("br-titulo").textContent = `${CARDS.find((c) => c[0] === card)[1]} (${fmt(V.length)})`;
     $("br-linhas").innerHTML = V.map(linha).join("") || `<tr><td colspan="8" class="vazio">Nenhuma nota aqui.</td></tr>`;
+    encherImgs();
     const nm = V.filter((x) => marcadas.has(x.nf) && x.portal_status !== "feito").length;   // só as marcadas que estão na lista que você está vendo
     $("br-aprovar").textContent = `Aprovar sugestão (${nm})`; $("br-aprovar").disabled = !nm; $("br-desfazer").disabled = !nm;
     $("br-todos").checked = V.length > 0 && V.every((x) => marcadas.has(x.nf));
@@ -171,7 +172,7 @@
     let box = $("br-erro-transp");
     if (!box) { box = document.createElement("section"); box.id = "br-erro-transp"; box.className = "cartao br-et"; $("br-cards").after(box); }
     if (brSecGeral && box.contains(brSecGeral)) brSecAncora.after(brSecGeral);   // devolve a tabela geral ao lugar antes de redesenhar
-    box.hidden = card !== "manual"; if (box.hidden) return;
+    box.hidden = !(card === "manual" || (MANUAL && card === "todos")); if (box.hidden) return;   // Brenda 14/12: quadros de cobrança (WhatsApp) sempre à vista no modo manual
     const rolT = [...box.querySelectorAll(".br-et-lista, .tabela-wrap")].map((el) => el.scrollTop);
     const msgs = new Map([...box.querySelectorAll(".br-et-msg")].filter((t) => t.dataset.editada).map((t) => [t.dataset.t, t.value]));
     brBusca = $("br-busca").value;
@@ -257,10 +258,12 @@
     if (!x.conferido_em) return `<span class="s">o robô ainda não olhou</span>`;
     const t = texto360(x), nf = esc(x.nf);
     const portal = x.sugestao === "barrar" ? `<b class="txt-verde">✓ Barrar</b> (Confirmar Bloqueio → Salvar)` : x.sugestao === "nao_barrar" ? `<b class="txt-verm">✗ Não barrar</b> · opção <b>${esc(x.sugestao_opcao || "")}</b>${x.sugestao_motivo ? `<div class="s">motivo: ${esc(x.sugestao_motivo)}</div>` : ""}` : `<b class="txt-ambar">Verificar à mão</b>${x.sugestao_motivo ? `<div class="s">${esc(x.sugestao_motivo)}</div>` : ""}`;
-    const prints = [x.print_rastreio ? `<a href="#" class="br-baixar" data-p="${esc(x.print_rastreio)}" data-n="rastreio-${nf}.png">⬇ print do rastreio</a>` : "", x.print_path ? `<a href="#" class="br-baixar" data-p="${esc(x.print_path)}" data-n="anotacao-${nf}.png">⬇ print da anotação</a>` : ""].filter(Boolean).join(" · ");
+    // Brenda 14/12: o print aparece na tela; clicar copia a imagem (Ctrl+V no 360), sem baixar
+    const img = (p, rot) => `<figure class="br-img-f"><img class="br-img" data-p="${esc(p)}" alt="${rot}" title="Clique para copiar a imagem"><figcaption>${rot} · <span class="s">clique para copiar</span></figcaption></figure>`;
+    const prints = [x.print_rastreio ? img(x.print_rastreio, "Print do rastreio") : "", x.print_path ? img(x.print_path, "Print da anotação") : ""].filter(Boolean).join("");
     return `<div class="br-360"><div><span class="s">Portal:</span> ${portal}</div>
       ${t ? `<div><span class="s">Comentário interno no 360:</span> <b class="br-360-txt">${esc(t)}</b> <button type="button" class="btn mini contorno br-copiar" data-t="${esc(t)}">⧉ Copiar</button></div>` : ""}
-      ${prints ? `<div><span class="s">Anexar no 360:</span> ${prints}</div>` : x.sugestao !== "manual" ? `<div class="s">sem print</div>` : ""}</div>`;
+      ${prints ? `<div><span class="s">Anexar no 360:</span><div class="br-imgs">${prints}</div></div>` : x.sugestao !== "manual" ? `<div class="s">sem print</div>` : ""}</div>`;
   }
   function linha(x) {
     const r = x.rastreio || {}, p = x.portal || {};
@@ -333,6 +336,15 @@
     const a = e.target.closest(".br-print"); if (!a || !(e.target.closest("#br-linhas") || e.target.closest("#br-erro-transp"))) return; e.preventDefault();
     try { let u = urls.get(a.dataset.p); if (!u) { const { data, error } = await sb().storage.from("barrar").createSignedUrl(a.dataset.p, 3600); if (error) throw error; u = data.signedUrl; urls.set(a.dataset.p, u); } window.open(u, "_blank", "noopener"); }
     catch (err) { toast("Não consegui abrir o print: " + (err.message || err), true); }
+  });
+  async function urlPrint(p) { let u = urls.get(p); if (!u) { const { data, error } = await sb().storage.from("barrar").createSignedUrl(p, 3600); if (error) throw error; u = data.signedUrl; urls.set(p, u); } return u; }
+  function encherImgs() { document.querySelectorAll("#br-linhas img.br-img:not([src])").forEach(async (im) => { try { im.src = await urlPrint(im.dataset.p); } catch (_) { im.alt = "print não abriu"; } }); }
+  async function pngDe(blob) { if (blob.type === "image/png") return blob; const bm = await createImageBitmap(blob), c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height; c.getContext("2d").drawImage(bm, 0, 0); return await new Promise((ok) => c.toBlob(ok, "image/png")); }
+  document.addEventListener("click", async (e) => {
+    const im = e.target.closest("#br-linhas img.br-img"); if (!im) return; e.preventDefault();
+    try { const r = await fetch(await urlPrint(im.dataset.p)); const b = await pngDe(await r.blob());
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": b })]); im.classList.add("br-copiada"); setTimeout(() => im.classList.remove("br-copiada"), 1500); toast("Imagem copiada: é só colar (Ctrl+V) no 360."); }
+    catch (err) { toast("Não consegui copiar a imagem: " + (err.message || err) + ". Clique com o botão direito › Copiar imagem.", true); }
   });
   const robo = async (modo, txt) => {
     const { error } = await sb().rpc("rodar_robo_barrar", { modo });
