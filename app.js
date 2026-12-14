@@ -6,6 +6,9 @@
 (function () {
   const CFG = window.PAINEL_CONFIG;
   const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY); window.__sb = sb;
+  // Brenda 14/12: Severino voltou só como visão dos relatórios; NENHUM robô de ticket/Intelipost/portal pode ser chamado pelo painel
+  { const SEM_ROBO = /^(pedir_robo_troca|rodar_robo_(aguardando.*|ajuste_tp|at|debitos|faltas|intelipost|naoloc|repopre.*))$/, rpc0 = sb.rpc.bind(sb);
+    sb.rpc = (n, ...a) => SEM_ROBO.test(n) ? Promise.resolve({ data: null, error: { message: "robô pausado: faça manualmente no portal (Brenda 14/12)" } }) : rpc0(n, ...a); }
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmt = (n) => Number(n || 0).toLocaleString("pt-BR");
@@ -183,7 +186,7 @@
       irPara(volta);
       carregarGerencial();   // a Visão Gerencial não depende do resto: começa junto
       carregar();
-      if (volta === "alterar") { carregarAlterar(); const b = voltaAp && document.querySelector(`#ap-abas [data-ap="${voltaAp}"]`); if (b) b.click(); }
+      if (volta === "alterar") { carregarAlterar(); const b = voltaAp && !["barrar", "oc"].includes(voltaAp) && document.querySelector(`#ap-abas [data-ap="${voltaAp}"]`); if (b) b.click(); }
       if (volta === "conferencia") carregarConferencia();
       if (volta === "retornos") setTimeout(function esperaBase() { if (base.length) abrirRetornos(); else setTimeout(esperaBase, 800); }, 800);
       ligarTempoReal();
@@ -4550,7 +4553,7 @@ ${extra}
     // Brenda 14/12: Barrar entrega volta ao menu (robô só confere; ela faz no portal e no 360) → abre Severino só com a aba do Barrar
     const soBarrar = false;
     if (pag === "barrar") { pag = "reposicao"; try { localStorage.setItem("painel.rep", "barrar"); } catch (_) {} setTimeout(() => { const b = document.querySelector('#rep-abas [data-ra="barrar"]'); if (b) b.click(); }, 300); }   // Brenda 14/12: Barrar entrega fica dentro de Reposições
-    if (["alterar", "debitos", "at", "divtp"].includes(pag)) pag = "preventivo";   // Brenda 14/12: Ocorrências voltou ao menu (só template, sem robô)
+    if (["debitos", "at", "divtp"].includes(pag)) pag = "preventivo";   // Brenda 14/12: Severino voltou (só visão, sem robô)   // Brenda 14/12: Ocorrências voltou ao menu (só template, sem robô)
       // Brenda 10/12: telas dos robôs fora do E-loggia (robôs pausados)
     if (pag === "retornos") pag = "preventivo";   // Cobrança do dia saiu do menu (Brenda 23/11)
     if (pag === "responsaveis") { pag = "preventivo"; setTimeout(abrirRespPrev, 100); }
