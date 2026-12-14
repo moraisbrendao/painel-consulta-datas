@@ -437,7 +437,7 @@
         let nf = iNum >= 0 && l[iNum] !== "" ? `${sem0(l[iNum])}-${sem0(l[iSer])}` : String(l[iNf] || "").trim().split("-").map(sem0).join("-");
         if (!/^\d+-\d+$/.test(nf)) return;
         const rd = iRd >= 0 ? String(l[iRd] || "").trim() : "", tp = iTp >= 0 ? String(l[iTp] || "").trim() : "";
-        mp.set(nf, { nf, ticket: iTk >= 0 ? String(l[iTk] || "").trim() : "", transp_pedido: rd && !/^SEM\b|^-$/i.test(rd) ? rd : tp, status_intelipost: iSt >= 0 ? String(l[iSt] || "").trim() : "", ticket_criado: iCr >= 0 ? String(l[iCr] || "").slice(0, 19) : "" });
+        mp.set(nf, { nf, ticket: iTk >= 0 ? String(l[iTk] || "").trim() : "", transp_pedido: rd && !/^SEM\b|^-+$|^N[AÃ]O\s+INFORMAD/i.test(rd) ? rd : tp,   /* 14/12: redespacho "Não informado" não vale; usa o Transportador Promob */ status_intelipost: iSt >= 0 ? String(l[iSt] || "").trim() : "", ticket_criado: iCr >= 0 ? String(l[iCr] || "").slice(0, 19) : "" });
       });
       if (!mp.size) throw new Error("Nenhuma nota válida (formato 1234-35) na planilha.");
       const { data, error } = await sb().rpc("importar_barrar", { linhas: [...mp.values()], arquivo: arq.name });
