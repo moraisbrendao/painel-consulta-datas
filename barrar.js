@@ -176,10 +176,11 @@
     // pesquisando: a tabela geral (Erro: verificar, com a decisão) vem logo abaixo do campo; os quadros e quadrinhos continuam embaixo (Brenda 24/11)
     if (!brSecGeral) { brSecGeral = $("br-linhas").closest("section"); brSecAncora = document.createComment("br-geral"); brSecGeral.before(brSecAncora); }
     const linha = box.querySelector(".br-busca-linha");
-    if (q && linha) linha.after(brSecGeral); else if (brSecAncora.parentNode && brSecGeral.previousSibling !== brSecAncora) brSecAncora.after(brSecGeral);
-    const n = $("br-linhas") ? $("br-linhas").querySelectorAll("tr:not(:has(td.vazio))").length : 0, info = box.querySelector(".br-busca-info");
+    const grade = box.querySelector(".br-et-grade");   // Brenda 14/12: filtrando só a transportadora, o quadrinho dela (com as notas na cobrança) vem primeiro e a lista depois
+    if (q && linha && brTranspP && !brBusca.trim() && grade) grade.after(brSecGeral); else if (q && linha) linha.after(brSecGeral); else if (brSecAncora.parentNode && brSecGeral.previousSibling !== brSecAncora) brSecAncora.after(brSecGeral);
+    const cobN = brTranspP ? L.filter((x) => cobrando(x) && alvoTransp(x) === brTranspP).length : 0, n = $("br-linhas") ? $("br-linhas").querySelectorAll("tr:not(:has(td.vazio))").length : 0, info = box.querySelector(".br-busca-info");
     const outros = [$("br-transp").value && `transportadora do pedido "${esc($("br-transp").value)}" (filtro do topo)`, brTranspP && brBusca.trim() && `pesquisa "${esc(brBusca.trim())}"`].filter(Boolean);
-    if (info) info.innerHTML = q ? (n ? `${n} encontrada(s): está logo abaixo, com o campo de decisão.${outros.length ? ` Também filtrando por ${outros.join(" e ")}.` : ""}` : `Nenhuma nota aqui${outros.length ? ` com ${outros.join(" e ")}` : ""}.`) : "";
+    if (info) info.innerHTML = q ? (n ? `${n} encontrada(s) ${brTranspP && !brBusca.trim() ? "na lista, logo abaixo do quadrinho" + (cobN ? ` (+ ${cobN} na cobrança, só no quadrinho)` : "") : "na lista, logo abaixo"}.${outros.length ? ` Também filtrando por ${outros.join(" e ")}.` : ""}` : `Nenhuma nota aqui${outros.length ? ` com ${outros.join(" e ")}` : ""}.`) : "";
   }
   document.addEventListener("change", (e) => { const sl = e.target.closest("#br-erro-transp .br-busca-t"); if (!sl) return; brTranspP = sl.value; if (brTranspP) $("br-transp").value = ""; desenhar(); });   // o filtro do topo é pela transportadora do pedido (planilha), que pode ser outra: limpa para não esconder notas
   document.addEventListener("input", (e) => { const i = e.target.closest("#br-erro-transp .br-busca"); if (!i) return; brBusca = i.value; $("br-busca").value = i.value; desenhar(); });
