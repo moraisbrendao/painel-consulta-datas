@@ -1933,6 +1933,16 @@ if (MODO === "barrar" || MODO === "barrar-portal") {   // Barrar entrega: confer
     else await B.aplicarBarrar({ chamar, log, ctx, soTicket: process.env.TRANSP === "ticket", soAuto: process.env.TRANSP === "auto", soLink: process.env.TRANSP === "link" });
   } finally { await nav.close(); }
 }
+if (MODO === "comprovante") {   // Severino › Comprovante de entrega (Brenda 15/12): só lê o rastreio e baixa a imagem do comprovante do SSW
+  await entrarSupabase();
+  const { subirArquivo } = await import("./supa.mjs");
+  const C = await import("./comprovante.mjs");
+  await gravarEstado("andamento:comprovante", { robo: "Comprovante de entrega", rodando: true, inicio: new Date().toISOString() }).catch(() => {});
+  try { await C.conferirComprovantes({ chamar, log, subirArquivo, limite: Number(process.env.SSW_LIMITE) || 400,
+      R: { jadlog, bento, transito, formato, EH_FORMATO, pagina, lerEntrega, cnpjDaSerie, chaveDe, sohTexto, carregarSenhasDB, EH_JADLOG, EH_BENTO, EH_TRANSITO, chamar } }); }
+  catch (e) { log("comprovante: erro " + String(e.message).split("\n")[0].replace(/\d{4,}/g, "#").slice(0, 160)); }
+  finally { await gravarEstado("andamento:comprovante", { robo: "Comprovante de entrega", rodando: false, fim: new Date().toISOString() }).catch(() => {}); }
+}
 if (MODO === "naoloc" || MODO === "naoloc-teste" || MODO === "diag-naoloc") {   // Alterar pedidos › Nota não localizada (robo/naoloc.mjs)
   await entrarSupabase();
   const { subirArquivo } = await import("./supa.mjs");

@@ -5777,3 +5777,72 @@ delete from public.repo_sla where true;
 delete from public.repo_sla_hist where true;
 delete from public.repo_itens where true;
 delete from public.repo_itens_tk where true;
+-- ============================================================
+-- PARTE 129) Severino › Comprovante de entrega (Brenda 15/12): planilha de tickets "Solicitação de comprovante de entrega"
+--   o robô olha no rastreio se há comprovante (canhoto) e guarda a imagem; sem comprovante → mensagem de cobrança por transportadora
+create table if not exists public.comprovante_entrega (
+  nf              text primary key,      -- "1070-25"
+  ticket          text,
+  transp_pedido   text,                  -- redespacho Promob, senão transportador Promob
+  status_intelipost text,
+  data_entrega    text,
+  ticket_criado   timestamp,
+  na_planilha     boolean not null default true,
+  rastreio        jsonb,                 -- {situacao, fonte, evento, data_evento, transp, alvo}
+  tem_comprovante boolean,               -- null = robô ainda não olhou
+  comprovante_path text,                 -- imagem no bucket "barrar" (pasta comprovantes/)
+  comprovante_msg text,
+  conferido_em    timestamptz,
+  status          text,                  -- cobrar / feito / nao_cobrar
+  status_msg      text,
+  status_em       timestamptz,
+  cobrado_em      timestamptz            -- "✓ OK, enviei" no quadrinho do WhatsApp
+);
+create table if not exists public.comprovante_info (
+  id integer primary key default 1 check (id = 1), arquivo text, linhas integer, enviado_por text, enviado_em timestamptz default now()
+);
+alter table public.comprovante_entrega enable row level security;
+alter table public.comprovante_info enable row level security;
+revoke all on public.comprovante_entrega, public.comprovante_info from anon;
+grant select, insert, update, delete on public.comprovante_entrega, public.comprovante_info to authenticated;
+drop policy if exists "logistica cuida" on public.comprovante_entrega;
+drop policy if exists "logistica cuida" on public.comprovante_info;
+create policy "logistica cuida" on public.comprovante_entrega for all to authenticated using ((select not public.e_sac())) with check ((select not public.e_sac()));
+create policy "logistica cuida" on public.comprovante_info for all to authenticated using ((select not public.e_sac())) with check ((select not public.e_sac()));
+
+create or replace function public.importar_comprovantes(linhas jsonb, arquivo text)
+returns integer language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin
+  if auth.uid() is null or public.e_sac() then raise exception 'Sem permissão.'; end if;
+  update public.comprovante_entrega set na_planilha = false where na_planilha is true;
+  insert into public.comprovante_entrega (nf, ticket, transp_pedido, status_intelipost, data_entrega, ticket_criado, na_planilha)
+  select x->>'nf', x->>'ticket', x->>'transp_pedido', x->>'status_intelipost', x->>'data_entrega', nullif(x->>'ticket_criado','')::timestamp, true
+  from jsonb_array_elements(linhas) x where coalesce(x->>'nf','') <> ''
+  on conflict (nf) do update set ticket = excluded.ticket, transp_pedido = excluded.transp_pedido, status_intelipost = excluded.status_intelipost,
+    data_entrega = excluded.data_entrega, ticket_criado = excluded.ticket_criado, na_planilha = true;
+  get diagnostics n = row_count;
+  insert into public.comprovante_info (id, arquivo, linhas, enviado_por, enviado_em) values (1, arquivo, n, auth.jwt() ->> 'email', now())
+  on conflict (id) do update set arquivo = excluded.arquivo, linhas = excluded.linhas, enviado_por = excluded.enviado_por, enviado_em = now();
+  return n;
+end $$;
+revoke all on function public.importar_comprovantes(jsonb, text) from public, anon;
+grant execute on function public.importar_comprovantes(jsonb, text) to authenticated;
+
+-- botão "Conferir agora" e envio da planilha: chama o robô (só lê o rastreio)
+create or replace function public.rodar_robo_comprovante()
+returns void language plpgsql security definer set search_path = public as $$
+declare tk text;
+begin
+  if auth.uid() is null or public.e_sac() then raise exception 'Sem permissão.'; end if;
+  begin select decrypted_secret into tk from vault.decrypted_secrets where name = 'github_robo_token' limit 1;
+  exception when others then tk := null; end;
+  if tk is null then raise exception 'Falta o token do robô no Supabase (github_robo_token).'; end if;
+  perform net.http_post(
+    url := 'https://api.github.com/repos/moraisbrendao/painel-consulta-datas/actions/workflows/robo-ssw.yml/dispatches',
+    headers := jsonb_build_object('Authorization', 'Bearer ' || tk, 'Accept', 'application/vnd.github+json',
+                                  'User-Agent', 'painel-preventivo', 'Content-Type', 'application/json'),
+    body := jsonb_build_object('ref', 'main', 'inputs', jsonb_build_object('modo', 'comprovante')));
+end $$;
+revoke all on function public.rodar_robo_comprovante() from public, anon;
+grant execute on function public.rodar_robo_comprovante() to authenticated;

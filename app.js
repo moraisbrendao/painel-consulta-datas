@@ -3841,7 +3841,7 @@ ${extra}
   $("ap-abas").addEventListener("click", (e) => { const b = e.target.closest("button[data-ap]"); if (!b) return;
     try { localStorage.setItem("painel.ap", b.dataset.ap); } catch (_) {}
     $("ap-abas").querySelectorAll("button").forEach((x) => { const at = x === b; x.classList.toggle("amarelo", at); x.classList.toggle("contorno", !at); });
-    $("ap-sec-data").hidden = b.dataset.ap !== "data"; $("ap-sec-troca").hidden = b.dataset.ap !== "troca"; $("ap-sec-ag").hidden = !["ag", "at"].includes(b.dataset.ap); $("ap-sec-dv").hidden = b.dataset.ap !== "dv"; $("ap-sec-oc").hidden = b.dataset.ap !== "oc"; { const pb = $("pagina-barrar"); if (b.dataset.ap === "barrar" && pb.parentElement === $("rp-barrar")) $("ap-sec-nl").after(pb); pb.hidden = b.dataset.ap !== "barrar"; } $("ap-sec-nl").hidden = b.dataset.ap !== "nl";
+    $("ap-sec-data").hidden = b.dataset.ap !== "data"; $("ap-sec-troca").hidden = b.dataset.ap !== "troca"; $("ap-sec-ag").hidden = !["ag", "at"].includes(b.dataset.ap); $("ap-sec-dv").hidden = b.dataset.ap !== "dv"; $("ap-sec-oc").hidden = b.dataset.ap !== "oc"; { const pb = $("pagina-barrar"); if (b.dataset.ap === "barrar" && pb.parentElement === $("rp-barrar")) $("ap-sec-nl").after(pb); pb.hidden = b.dataset.ap !== "barrar"; } $("ap-sec-nl").hidden = b.dataset.ap !== "nl"; $("ap-sec-comp").hidden = b.dataset.ap !== "comp"; if (b.dataset.ap === "comp" && window.__comp) window.__comp();
     if (b.dataset.ap === "oc") { const de = $("pagina-ocorrencias"), para = $("ap-sec-oc"); while (de.firstChild) para.appendChild(de.firstChild); desenharOcorrencias(); }   // Brenda 14/12: Ocorrências fica só dentro do Severino
     if (b.dataset.ap === "dv") desenharDivTP();
     if (b.dataset.ap === "troca") carregarTrocas();
