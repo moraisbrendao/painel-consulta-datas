@@ -348,7 +348,9 @@ if (MODO === "diag-comp") {   // Brenda 15/12: onde o SSW mostra o comprovante d
     if (det) { const d = await pagina("https://ssw.inf.br" + det.replace(/&amp;/g, "&")); await new Promise((ok) => setTimeout(ok, 2500));
       log("   detalhe: status", d.status, "· links:", [...new Set(tags(d.txt, /<a [^>]*>[^<]{0,40}|onclick=["'][^"']{0,160}["']|<img [^>]*>|<input type=.?(image|button)[^>]*>/gi).map(mas))].slice(0, 15).join(" | "));
       log("   palavras:", ["comprov", "canhot", "imagem", "foto", "digitaliz", "assinat", "recebedor"].map((w) => `${w}:${(d.txt.match(new RegExp(w, "gi")) || []).length}`).join(" "));
-      if (/comprov/i.test(d.txt)) { const i = d.txt.search(/<u>Comprovante/i); log("   html antes do rótulo:", mas(d.txt.slice(Math.max(0, i - 700), i + 60).replace(/\s+/g, " ")));
+      if (/comprov/i.test(d.txt)) { const i = d.txt.search(/<u>Comprovante/i); log("   html em volta do rótulo:", mas(d.txt.slice(Math.max(0, i - 500), i + 300).replace(/\s+/g, " ").replace(/<span class="color-blue font-weight-bold">[^<]*/g, "<span>…")));
+        log("   links da página toda:", [...new Set(tags(d.txt, /<a [^>]*>[^<]{0,30}|<img [^>]*>|onclick=["'][^"']{0,120}["']/gi).map(mas))].join(" | ").slice(0, 1500));
+        const ult = d.txt.lastIndexOf("tdresult"); log("   fim da tabela:", mas(d.txt.slice(ult - 200, ult + 900).replace(/\s+/g, " ").replace(/>[^<]{25,}</g, ">…<")));
         const scr = [...d.txt.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).filter((t) => /comprov|sswinfbr9|label|ssw9999|imagem|foto/i.test(t));
         scr.forEach((t, k) => [...t.matchAll(/.{0,200}(comprov|sswinfbr9|ssw9999|window\.open|location).{0,250}/gis)].slice(0, 6).forEach((m) => log(`   script ${k}:`, mas(m[0].replace(/\s+/g, " ")))));
         log("   scripts externos:", tags(d.txt, /<script[^>]+src=[^>]+>/gi).map(mas).join(" | ")); }
