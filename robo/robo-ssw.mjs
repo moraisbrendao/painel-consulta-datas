@@ -352,6 +352,10 @@ if (MODO === "diag-comp") {   // Brenda 15/12: onde o SSW mostra o comprovante d
         const scr = [...d.txt.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).filter((t) => /comprov|sswinfbr9|label|ssw9999|imagem|foto/i.test(t));
         scr.forEach((t, k) => [...t.matchAll(/.{0,200}(comprov|sswinfbr9|ssw9999|window\.open|location).{0,250}/gis)].slice(0, 6).forEach((m) => log(`   script ${k}:`, mas(m[0].replace(/\s+/g, " ")))));
         log("   scripts externos:", tags(d.txt, /<script[^>]+src=[^>]+>/gi).map(mas).join(" | ")); }
+      if (/comprov/i.test(d.txt) && !globalThis.__jsVisto) { globalThis.__jsVisto = 1;
+        for (const src of ["/scripts/ssw/SSWDetalhado.js", "/scripts/rastreamento9.js", "/scripts/rastreamento.js"]) { const j = await pagina("https://ssw.inf.br" + src).catch(() => null); if (!j) continue;
+          log(`   JS ${src}: status ${j.status}, ${j.txt.length} chars`);
+          [...j.txt.matchAll(/.{0,300}(comprov|sswinfbr9|canhot|imagem).{0,400}/gis)].slice(0, 8).forEach((m) => log("     ·", m[0].replace(/\s+/g, " ").slice(0, 700))); } }
       const ctx = [...d.txt.matchAll(/.{0,120}(comprov|canhot|digitaliz).{0,160}/gis)].map((m) => mas(m[0].replace(/\s+/g, " "))).slice(0, 4); if (ctx.length) log("   em volta:", ctx.join(" || ")); }
   }
 }
