@@ -348,6 +348,10 @@ if (MODO === "diag-comp") {   // Brenda 15/12: onde o SSW mostra o comprovante d
     if (det) { const d = await pagina("https://ssw.inf.br" + det.replace(/&amp;/g, "&")); await new Promise((ok) => setTimeout(ok, 2500));
       log("   detalhe: status", d.status, "· links:", [...new Set(tags(d.txt, /<a [^>]*>[^<]{0,40}|onclick=["'][^"']{0,160}["']|<img [^>]*>|<input type=.?(image|button)[^>]*>/gi).map(mas))].slice(0, 15).join(" | "));
       log("   palavras:", ["comprov", "canhot", "imagem", "foto", "digitaliz", "assinat", "recebedor"].map((w) => `${w}:${(d.txt.match(new RegExp(w, "gi")) || []).length}`).join(" "));
+      if (/comprov/i.test(d.txt)) { const i = d.txt.search(/<u>Comprovante/i); log("   html antes do rótulo:", mas(d.txt.slice(Math.max(0, i - 700), i + 60).replace(/\s+/g, " ")));
+        const scr = [...d.txt.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).filter((t) => /comprov|sswinfbr9|label|ssw9999|imagem|foto/i.test(t));
+        scr.forEach((t, k) => [...t.matchAll(/.{0,200}(comprov|sswinfbr9|ssw9999|window\.open|location).{0,250}/gis)].slice(0, 6).forEach((m) => log(`   script ${k}:`, mas(m[0].replace(/\s+/g, " ")))));
+        log("   scripts externos:", tags(d.txt, /<script[^>]+src=[^>]+>/gi).map(mas).join(" | ")); }
       const ctx = [...d.txt.matchAll(/.{0,120}(comprov|canhot|digitaliz).{0,160}/gis)].map((m) => mas(m[0].replace(/\s+/g, " "))).slice(0, 4); if (ctx.length) log("   em volta:", ctx.join(" || ")); }
   }
 }
