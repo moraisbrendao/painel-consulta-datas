@@ -15,8 +15,8 @@ import { entrarSupabase, pegarIntelipost, resultadoIntelipost, lerEstado, gravar
 const MODO = (process.env.MODO || "diag").toLowerCase();
 // !! Brenda 10/12 17:53: PAUSA GERAL. Nenhum robô altera dados na Intelipost (nem login para manter sessão) até nova ordem.
 // Brenda 15/12 07:52: libera SÓ a Nova previsão de entrega (modo real = fila do botão, manter = sessão viva, diag/dryrun). Troca de notas, ajuste de transportadora e o resto continuam pausados.
-export const SO_PREVISAO = true;
-export const PAUSA_INTELIPOST = !/^(real|manter|dryrun|diag)$/.test(MODO);
+export const SO_PREVISAO = false;   // Brenda 15/12 11:39: liberados todos os robôs que não agem no 360 nem no portal
+export const PAUSA_INTELIPOST = false;   // Brenda 15/12: Intelipost liberada (o 360 continua pausado: PAUSA_360)
 if (PAUSA_INTELIPOST) { console.log(`Modo ${MODO}: robô da Intelipost pausado até nova ordem (Brenda 10/12). Nada foi alterado.`); process.exit(0); }
 const BASE = (process.env.INTELIPOST_URL || "https://secure.intelipost.com.br").replace(/\/$/, "");
 const LIMITE = Number(process.env.LIMITE || 100);

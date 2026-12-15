@@ -7,8 +7,8 @@
   const CFG = window.PAINEL_CONFIG;
   const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY); window.__sb = sb;
   // Brenda 14/12: Severino voltou só como visão dos relatórios; NENHUM robô de ticket/Intelipost/portal pode ser chamado pelo painel
-  { const SEM_ROBO = /^(pedir_robo_troca|rodar_robo_(aguardando.*|ajuste_tp|at|debitos|faltas|naoloc|repopre.*))$/, rpc0 = sb.rpc.bind(sb);
-    sb.rpc = (n, ...a) => SEM_ROBO.test(n) ? Promise.resolve({ data: null, error: { message: "robô pausado: faça manualmente no portal (Brenda 14/12)" } }) : rpc0(n, ...a); }
+  { const SEM_ROBO = /^rodar_robo_(aguardando.*|at|debitos|faltas|repopre.*)$/, rpc0 = sb.rpc.bind(sb);
+    sb.rpc = (n, ...a) => SEM_ROBO.test(n) ? Promise.resolve({ data: null, error: { message: "robô pausado: ele age no 360/portal, faça manualmente (Brenda 15/12)" } }) : rpc0(n, ...a); }
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmt = (n) => Number(n || 0).toLocaleString("pt-BR");
@@ -219,7 +219,7 @@
   // Também avisa se a base do dia não chegou (PC desligado, robô não rodou).
   let pbiCodEnviado = "";
   let pbiFechado = (() => { try { return localStorage.getItem("painel.pbiFechado") || ""; } catch (_) { return ""; } })();
-  const PBI_PAUSA = true; // Brenda 07/12: robô do Power BI parado, sem aviso de "base não chegou"
+  const PBI_PAUSA = false; // Brenda 07/12: robô do Power BI parado, sem aviso de "base não chegou"
   async function checarPowerBI() {
     if (perfil === "sac" || PBI_PAUSA) { const a = document.getElementById("pbi-aviso"); if (a) a.hidden = true; return; }
     const [r, i] = await Promise.all([sb.from("robo_estado").select("valor").eq("nome", "powerbi").limit(1), sb.from("base_info").select("enviado_em").limit(1)]);
@@ -4554,7 +4554,7 @@ ${extra}
     // Brenda 14/12: Barrar entrega volta ao menu (robô só confere; ela faz no portal e no 360) → abre Severino só com a aba do Barrar
     const soBarrar = false;
     if (pag === "ocorrencias") { pag = "alterar"; try { localStorage.setItem("painel.ap", "oc"); } catch (_) {} setTimeout(() => { const b = document.querySelector('#ap-abas [data-ap="oc"]'); if (b) b.click(); }, 300); }   // Brenda 14/12: Ocorrências só dentro do Severino
-    if (["debitos", "at", "divtp"].includes(pag)) pag = "preventivo";   // Brenda 14/12: Severino voltou (só visão, sem robô)   // Brenda 14/12: Ocorrências voltou ao menu (só template, sem robô)
+    if (["debitos", "at"].includes(pag)) pag = "preventivo";   // Brenda 14/12: Severino voltou (só visão, sem robô)   // Brenda 14/12: Ocorrências voltou ao menu (só template, sem robô)
       // Brenda 10/12: telas dos robôs fora do E-loggia (robôs pausados)
     if (pag === "retornos") pag = "preventivo";   // Cobrança do dia saiu do menu (Brenda 23/11)
     if (pag === "responsaveis") { pag = "preventivo"; setTimeout(abrirRespPrev, 100); }
