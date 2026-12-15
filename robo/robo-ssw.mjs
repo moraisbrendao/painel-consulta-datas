@@ -332,7 +332,10 @@ if (MODO === "diag-st") {
 }
 if (MODO === "diag-comp") {   // Brenda 15/12: onde o SSW mostra o comprovante de entrega (canhoto)? Só estrutura mascarada (sem números, nomes ou links completos)
   await entrarSupabase();
-  const L = await chamar("conferencia_ssw?select=nf,transportadora,detalhe&situacao=eq.entregue&order=consultado_em.desc&limit=400");
+  let L = await chamar("conferencia_ssw?select=nf,transportadora,situacao&situacao=ilike.*entreg*&order=consultado_em.desc&limit=400").catch((e) => { log("conferencia:", e.message.slice(0, 100)); return []; });
+  const B = await chamar("barrar_entrega?select=nf,transp_pedido,rastreio&rastreio->>fonte=eq.SSW&rastreio->>situacao=eq.entregue&limit=200").catch((e) => { log("barrar:", e.message.slice(0, 100)); return []; });
+  L = L.concat(B.map((b) => ({ nf: b.nf, transportadora: (b.rastreio || {}).alvo || b.transp_pedido })));
+  log("notas entregues para olhar:", L.length);
   const vistos = new Map(); for (const l of L) { const k = String(l.transportadora || "").split(/\s+/)[0].toUpperCase(); if (!vistos.has(k)) vistos.set(k, l); if (vistos.size >= 8) break; }
   const mas = (t) => String(t).replace(/\d/g, "9").replace(/([?&][a-z_]+=)[^&'"\s)]{6,}/gi, "$1…").slice(0, 220);
   for (const [k, l] of vistos) {
