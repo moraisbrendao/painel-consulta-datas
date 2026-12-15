@@ -334,7 +334,7 @@ if (MODO === "diag-comp2") {   // quantas notas entregues têm o link "Comprovan
   await entrarSupabase();
   const B = await chamar("barrar_entrega?select=nf,transp_pedido,rastreio&rastreio->>fonte=eq.SSW&rastreio->>situacao=eq.entregue&limit=60").catch(() => []);
   const C = await chamar("conferencia_ssw?select=nf,transportadora&situacao=ilike.*entreg*&order=consultado_em.desc&limit=60").catch(() => []);
-  const L = B.map((b) => ({ nf: b.nf, transportadora: (b.rastreio || {}).alvo || b.transp_pedido })).concat(C).slice(0, 70);
+  const L = B.map((b) => ({ nf: b.nf, transportadora: (b.rastreio || {}).alvo || b.transp_pedido })).concat(C).filter((l) => /flog|aceville|trans\s*sua|sua\s*log|\bjs\b/i.test(l.transportadora || "")).slice(0, 8);
   const cont = {};
   for (const l of L) {
     const k = String(l.transportadora || "").split(/\s+/)[0].toUpperCase();
@@ -346,7 +346,7 @@ if (MODO === "diag-comp2") {   // quantas notas entregues têm o link "Comprovan
     const lk = (d.txt.match(/<a [^>]*href=['"]([^'"]+)['"][^>]*>\s*(?:<u>)?\s*Comprovante/i) || [])[1];
     const rot = /<label[^>]*>\s*<u>\s*Comprovante/i.test(d.txt);
     let tipo = "";
-    if (lk) { const r = await fetch(lk.startsWith("http") ? lk : "https://ssw.inf.br" + lk).catch(() => null); await new Promise((ok) => setTimeout(ok, 2000));
+    if (lk) { const u = (lk.startsWith("http") ? lk : "https://ssw.inf.br" + lk).replace(/&amp;/g, "&"); const r = await fetch(u, { redirect: "follow", headers: { "User-Agent": "Mozilla/5.0", Referer: "https://ssw.inf.br" + det.replace(/&amp;/g, "&") } }).catch((e) => { tipo = "erro " + String(e.message).slice(0, 80); return null; }); await new Promise((ok) => setTimeout(ok, 2000));
       if (r) { const b = Buffer.from(await r.arrayBuffer()); tipo = `${r.status} ${r.headers.get("content-type")} ${Math.round(b.length / 1024)}KB`;
         if (/html/i.test(r.headers.get("content-type") || "")) { const t = b.toString("latin1"); tipo += " · " + [...new Set(tags(t, /<img [^>]*>|<a [^>]*>[^<]{0,20}|<iframe[^>]*>|<embed[^>]*>|<object[^>]*>/gi).map((x) => x.replace(/\d/g, "9").replace(/(=["']?)[^"'\s>]{20,}/g, "$1…")))].slice(0, 6).join(" | "); } } }
     const kk = `${k}: ${lk ? "LINK" : rot ? "rótulo sem link" : "nada"}`; cont[kk] = (cont[kk] || 0) + 1;
