@@ -330,6 +330,30 @@ if (MODO === "diag-st") {
   }
   Object.entries(resumo).forEach(([k, v]) => log("  ", v, "×", k));
 }
+if (MODO === "diag-comp2") {   // quantas notas entregues têm o link "Comprovante" ativo e o que ele devolve (só contagens e tipo do arquivo)
+  await entrarSupabase();
+  const B = await chamar("barrar_entrega?select=nf,transp_pedido,rastreio&rastreio->>fonte=eq.SSW&rastreio->>situacao=eq.entregue&limit=60").catch(() => []);
+  const C = await chamar("conferencia_ssw?select=nf,transportadora&situacao=ilike.*entreg*&order=consultado_em.desc&limit=60").catch(() => []);
+  const L = B.map((b) => ({ nf: b.nf, transportadora: (b.rastreio || {}).alvo || b.transp_pedido })).concat(C).slice(0, 70);
+  const cont = {};
+  for (const l of L) {
+    const k = String(l.transportadora || "").split(/\s+/)[0].toUpperCase();
+    const [num, ser] = String(l.nf).split("-"); const c = cnpjDaSerie(ser); if (!c) continue;
+    const pg = await pagina("https://ssw.inf.br/2/resultSSW", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ cnpj: c, NR: num.trim(), chave: chaveDe(l.transportadora) || "" }).toString() });
+    await new Promise((ok) => setTimeout(ok, 2500));
+    const det = (pg.txt.match(/opx\('(\/2\/ssw_SSWDetalhado\?[^']+)'\)/) || [])[1]; if (!det) { cont[k + " sem detalhe"] = (cont[k + " sem detalhe"] || 0) + 1; continue; }
+    const d = await pagina("https://ssw.inf.br" + det.replace(/&amp;/g, "&")); await new Promise((ok) => setTimeout(ok, 2500));
+    const lk = (d.txt.match(/<a [^>]*href=['"]([^'"]+)['"][^>]*>\s*(?:<u>)?\s*Comprovante/i) || [])[1];
+    const rot = /<label[^>]*>\s*<u>\s*Comprovante/i.test(d.txt);
+    let tipo = "";
+    if (lk) { const r = await fetch(lk.startsWith("http") ? lk : "https://ssw.inf.br" + lk).catch(() => null); await new Promise((ok) => setTimeout(ok, 2000));
+      if (r) { const b = Buffer.from(await r.arrayBuffer()); tipo = `${r.status} ${r.headers.get("content-type")} ${Math.round(b.length / 1024)}KB`;
+        if (/html/i.test(r.headers.get("content-type") || "")) { const t = b.toString("latin1"); tipo += " · " + [...new Set(tags(t, /<img [^>]*>|<a [^>]*>[^<]{0,20}|<iframe[^>]*>|<embed[^>]*>|<object[^>]*>/gi).map((x) => x.replace(/\d/g, "9").replace(/(=["']?)[^"'\s>]{20,}/g, "$1…")))].slice(0, 6).join(" | "); } } }
+    const kk = `${k}: ${lk ? "LINK" : rot ? "rótulo sem link" : "nada"}`; cont[kk] = (cont[kk] || 0) + 1;
+    if (lk) log("  ", k, "link →", tipo.slice(0, 400));
+  }
+  Object.entries(cont).sort().forEach(([k, v]) => log("  ", v, "×", k));
+}
 if (MODO === "diag-comp") {   // Brenda 15/12: onde o SSW mostra o comprovante de entrega (canhoto)? Só estrutura mascarada (sem números, nomes ou links completos)
   await entrarSupabase();
   let L = await chamar("conferencia_ssw?select=nf,transportadora,situacao&situacao=ilike.*entreg*&order=consultado_em.desc&limit=400").catch((e) => { log("conferencia:", e.message.slice(0, 100)); return []; });
