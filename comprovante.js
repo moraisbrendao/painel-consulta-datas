@@ -130,7 +130,7 @@
       const { data, error } = await sb().rpc("importar_comprovantes", { linhas: [...mp.values()], arquivo: arq.name });
       if (error) throw new Error(/importar_comprovantes|function/i.test(error.message) ? "Rode a parte 129 no Supabase." : error.message);
       toast(`${data} nota(s) carregadas. O robô já foi chamado para olhar o rastreio.`);
-      await sb().rpc("rodar_robo_comprovante").catch(() => {});
+      await sb().rpc("rodar_robo_comprovante").then(() => {}, () => {});
       card = "todos"; await carregar();
     } catch (err) { toast("Não consegui ler a planilha: " + (err.message || err), true); }
   });
