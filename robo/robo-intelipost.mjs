@@ -14,7 +14,9 @@ import { entrarSupabase, pegarIntelipost, resultadoIntelipost, lerEstado, gravar
 
 const MODO = (process.env.MODO || "diag").toLowerCase();
 // !! Brenda 10/12 17:53: PAUSA GERAL. Nenhum robô altera dados na Intelipost (nem login para manter sessão) até nova ordem.
-export const PAUSA_INTELIPOST = true;
+// Brenda 15/12 07:52: libera SÓ a Nova previsão de entrega (modo real = fila do botão, manter = sessão viva, diag/dryrun). Troca de notas, ajuste de transportadora e o resto continuam pausados.
+export const SO_PREVISAO = true;
+export const PAUSA_INTELIPOST = !/^(real|manter|dryrun|diag)$/.test(MODO);
 if (PAUSA_INTELIPOST) { console.log(`Modo ${MODO}: robô da Intelipost pausado até nova ordem (Brenda 10/12). Nada foi alterado.`); process.exit(0); }
 const BASE = (process.env.INTELIPOST_URL || "https://secure.intelipost.com.br").replace(/\/$/, "");
 const LIMITE = Number(process.env.LIMITE || 100);
@@ -1295,7 +1297,7 @@ try {
     // troca de notas: cada ticket já diz se é teste ou real (quem pediu no painel escolheu)
     // Brenda 07/12: 360 pausado → troca de notas fica na fila (sem mexer na Intelipost nem no 360) até liberar
     // Brenda 08/12: com o 360 pausado o robô faz TODO o ajuste na Intelipost e deixa o print no painel; a ação no ticket do 360 é dela
-    const trocas = await pegarTroca(20).catch((e) => { log("Troca de notas:", e.message.split("\n")[0]); return []; });
+    const trocas = SO_PREVISAO ? [] : await pegarTroca(20).catch((e) => { log("Troca de notas:", e.message.split("\n")[0]); return []; });
     if (trocas.length) log(`${trocas.length} troca(s) de nota na passagem.`);
     let tOk = 0, tErro = 0, multi = null;
     for (const job of trocas) {

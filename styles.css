@@ -2114,7 +2114,7 @@ body.fundo-escuro #rp-barrar .titulo-pagina .sub b, body.fundo-escuro #rp-chamad
 .br-img:hover { box-shadow: 0 0 0 3px #f5c542; }
 .br-img.br-copiada { box-shadow: 0 0 0 3px #16a34a; }
 /* Brenda 14/12: Severino só visão — botões que chamam robô escondidos */
-#nl-rodar, #ap-rodar, #ap-enviar, #dv-ajtp-todos, [data-robo-troca], #ag-rodar, #br-portal { display: none !important; }
+#nl-rodar, #dv-ajtp-todos, [data-robo-troca], #ag-rodar, #br-portal { display: none !important; }
 /* Conferência SSW › consultar NF entregue/cancelada (Brenda 14/12) */
 .fc-form { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 14px; }
 .fc-form input { flex: 0 1 280px; padding: 6px 8px; border: 1px solid #d6dbe6; border-radius: 6px; font: inherit; }

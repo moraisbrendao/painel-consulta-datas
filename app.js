@@ -7,7 +7,7 @@
   const CFG = window.PAINEL_CONFIG;
   const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY); window.__sb = sb;
   // Brenda 14/12: Severino voltou só como visão dos relatórios; NENHUM robô de ticket/Intelipost/portal pode ser chamado pelo painel
-  { const SEM_ROBO = /^(pedir_robo_troca|rodar_robo_(aguardando.*|ajuste_tp|at|debitos|faltas|intelipost|naoloc|repopre.*))$/, rpc0 = sb.rpc.bind(sb);
+  { const SEM_ROBO = /^(pedir_robo_troca|rodar_robo_(aguardando.*|ajuste_tp|at|debitos|faltas|naoloc|repopre.*))$/, rpc0 = sb.rpc.bind(sb);
     sb.rpc = (n, ...a) => SEM_ROBO.test(n) ? Promise.resolve({ data: null, error: { message: "robô pausado: faça manualmente no portal (Brenda 14/12)" } }) : rpc0(n, ...a); }
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
