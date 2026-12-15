@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=633">
+  <link rel="stylesheet" href="styles.css?v=634">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -1967,6 +1967,9 @@
           <button class="kpi vermelho" data-ag="insucesso"><span class="kpi-rot">Insucesso na entrega</span><b class="kpi-num"></b><small>vão para Ocorrências</small><i>↗</i></button>
           <button class="kpi roxo" data-ag="semsaida" title="NF nova sem data de saída do Promob no detalhamento de tickets (abas Reposições e Assistência Técnica). Atualiza quando você sobe o detalhamento."><span class="kpi-rot">Sem saída da expedição</span><b class="kpi-num"></b><small>NF nova ainda sem saída no Promob</small><i>↗</i></button>
           <button class="kpi laranja" data-ag="conferir"><span class="kpi-rot">Conferir à mão</span><b class="kpi-num"></b><small>sem NF nova, sem rastreio ou erro</small><i>↗</i></button>
+          <button class="kpi verde" data-ag="entregue" title="Entregue no rastreio: dar a baixa no 360 (Nota entregue? → Sim) e clicar ✓ Fiz no 360"><span class="kpi-rot">Entregues no rastreio</span><b class="kpi-num"></b><small>dar a baixa à mão no 360</small><i>↗</i></button>
+          <button class="kpi vermelho" data-ag="devolvido"><span class="kpi-rot">Em devolução</span><b class="kpi-num"></b><small>rastreio diz devolução</small><i>↗</i></button>
+          <button class="kpi" data-ag="cancelado"><span class="kpi-rot">Cancelados</span><b class="kpi-num"></b><small>rastreio diz cancelado</small><i>↗</i></button>
           <button class="kpi verde" data-ag="baixa"><span class="kpi-rot">Entregues · baixa feita</span><b class="kpi-num"></b><small>Nota entregue → Sim</small><i>↗</i></button>
           <button class="kpi" data-ag="robo"><span class="kpi-rot">Aguardando o robô</span><b class="kpi-num"></b><small>ainda não olhados</small><i>↗</i></button>
           <button class="kpi" data-ag="todos"><span class="kpi-rot">Todos</span><b class="kpi-num"></b><small>do último relatório</small><i>↗</i></button>
@@ -2107,40 +2110,40 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=633"></script>
-  <script src="mapa-brasil.js?v=633"></script>
-  <script src="cidades-br.js?v=633"></script>
-  <script src="transp-analises.js?v=633"></script>
-  <script src="vence-hoje.js?v=633"></script>
-  <script src="colunas.js?v=633"></script>
-  <script src="reclame.js?v=633"></script>
-  <script src="debitos.js?v=633"></script>
-  <script src="atraso10.js?v=633"></script>
-  <script src="troca-notas.js?v=633"></script>
-  <script src="app.js?v=633"></script>
-  <script src="ordenar.js?v=633"></script>
-  <script src="menu.js?v=633"></script>
-  <script src="ajuda.js?v=633"></script>
-  <script src="documentos.js?v=633"></script>
-  <script src="barrar.js?v=633"></script>
-  <script src="naoloc.js?v=633"></script>
-  <script src="faltas.js?v=633"></script>
-  <script src="repopre.js?v=633"></script>
-  <script src="at.js?v=633"></script>
-  <script src="motor.js?v=633"></script>
-  <script src="retornos-semana.js?v=633"></script>
-  <script src="links.js?v=633"></script>
-  <script src="retlink.js?v=633"></script>
-  <script src="linksrast.js?v=633"></script>
-  <script src="integracoes.js?v=633"></script>
-  <script src="cobranca-massa.js?v=633"></script>
-  <script src="gargalos.js?v=633"></script>
-  <script src="filas.js?v=633"></script>
-  <script src="repo360.js?v=633"></script>
-  <script src="filtros.js?v=633"></script>
-  <script src="alerta-link.js?v=633"></script>
-  <script src="chamados.js?v=633"></script>
-  <script src="comprovante.js?v=633"></script>
-  <script src="fechados.js?v=633"></script>
+  <script src="config.js?v=634"></script>
+  <script src="mapa-brasil.js?v=634"></script>
+  <script src="cidades-br.js?v=634"></script>
+  <script src="transp-analises.js?v=634"></script>
+  <script src="vence-hoje.js?v=634"></script>
+  <script src="colunas.js?v=634"></script>
+  <script src="reclame.js?v=634"></script>
+  <script src="debitos.js?v=634"></script>
+  <script src="atraso10.js?v=634"></script>
+  <script src="troca-notas.js?v=634"></script>
+  <script src="app.js?v=634"></script>
+  <script src="ordenar.js?v=634"></script>
+  <script src="menu.js?v=634"></script>
+  <script src="ajuda.js?v=634"></script>
+  <script src="documentos.js?v=634"></script>
+  <script src="barrar.js?v=634"></script>
+  <script src="naoloc.js?v=634"></script>
+  <script src="faltas.js?v=634"></script>
+  <script src="repopre.js?v=634"></script>
+  <script src="at.js?v=634"></script>
+  <script src="motor.js?v=634"></script>
+  <script src="retornos-semana.js?v=634"></script>
+  <script src="links.js?v=634"></script>
+  <script src="retlink.js?v=634"></script>
+  <script src="linksrast.js?v=634"></script>
+  <script src="integracoes.js?v=634"></script>
+  <script src="cobranca-massa.js?v=634"></script>
+  <script src="gargalos.js?v=634"></script>
+  <script src="filas.js?v=634"></script>
+  <script src="repo360.js?v=634"></script>
+  <script src="filtros.js?v=634"></script>
+  <script src="alerta-link.js?v=634"></script>
+  <script src="chamados.js?v=634"></script>
+  <script src="comprovante.js?v=634"></script>
+  <script src="fechados.js?v=634"></script>
 </body>
 </html>

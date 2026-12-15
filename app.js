@@ -7,7 +7,7 @@
   const CFG = window.PAINEL_CONFIG;
   const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY); window.__sb = sb;
   // Brenda 14/12: Severino voltou só como visão dos relatórios; NENHUM robô de ticket/Intelipost/portal pode ser chamado pelo painel
-  { const SEM_ROBO = /^rodar_robo_(aguardando.*|at|debitos|faltas|repopre.*)$/, rpc0 = sb.rpc.bind(sb);
+  { const SEM_ROBO = /^rodar_robo_(debitos|faltas|repopre.*)$/, rpc0 = sb.rpc.bind(sb);
     sb.rpc = (n, ...a) => SEM_ROBO.test(n) ? Promise.resolve({ data: null, error: { message: "robô pausado: ele age no 360/portal, faça manualmente (Brenda 15/12)" } }) : rpc0(n, ...a); }
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -4114,8 +4114,17 @@ ${extra}
   let agSaida = new Map();
   // NF nova sem data de saída do Promob no detalhamento de tickets (abas Reposições / Assistência Técnica): ainda não saiu da expedição
   const agSemSaida = (t) => { const x = agSaida.get(String(t.ticket)); return !!(x && !x.data_saida); };
+  const AG_SEM360 = true;   // Brenda 15/12: robô não entra no 360 → só confere o rastreio; a baixa ("Nota entregue?") é feita à mão
+  const AG_DEVOL = /DEVOLU|RETORN\w* (AO|PARA O) REMETENTE|SEGREGAD/, AG_CANC = /CANCELAD/;
   function agGrupo(t) {
     if (t.baixa_status === "feita") return "baixa";
+    if (AG_SEM360) {
+      if (t.baixa_status === "conferir" || t.baixa_status === "erro") return "conferir";
+      if (t.situacao === "entregue" || t.manual_entregue) return "entregue";
+      const ev = norm(t.ultimo_evento || "").toUpperCase();
+      if (AG_CANC.test(ev)) return "cancelado";
+      if (AG_DEVOL.test(ev)) return "devolvido";
+    }
     if (t.manual_entregue) return "robo";   // marcada à mão como entregue: o robô dá a baixa
     if (t.situacao !== "entregue" && !t.insucesso && agSemSaida(t)) return "semsaida";
     if (t.baixa_status === "conferir" || t.baixa_status === "erro") return "conferir";
@@ -4124,7 +4133,7 @@ ${extra}
     if (t.situacao === "nao entregue" || t.situacao === "sem cte") return "tratar";
     return "conferir";
   }
-  const AG_NOME = { tratar: "Não entregues — para tratar", insucesso: "Insucesso na entrega (vão para Ocorrências)", conferir: "Conferir à mão", semsaida: "Sem saída da expedição (NF nova sem data de saída no Promob)", baixa: "Entregues · baixa feita", robo: "Aguardando o robô", todos: "Todos" };
+  const AG_NOME = { tratar: "Não entregues — para tratar", insucesso: "Insucesso na entrega (vão para Ocorrências)", conferir: "Conferir à mão", semsaida: "Sem saída da expedição (NF nova sem data de saída no Promob)", baixa: "Entregues · baixa feita", entregue: "Entregues no rastreio · dar a baixa à mão no 360", devolvido: "Em devolução no rastreio", cancelado: "Cancelados no rastreio", robo: "Aguardando o robô", todos: "Todos" };
   // mesmo botão da Conferência SSW: abre o rastreio da NF nova (no site de quem achou a nota, se o robô achou em outro)
   function agBotao(t) {
     if (!t.nf_nova) return "";
@@ -4161,6 +4170,8 @@ ${extra}
       if (notasNaFila().has(n.nf + "-" + n.serie)) return `<span class="chip azul">No robô do portal</span>`;
       return `<span class="chip ambar">Pronta em Ocorrências</span><div class="s">falta mandar para o robô</div>`;
     }
+    if (AG_SEM360 && agGrupo(t) === "entregue") { const pa = t.detalhe && t.detalhe.print_arq;
+      return `${pa ? `<img class="ag-print" data-ag-print="${esc(pa)}" alt="print do rastreio" title="Clique para abrir o print do rastreio">` : ""}<div class="s">Dar a baixa no 360 (Nota entregue? → Sim)${pa ? " com o print" : ""}</div><button class="btn mini verde" data-ag-fiz="${esc(t.ticket)}">✓ Fiz no 360</button>`; }
     if (t.manual_entregue) return `<span class="chip verde">✓ Marcado como entregue</span><div class="s">marcado por ${esc(String(t.manual_por || "").split("@")[0])} · o robô dá a baixa</div><button class="link" data-ag-desmarca="${esc(t.ticket)}">desfazer</button>`;
     if (t.baixa_status === "teste") return `<span class="chip cinza">Testado (Cancelar)</span>${q}`;
     if (t.baixa_status === "conferir") return `<span class="chip ambar">Conferir</span><div class="s">${esc(t.baixa_msg || "")}</div>`;
@@ -4235,14 +4246,25 @@ ${extra}
         <td>${esc(t.tipo || "")}${t.tipo_reposicao ? `<div class="s">${esc(t.tipo_reposicao)}</div>` : ""}</td>
         <td class="mono">${(() => { const pi = pedidoIntelipost(t); return pi ? `${esc(pi)}${pi !== t.pedido && t.pedido ? `<div class="s">marketplace ${esc(t.pedido)}</div>` : ""}` : esc(t.pedido || ""); })()}<div class="s">NF antiga ${esc(t.nf_original || "—")}</div></td>
         <td>${t.nf_nova ? `<b>${esc(t.nf_nova)}</b>${t.nf_emitida_em ? `<div class="s">emitida ${br(t.nf_emitida_em)}</div>` : ""}${(() => { const sx = agSaida.get(String(t.ticket)); return sx && sx.data_saida ? `<div class="s txt-verde">saída ${br(String(sx.data_saida).slice(0, 10))}</div>` : ""; })()}` : "—"}</td>
-        <td>${esc(agTransp(t))}</td><td>${agStatus(t)}${agBotao(t)}</td><td>${agRobo(t)}${t.baixa_status !== "feita" && !t.manual_entregue ? `<div class="ag-ent" data-ag-ent-box="${esc(t.ticket)}"><button class="btn mini contorno" data-ag-ent="${esc(t.ticket)}" title="Conferi que foi entregue: o robô dá a baixa no ticket (Nota entregue? → Sim)">✓ Foi entregue</button></div>` : ""}</td>
+        <td>${esc(agTransp(t))}</td><td>${agStatus(t)}${agBotao(t)}</td><td>${agRobo(t)}${!AG_SEM360 && t.baixa_status !== "feita" && !t.manual_entregue ? `<div class="ag-ent" data-ag-ent-box="${esc(t.ticket)}"><button class="btn mini contorno" data-ag-ent="${esc(t.ticket)}" title="Conferi que foi entregue: o robô dá a baixa no ticket (Nota entregue? → Sim)">✓ Foi entregue</button></div>` : ""}</td>
         <td class="col-obs"><input data-ag-obs="${esc(t.ticket)}" value="${esc(o ? o.observacao : "")}" placeholder="O que foi feito…" maxlength="1000"><div class="s quem">${o ? esc((o.atualizado_por || "").split("@")[0]) + " · " + new Date(o.atualizado_em).toLocaleDateString("pt-BR") : ""}</div></td></tr>`;
     }).join("") + (L.length > 500 ? `<tr><td colspan="8" class="s">Mostrando 500 de ${fmt(L.length)} — use a busca ou baixe o Excel.</td></tr>` : "");
     $("ag-vazio").hidden = L.length > 0;
+    document.querySelectorAll("#ag-linhas img[data-ag-print]").forEach(async (im) => { const k = im.dataset.agPrint;
+      if (!agPrintUrl.has(k)) { const r = await sb.storage.from("barrar").createSignedUrl(k, 3600).catch(() => null); agPrintUrl.set(k, (r && r.data && r.data.signedUrl) || ""); }
+      if (agPrintUrl.get(k)) im.src = agPrintUrl.get(k); else im.remove(); });
   }
+  const agPrintUrl = new Map();
   $("ag-cards").addEventListener("click", (e) => { const b = e.target.closest("[data-ag]"); if (!b) return; agCard = b.dataset.ag; desenharAguardando(); });
   $("ag-busca").addEventListener("input", (e) => { agBusca = e.target.value; desenharAguardando(); });
   $("ag-linhas").addEventListener("click", async (e) => {
+    const im = e.target.closest("img[data-ag-print]"); if (im && im.src) return window.open(im.src, "_blank", "noopener");
+    const fz = e.target.closest("[data-ag-fiz]");
+    if (fz) { const tk = fz.dataset.agFiz, msg = `Baixa feita à mão no 360 por ${String(meuEmail() || "").split("@")[0]}`;
+      const { error } = await sb.rpc("gravar_aguardando", { linhas: [{ ticket: tk, baixa_status: "feita", baixa_msg: msg }] });
+      if (error) return toast("Não salvou: " + error.message, true);
+      const t = agLista.find((x) => x.ticket === tk); if (t) Object.assign(t, { baixa_status: "feita", baixa_msg: msg, baixa_em: new Date().toISOString() });
+      toast("Marcado: baixa feita no 360."); return desenharAguardando(); }
     const be = e.target.closest("[data-ag-ent]");
     const ok = be, dz = e.target.closest("[data-ag-desmarca]");
     if (ok || dz) {

@@ -2132,3 +2132,6 @@ body.fundo-escuro #rp-barrar .titulo-pagina .sub b, body.fundo-escuro #rp-chamad
 #vh .vh-ret { margin: 5px 0; font-size: 13px; }
 #vh .vh-lista { max-height: 460px; overflow: auto; } #vh .vh-lista tr.clicavel { cursor: pointer; }
 #vh .txt-verm { color: #c2262a; }
+
+/* Fila Aguardando sem 360 (Brenda 15/12): print do rastreio na tela */
+#ag-linhas img.ag-print { max-width: 160px; max-height: 110px; border: 1px solid var(--borda, #ddd); border-radius: 4px; cursor: zoom-in; display: block; margin-bottom: 4px; }

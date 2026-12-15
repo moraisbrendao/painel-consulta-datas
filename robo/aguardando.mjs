@@ -6,7 +6,10 @@
 // 4) insucesso na entrega (ausente, endereço não localizado, mudou-se, recusa, fechado) fica marcado para a aba Ocorrências.
 // Registro público (Actions): só contagens. Nunca ticket, NF, nome, endereço ou o print (o print fica no runner e some no fim).
 import { chromium } from "playwright";
-import { entrarMulti360, lerChatTicket, executarAcao } from "./multi360.mjs";
+import { entrarMulti360, lerChatTicket, executarAcao, PAUSA_360 } from "./multi360.mjs";
+import { subirArquivo } from "./supa.mjs";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 
 const INSUCESSO = [[/AUSENTE/, "DESTINATÁRIO AUSENTE"], [/MUDOU/, "DESTINATÁRIO MUDOU-SE"], [/RECUS/, "CARGA RECUSADA PELO DESTINATARIO"],
   [/FECHAD/, "ESTABELECIMENTO FECHADO"], [/(ENDERE[CÇ]O|LOCAL).*(N[AÃ]O\s*(LOCALIZAD|ENCONTRAD)|INSUFICIENTE|INCORRET|INEXISTENTE|ERRAD)|N[AÃ]O\s*LOCALIZAD/, "ENDEREÇO NÃO LOCALIZADO"]];
@@ -43,7 +46,16 @@ export async function rodar(R) {
     // 1) nova NF no chat do ticket (só de quem ainda não tem)
     const ler = SO_MARCADOS ? [] : L.filter((t) => !t.nf_nova);
     let p = null;
-    if (ler.length) {
+    if (ler.length && PAUSA_360) {   // Brenda 15/12: 360 pausado → a nova NF vem do detalhamento (aba Reposições: tk_saida; AT: at_tk.nota_at), sem abrir o ticket
+      const dig = (x) => String(x || "").replace(/\D/g, ""), nfDe = new Map(), emDe = new Map();
+      for (let de = 0; ; de += 1000) { const P = await chamar(`tk_saida?select=ticket,nf_nova,data_emissao&nf_nova=not.is.null&limit=1000&offset=${de}`).catch(() => []); P.forEach((x) => { nfDe.set(dig(x.ticket), x.nf_nova); if (x.data_emissao) emDe.set(dig(x.ticket), x.data_emissao); }); if (P.length < 1000) break; }
+      const A = await chamar("at_tk?select=ticket,nota_at&nota_at=not.is.null&limit=10000").catch(() => []); A.forEach((x) => { if (!nfDe.has(dig(x.ticket))) nfDe.set(dig(x.ticket), x.nota_at); });
+      const lote = [];
+      for (const t of ler) { const nf = nfDe.get(dig(t.ticket));
+        if (nf) { const em = emDe.get(dig(t.ticket)) || null; t.nf_nova = nf; t.nf_emitida_em = em; lote.push({ ticket: t.ticket, nf_nova: nf, ...(em ? { nf_emitida_em: em } : {}) }); soma("NF nova do detalhamento"); }
+        else { lote.push({ ticket: t.ticket, situacao: "sem nf nova" }); soma("sem NF nova no detalhamento"); } }
+      await grava(lote);
+    } else if (ler.length) {
       p = await entrarMulti360(ctx, log);
       const lote = []; let erros = 0;
       for (const t of ler) {
@@ -148,8 +160,9 @@ export async function rodar(R) {
 
     // 3) entregue: print do rastreio e "Nota entregue?" → Sim
     // marcados à mão pela Logística como entregues ("Foi entregue" no painel): baixa sem as travas do rastreio
-    const man = L.filter((t) => t.manual_entregue && t.baixa_status !== "feita");
+    const man = PAUSA_360 ? [] : L.filter((t) => t.manual_entregue && t.baixa_status !== "feita");   // 360 pausado: a baixa é feita à mão
     const ent = com.filter((t) => t.situacao === "entregue" && !t.manual_entregue);
+    const aMao = PAUSA_360 ? [] : null;   // Brenda 15/12: 360 pausado → só confere e guarda o print; a baixa ("Nota entregue?") é feita à mão
     if (man.length && !p) p = await entrarMulti360(ctx, log);
     const loteM = [];
     for (const t of man) {
@@ -163,7 +176,7 @@ export async function rodar(R) {
       } catch (e) { soma("baixa marcada à mão com erro"); log("  erro na baixa:", String(e.message || e).split("\n")[0].replace(/\d{5,}/g, "#").slice(0, 200)); loteM.push({ ticket: t.ticket, baixa_status: "erro", baixa_msg: String(e.message || e).split("\n")[0].replace(/\d{5,}/g, "#").slice(0, 200) }); }
     }
     await grava(loteM);
-    if (ent.length && !p) p = await entrarMulti360(ctx, log);
+    if (ent.length && !p && !aMao) p = await entrarMulti360(ctx, log);
     const lote = [];
     for (const t of ent) {
       const emi = t.nf_emitida_em ? t.nf_emitida_em.slice(0, 10) : null;
@@ -172,6 +185,13 @@ export async function rodar(R) {
       const exigeMesma = ["35", "34", "25"].includes(serNova);   // first/last mile: séries 35, 34 e 25 só aceitam entrega da transportadora do ticket (Brenda 25/11)
       if (t.fonte === "SSW" && exigeMesma && !(t._r.emissor && mesmaTransp(t._r.emissor, tp(t)))) { soma("entregue no SSW por outra transportadora (conferir à mão)"); lote.push({ ticket: t.ticket, baixa_status: "conferir", baixa_msg: t._r.emissor ? `O SSW mostra a entrega pela ${t._r.emissor}, que não é a transportadora do ticket (pode ser a de first mile).` : "Não consegui ver no SSW qual transportadora fez a entrega." }); continue; }
       const arq = `/tmp/ag-${Date.now()}.png`;
+      if (aMao) {   // 360 pausado: print do rastreio vai para o painel (bucket barrar) e a Logística dá a baixa à mão
+        let cam = null;
+        try { await printRastreio(ctx, t, arq, { cnpjDaSerie, chaveDe, pagina }); cam = `aguardando/${createHash("sha256").update(String(t.ticket)).digest("hex").slice(0, 16)}.png`; await subirArquivo("barrar", cam, readFileSync(arq)); }
+        catch (_) { cam = null; soma("print do rastreio falhou"); }
+        lote.push({ ticket: t.ticket, detalhe: { ...(t.detalhe || {}), ...(cam ? { print_arq: cam } : {}) }, ...(t.baixa_status === "conferir" || t.baixa_status === "erro" ? { baixa_status: null, baixa_msg: null } : {}) });
+        soma("entregue no rastreio → baixa à mão no 360"); if (lote.length >= 10) await grava(lote.splice(0)); continue;
+      }
       try {
         await printRastreio(ctx, t, arq, { cnpjDaSerie, chaveDe, pagina });
         const msg = `Nota ${t.nf_nova} entregue em ${BR(t.data_entrega)} conforme rastreio (${t.fonte}).`;
