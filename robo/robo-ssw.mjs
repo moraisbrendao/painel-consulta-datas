@@ -330,6 +330,24 @@ if (MODO === "diag-st") {
   }
   Object.entries(resumo).forEach(([k, v]) => log("  ", v, "×", k));
 }
+if (MODO === "diag-comp") {   // Brenda 15/12: onde o SSW mostra o comprovante de entrega (canhoto)? Só estrutura mascarada (sem números, nomes ou links completos)
+  await entrarSupabase();
+  const L = await chamar("conferencia_ssw?select=nf,transportadora,detalhe&situacao=eq.entregue&order=consultado_em.desc&limit=400");
+  const vistos = new Map(); for (const l of L) { const k = String(l.transportadora || "").split(/\s+/)[0].toUpperCase(); if (!vistos.has(k)) vistos.set(k, l); if (vistos.size >= 8) break; }
+  const mas = (t) => String(t).replace(/\d/g, "9").replace(/([?&][a-z_]+=)[^&'"\s)]{6,}/gi, "$1…").slice(0, 220);
+  for (const [k, l] of vistos) {
+    const [num, ser] = String(l.nf).split("-"); const c = cnpjDaSerie(ser); if (!c) { log(k, "sem CNPJ da série"); continue; }
+    const pg = await pagina("https://ssw.inf.br/2/resultSSW", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ cnpj: c, NR: num.trim(), chave: chaveDe(l.transportadora) || "" }).toString() });
+    await new Promise((ok) => setTimeout(ok, 2500));
+    const det = (pg.txt.match(/opx\('(\/2\/ssw_SSWDetalhado\?[^']+)'\)/) || [])[1];
+    log(`== ${k} · página 1: status ${pg.status} · links:`, [...new Set(tags(pg.txt, /<a [^>]*>[^<]{0,40}|onclick=["'][^"']{0,160}["']|<img [^>]*>|<input type=.?(image|button)[^>]*>/gi).map(mas))].slice(0, 12).join(" | "));
+    log("   palavras:", ["comprov", "canhot", "imagem", "foto", "digitaliz", "assinat", "recebedor"].map((w) => `${w}:${(pg.txt.match(new RegExp(w, "gi")) || []).length}`).join(" "));
+    if (det) { const d = await pagina("https://ssw.inf.br" + det.replace(/&amp;/g, "&")); await new Promise((ok) => setTimeout(ok, 2500));
+      log("   detalhe: status", d.status, "· links:", [...new Set(tags(d.txt, /<a [^>]*>[^<]{0,40}|onclick=["'][^"']{0,160}["']|<img [^>]*>|<input type=.?(image|button)[^>]*>/gi).map(mas))].slice(0, 15).join(" | "));
+      log("   palavras:", ["comprov", "canhot", "imagem", "foto", "digitaliz", "assinat", "recebedor"].map((w) => `${w}:${(d.txt.match(new RegExp(w, "gi")) || []).length}`).join(" "));
+      const ctx = [...d.txt.matchAll(/.{0,120}(comprov|canhot|digitaliz).{0,160}/gis)].map((m) => mas(m[0].replace(/\s+/g, " "))).slice(0, 4); if (ctx.length) log("   em volta:", ctx.join(" || ")); }
+  }
+}
 if (MODO === "diag-link") {
   await entrarSupabase();
   const L = await chamar("base_aberta?select=nf,transportadora&transportadora=ilike.vm*&limit=3");
