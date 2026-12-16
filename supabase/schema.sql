@@ -5679,7 +5679,14 @@ begin
      where (p_busca is null and b.pedido > coalesce(p_depois, ''))
         or (p_busca is not null and (b.pedido = trim(p_busca) or public.chave_nf(b.nf) = public.chave_nf(p_busca)))
      order by b.pedido limit case when p_busca is null then v_lim else 20 end
-  )
+  ),
+  -- reposições: detalhamento_tickets360, aba Reposições (repo_hist), a linha mais recente de cada ticket + NF nova (Brenda 16/12)
+  rp0 as (
+    select h.*, e.extraido_em, public.chave_nf(h.nota_ticket) as chave, max(e.extraido_em) over (partition by h.ticket) as ult
+      from repo_hist h join repo_envios e on e.id = h.envio_id
+     where public.chave_nf(h.nota_ticket) in (select public.chave_nf(nf) from pg)
+  ),
+  rp as (select * from rp0 where extraido_em = ult)
   select coalesce(jsonb_agg(jsonb_build_object(
       'pedido', b.pedido, 'nf', b.nf, 'canal', b.canal, 'origem', b.origem, 'uf', b.uf, 'cidade', b.cidade,
       'transportadora', b.transportadora, 'redespacho', nullif(b.extra->>'redespacho', ''),
@@ -5690,10 +5697,12 @@ begin
       'rastreio', (select jsonb_build_object('situacao', c.situacao, 'ultimo_evento', c.ultimo_evento, 'data_evento', c.data_evento, 'data_entrega', c.data_entrega,
                     'previsao', c.detalhe->>'previsao', 'fonte', coalesce(c.detalhe->>'fonte', 'SSW'), 'consultado_em', c.consultado_em)
                    from conferencia_ssw c where c.pedido = b.pedido),
-      'reposicoes', (select coalesce(jsonb_agg(jsonb_build_object('ticket', rp.ticket, 'tipo', rp.tipo, 'motivo', rp.motivo, 'fila', rp.fila, 'status', rp.status, 'criado_em', rp.criado_em,
-                       'nf_nova', tn.nf_nova, 'nf_nova_emissao', tn.data_emissao) order by rp.criado_em), '[]'::jsonb)
-                     from reposicoes_tk rp left join troca_notas tn on tn.ticket = rp.ticket
-                     where public.chave_nf(rp.nf) = public.chave_nf(b.nf)),
+      'reposicoes', (select coalesce(jsonb_agg(jsonb_build_object('ticket', rp.ticket, 'tipo', rp.tipo_ticket, 'tipo_reposicao', rp.tipo_reposicao,
+                       'motivo', r3.motivo, 'fila', coalesce(rp.fila_atual, r3.fila), 'status', r3.status, 'criado_em', rp.data_criacao_ticket,
+                       'nf_nova', nullif(rp.nf_nova, ''), 'nf_nova_chave', rp.chave_nf_nova, 'nf_nova_emissao', rp.data_emissao_nf, 'nf_nova_saida', rp.data_saida_nf,
+                       'transportadora_promob', rp.transp_promob, 'redespacho_promob', rp.transp_redesp_promob, 'detalhamento_de', rp.extraido_em) order by rp.data_criacao_ticket), '[]'::jsonb)
+                     from rp left join lateral (select x.motivo, x.fila, x.status from repo360 x where x.ticket = rp.ticket limit 1) r3 on true
+                     where rp.chave = public.chave_nf(b.nf)),
       'ocorrencias', (select coalesce(jsonb_agg(jsonb_build_object('motivo', o.motivo, 'status', o.status, 'status_macro', o.status_macro, 'status_micro', o.status_micro,
                        'criado_em', o.criado_em, 'ultima_mensagem_de', o.solicitante, 'ultima_mensagem_em', o.mensagem_em) order by o.criado_em), '[]'::jsonb)
                       from ocorrencias_tk o where public.chave_nf(o.nf) = public.chave_nf(b.nf)),

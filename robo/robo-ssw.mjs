@@ -906,6 +906,14 @@ if (MODO === "diag-bento2") {   // NFs da Bento (por hash da NF-série no input 
   }
   process.exit(0);
 }
+if (MODO === "diag-repohist") {   // detalhamento (aba Reposições) guardado: data do último envio e do ticket mais novo (só datas e contagens)
+  await entrarSupabase();
+  const E = await chamar("repo_envios?select=id,extraido_em,enviado_em,linhas,tickets&order=extraido_em.desc&limit=5");
+  E.forEach((e) => log(`envio ${e.id}: extraído ${e.extraido_em} · enviado ${e.enviado_em} · ${e.linhas} linhas · ${e.tickets} tickets`));
+  if (E[0]) { const H = await chamar(`repo_hist?select=data_criacao_ticket&envio_id=eq.${E[0].id}&order=data_criacao_ticket.desc.nullslast&limit=1`); log("ticket mais novo do último envio criado em", H[0] && H[0].data_criacao_ticket); }
+  const R = await chamar("repo360?select=data_solic&order=data_solic.desc.nullslast&limit=1").catch(() => []); log("repo360 (detalhamento_reposicoes360) mais novo:", R[0] && R[0].data_solic);
+  process.exit(0);
+}
 if (MODO === "diag-db") {   // tempos de consultas simples, uma por vez (só tempos e contagens)
   await entrarSupabase();
   try { const [bi] = await chamar("base_info?select=enviado_em,arquivo,linhas,total&limit=1").catch(async () => await chamar("base_info?select=*&limit=1")); log("base_info: " + JSON.stringify(Object.fromEntries(Object.entries(bi || {}).filter(([k]) => !/por|mail/i.test(k)))).slice(0, 300)); } catch (e) { log("base_info: erro " + String(e.message).slice(0, 80)); }
