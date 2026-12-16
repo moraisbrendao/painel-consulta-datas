@@ -5846,3 +5846,14 @@ begin
 end $$;
 revoke all on function public.rodar_robo_comprovante() from public, anon;
 grant execute on function public.rodar_robo_comprovante() to authenticated;
+
+-- =================================================================
+-- 130) Limpeza automática do banco toda madrugada (Brenda 16/12)
+-- A base é enviada todo dia e a tabela "incha" com linhas antigas → o E-loggia trava.
+-- 03:00, 03:10 e 03:20 de Brasília (06:00–06:20 UTC). Cada limpeza é um job separado (o VACUUM não roda junto com outro comando).
+-- =================================================================
+select cron.unschedule(jobname) from cron.job where jobname in ('limpeza-base', 'limpeza-fechados', 'limpeza-conferencia');
+select cron.schedule('limpeza-base',        '0 6 * * *',  'vacuum full analyze public.base_pedidos');
+select cron.schedule('limpeza-fechados',    '10 6 * * *', 'vacuum full analyze public.intelipost_fechados');
+select cron.schedule('limpeza-conferencia', '20 6 * * *', 'vacuum full analyze public.conferencia_ssw');
+select jobname, schedule, command from cron.job where jobname like 'limpeza-%';
