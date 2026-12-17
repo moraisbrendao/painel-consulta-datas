@@ -2241,3 +2241,27 @@ body.rep-claro #rp-chamados .ch-bi { --ch-bg: #f3f4f7; --ch-pn: #fff; --ch-pn2: 
 #rp-chamados .ch-c-tk small { color: var(--ch-mu); font-size: 10.5px; } #rp-chamados .ch-c-tk.fim { opacity: .65; }
 .ch-radar.mini { display: inline-block; width: 18px; height: 18px; vertical-align: -4px; margin-right: 2px; background: repeating-radial-gradient(circle, transparent 0 4px, rgba(52,199,123,.45) 4px 5px), #07140e; }
 .ch-tab-btn { font-weight: 700; letter-spacing: .3px; }
+/* Brenda 17/12 (v=643): Em nome de quem saiu a NF de reposição · CT-e */
+#rp-r360 .r3-cte-abas { display: flex; flex-wrap: wrap; gap: 6px; }
+#rp-r360 .r3-cte-aba { background: var(--bi-pn2); color: var(--bi-mu); border: 1px solid var(--bi-bd); border-radius: 999px; padding: 5px 12px; cursor: pointer; font: inherit; font-size: 13px; }
+#rp-r360 .r3-cte-aba b { color: var(--bi-tx); margin-left: 4px; }
+#rp-r360 .r3-cte-aba.on { background: var(--bi-yel); border-color: var(--bi-yel); color: #1a1405; font-weight: 700; } #rp-r360 .r3-cte-aba.on b { color: #1a1405; }
+#rp-r360 .r3-cte-al { margin-left: 6px; background: var(--bi-red); color: #fff; border-radius: 999px; padding: 0 7px; font-size: 11.5px; font-weight: 700; }
+#rp-r360 .r3-cte-ks { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 4px 0 10px; }
+#rp-r360 .r3-cte-k { background: var(--bi-pn2); border: 1px solid var(--bi-bd); border-left: 3px solid var(--bi-mu); border-radius: 10px; padding: 9px 12px; display: grid; gap: 2px; }
+#rp-r360 .r3-cte-k > span { font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--bi-mu); }
+#rp-r360 .r3-cte-k > b { font-size: 24px; color: var(--bi-tx); } #rp-r360 .r3-cte-k > b a { color: inherit; }
+#rp-r360 .r3-cte-k small { color: var(--bi-mu); font-size: 12px; }
+#rp-r360 .r3-cte-k.azul { border-left-color: var(--bi-blu); } #rp-r360 .r3-cte-k.azul > b { color: var(--bi-blu); }
+#rp-r360 .r3-cte-k.roxo { border-left-color: var(--bi-pur); } #rp-r360 .r3-cte-k.roxo > b { color: var(--bi-pur); }
+#rp-r360 .r3-cte-k.alerta { border-left-color: var(--bi-grn); } #rp-r360 .r3-cte-k.alerta.on { border-color: var(--bi-red); border-left-color: var(--bi-red); background: var(--bi-hero); }
+#rp-r360 .r3-cte-k.alerta.on > b { color: var(--bi-red); }
+#rp-r360 .r3-cte-barra { display: flex; height: 26px; border-radius: 8px; overflow: hidden; background: var(--bi-pn2); border: 1px solid var(--bi-bd); margin-bottom: 12px; font-size: 12px; font-weight: 700; }
+#rp-r360 .r3-cte-barra span { display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; color: #0b0d12; }
+#rp-r360 .r3-cte-barra .c { background: var(--bi-blu); } #rp-r360 .r3-cte-barra .t { background: var(--bi-pur); }
+#rp-r360 .r3-cte-g2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; } @media (max-width: 1100px) { #rp-r360 .r3-cte-g2 { grid-template-columns: 1fr; } }
+#rp-r360 .r3-cte h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: var(--bi-tx); margin: 4px 0 8px; } #rp-r360 .r3-cte h3 small { text-transform: none; color: var(--bi-mu); letter-spacing: 0; }
+#rp-r360 .r3-cte-alerta { margin-top: 14px; border: 1px solid var(--bi-alb); background: var(--bi-al); border-radius: 10px; padding: 10px 12px; }
+#rp-r360 .r3-cte-alerta-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; } #rp-r360 .r3-cte-alerta h3 { color: var(--bi-redtx); }
+#rp-r360 .r3-cte-vazio { color: var(--bi-mu); text-align: center; margin: 10px 0; }
+#rp-r360 .r3-mono { font-family: ui-monospace, Consolas, monospace; font-size: 11px; word-break: break-all; max-width: 220px; }

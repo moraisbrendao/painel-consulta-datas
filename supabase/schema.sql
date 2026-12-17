@@ -5918,3 +5918,34 @@ drop policy if exists "logistica le" on public.chamados_hist;
 drop policy if exists "logistica anota" on public.chamados_hist;
 create policy "logistica le" on public.chamados_hist for select to authenticated using ((select not public.e_sac()));
 create policy "logistica anota" on public.chamados_hist for insert to authenticated with check ((select not public.e_sac()));
+
+-- =================================================================
+-- 134) Reposições: razão social da NF nova + CT-e cobrado (Brenda 17/12)
+--      (inclui a coluna da parte 132; pode rodar mesmo se a 132 já foi)
+-- =================================================================
+alter table public.repo360 add column if not exists desc_volume text;
+alter table public.repo360 add column if not exists chave_nf   text;
+alter table public.repo360 add column if not exists cliente_nf text;
+alter table public.repo360 add column if not exists chave_cte  text;
+alter table public.repo360 add column if not exists valor_cte  numeric;
+create or replace function public.importar_repo360(linhas jsonb, limpar boolean, arquivo text, total integer)
+returns integer language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or public.e_sac() then raise exception 'Sem permissão.'; end if;
+  if limpar then
+    delete from public.repo360 where true;
+    insert into public.repo360_info (id, arquivo, linhas, enviado_por, enviado_em) values (1, arquivo, total, auth.jwt() ->> 'email', now())
+    on conflict (id) do update set arquivo = excluded.arquivo, linhas = excluded.linhas, enviado_por = excluded.enviado_por, enviado_em = now();
+  end if;
+  insert into public.repo360 (ticket, id_any, pedido, data_solic, motivo, nf_ticket, status, transp_ticket, tipo, volumes, fila, tipo_repo, analisado_por,
+                              transp_envio, pedido_promob, nf_promob, valor, transp_repo, transp_redesp, desc_volume, chave_nf, cliente_nf, chave_cte, valor_cte)
+  select r.ticket, r.id_any, r.pedido, r.data_solic, r.motivo, r.nf_ticket, r.status, r.transp_ticket, r.tipo, r.volumes, r.fila, r.tipo_repo, r.analisado_por,
+         r.transp_envio, r.pedido_promob, r.nf_promob, r.valor, r.transp_repo, r.transp_redesp, r.desc_volume, r.chave_nf, r.cliente_nf, r.chave_cte, r.valor_cte
+  from jsonb_to_recordset(linhas) as r(ticket text, id_any text, pedido text, data_solic date, motivo text, nf_ticket text, status text, transp_ticket text,
+       tipo text, volumes text, fila text, tipo_repo text, analisado_por text, transp_envio text, pedido_promob text, nf_promob text, valor numeric,
+       transp_repo text, transp_redesp text, desc_volume text, chave_nf text, cliente_nf text, chave_cte text, valor_cte numeric)
+  where coalesce(r.ticket, '') <> '';
+  return (select count(*) from public.repo360);
+end $$;
+revoke all on function public.importar_repo360(jsonb, boolean, text, integer) from public, anon;
+grant execute on function public.importar_repo360(jsonb, boolean, text, integer) to authenticated;
