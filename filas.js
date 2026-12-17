@@ -167,7 +167,7 @@
     const inf = vis === "filas" ? fInfo : oInfo;
     if (vis === "filas" ? fOk : oOk) $("fo-info").textContent = inf ? `${vis === "filas" ? "Tabela de acompanhamento" : "Ocorrências"}: ${inf.arquivo || ""} · enviada em ${hora(inf.enviado_em)}${inf.enviado_por ? " por " + inf.enviado_por.split("@")[0] : ""}` : "Ainda não enviada.";
     else if (vis === "oc") $("fo-info").textContent = "Para usar esta visão, rode a parte 52 no Supabase.";
-    $("fo-arq-oc-l").hidden = vis !== "oc"; $("fo-arq-tab-l").hidden = false;
+    $("fo-arq-oc-l").hidden = true;   /* Brenda 17/12: ocorrências vêm só do detalhamento (Carregar tickets) */ $("fo-arq-tab-l").hidden = false;
     if (vis === "filas") desenharFilas(); else desenharOc();
     desenharCasos();
   }
