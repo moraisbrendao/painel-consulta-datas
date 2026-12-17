@@ -34,8 +34,11 @@
   const diaDe = (x) => { const t = new Date(x.em); return isNaN(t) ? "" : new Date(t.getTime() - 3 * 36e5).toISOString().slice(0, 10); };
   const ddmm = (d) => d.slice(8, 10) + "/" + d.slice(5, 7);
   // Brenda 17/12: o id do Rastreio/Intelipost muda quando muda o evento → a anotação também vale pelo pedido + fonte
-  const obsDe = (id) => { const x = typeof id === "object" ? id : itens.find((i) => String(i.id) === String(id)), k = String(x ? x.id : id);
-    return H.filter((h) => h.acao === "obs" && (h.caso === k || (x && x.fonte !== "Link" && h.pedido && h.pedido === x.pedido && (h.fonte || "") === (x.fonte || "")))); };
+  const evDe = (id, acoes) => { const x = typeof id === "object" ? id : itens.find((i) => String(i.id) === String(id)), k = String(x ? x.id : id);
+    return H.filter((h) => acoes.includes(h.acao) && (h.caso === k || (x && x.fonte !== "Link" && h.pedido && h.pedido === x.pedido && (h.fonte || "") === (x.fonte || "")))); };
+  const obsDe = (id) => evDe(id, ["obs"]);
+  // Brenda 17/12: "rastreio não mudou" → volta para Novos mas as anotações ficam; nova anotação (ou 🛠) depois disso = em tratativa de novo
+  const emTrat = (x) => { const n = evDe(x, ["novo"])[0], ult = n ? n.em : ""; return evDe(x, ["obs", "trat"]).some((h) => h.em > ult) || (!!x.repo && !n); };
 
   function montar() {
     const box = $("rp-chamados"); if (!box || montado) return; montado = true;
@@ -86,7 +89,10 @@
       const vt = e.target.closest("[data-ch-trat]"); if (vt) {
         const id = String(vt.dataset.chTrat), x = itens.find((i) => String(i.id) === id); if (!x) return;
         const loc = new Set(lsGet(K_VISTO, []).map(String)); loc.delete(id); lsSet(K_VISTO, [...loc].slice(-800)); vt.disabled = true;
-        gravarHist(x, "desfeito").then((ok) => ok ? gravarHist(x, "obs", "↩ Voltou de verificado para em tratativa") : false).then(() => { badge(); desenhar(); }); return; }
+        gravarHist(x, "desfeito").then((ok) => ok ? gravarHist(x, "trat") : false).then(() => { badge(); desenhar(); }); return; }
+      const vn = e.target.closest("[data-ch-novo]"); if (vn) {
+        const x = itens.find((i) => String(i.id) === String(vn.dataset.chNovo)); if (!x) return; vn.disabled = true;
+        gravarHist(x, "novo").then(() => desenhar()); return; }
       const v = e.target.closest("[data-ch-ver]"); if (v) {
         const id = String(v.dataset.chVer), s = vistos(), era = s.has(id), x = itens.find((i) => String(i.id) === id);
         const loc = new Set(lsGet(K_VISTO, []).map(String)); era ? loc.delete(id) : loc.add(id); lsSet(K_VISTO, [...loc].slice(-800));
@@ -181,7 +187,7 @@
     // base sem tipo/dia (para os gráficos mostrarem o todo) e base final com todos os filtros
     const b0 = itens.filter((x) => (!tp || (x.transportadora || "—") === tp) && (!busca || txtBusca(x)) && (!fFonte || x.fonte === fFonte));
     const base = b0.filter((x) => (!fTipo || x.tipo === fTipo) && (!fDia || diaDe(x) === fDia));
-    const pend = base.filter((x) => !ok(x)), emT = (x) => obsDe(x).length || x.repo, trat = pend.filter(emT), novos = pend.filter((x) => !emT(x)), comTk = pend.filter((x) => x.repo), feitos = base.filter(ok);
+    const pend = base.filter((x) => !ok(x)), emT = emTrat, trat = pend.filter(emT), novos = pend.filter((x) => !emT(x)), comTk = pend.filter((x) => x.repo), feitos = base.filter(ok);
     const idM = pend.length ? Math.round(pend.reduce((s, x) => s + idade(x), 0) / pend.length) : 0, velhos = pend.filter((x) => idade(x) >= 7).length;
     const pctOk = base.length ? Math.round(feitos.length / base.length * 100) : 0, R = 34, CIR = 2 * Math.PI * R;
     const pT = (k) => b0.filter((x) => !ok(x) && (!fDia || diaDe(x) === fDia) && x.tipo === k).length;
@@ -266,7 +272,7 @@
     ${idAny(x) ? `<a href="https://appv2.360multi.com/pedidos/hub/${encodeURIComponent(idAny(x))}" target="_blank" rel="noopener" title="Pedido no 360">Pedido 360 ↗</a>` : ""}
     ${x.linkIP ? `<a href="${esc(x.linkIP)}" target="_blank" rel="noopener noreferrer" title="Rastreio da Intelipost">Rastreio Intelipost ↗</a>` : ""}
     ${x.nf ? `<button type="button" data-ch-ssw="${esc(x.nf)}" data-transp="${esc(x.transportadora || "")}" data-pedido="${esc(x.pedido || "")}">Rastreio SSW ↗</button>` : ""}</div>`;
-  function cartao(x, ok) { const d = idade(x), hs = obsDe(x);
+  function cartao(x, ok) { const d = idade(x), hs = obsDe(x), tr = !ok && emTrat(x);
     return `<article class="ch-card${ok ? " feito" : ""}" style="--c:${COR[x.tipo]}">
       <div class="ch-c-h"><span class="ch-tag">${ICO[x.tipo]} ${esc(x.tipo)}</span><span class="ch-src">${esc(x.fonte || "Link")}</span><span class="ch-age ${corIdade(d)}" title="${esc(quando(x.em))}">${d}d</span></div>
       <div class="ch-c-t">${esc(x.transportadora || "—")}</div>
@@ -277,19 +283,24 @@
       ${tkChip(x)}
       ${hs[0] ? `<div class="ch-c-tr"><b>📝 ${esc(hs[0].texto)}</b><small>${esc(quem(hs[0].por))} · ${esc(brH(hs[0].em))}${hs.length > 1 ? ` · +${hs.length - 1}` : ""}</small></div>` : ""}
       ${ok ? `<div class="ch-c-f"><button type="button" class="ch-btn" data-ch-trat="${esc(x.id)}" title="Volta para a coluna Em tratativa">🛠 Voltar para em tratativa</button><button type="button" class="ch-btn" data-ch-ver="${esc(x.id)}" title="Volta para Novos / Para verificar">↩ Novos</button></div>`
-        : `<div class="ch-c-f"><input data-ch-obs="${esc(String(x.id))}" placeholder="O que foi feito…" maxlength="1000"><button type="button" class="ch-btn" data-ch-obs-ok="${esc(String(x.id))}" title="Salvar no histórico">💾</button><button type="button" class="ch-btn ok" data-ch-ver="${esc(x.id)}" title="Marcar como verificado">✓</button></div>`}
+        : `<div class="ch-c-f"><input data-ch-obs="${esc(String(x.id))}" placeholder="O que foi feito…" maxlength="1000"><button type="button" class="ch-btn" data-ch-obs-ok="${esc(String(x.id))}" title="Salvar no histórico">💾</button>${tr ? `<button type="button" class="ch-btn" data-ch-novo="${esc(String(x.id))}" title="Rastreio não mudou: volta para Novos e mantém as anotações">↩ Novos</button>` : ""}<button type="button" class="ch-btn ok" data-ch-ver="${esc(x.id)}" title="Marcar como verificado">✓</button></div>`}
     </article>`; }
   function desenharBoard(novos, trat, feitos) {
+    // Brenda 17/12: em cima Em tratativa + Verificados; embaixo os Novos separados por transportadora
     const asc = (a, b) => new Date(a.em) - new Date(b.em), FO = verTodosOk ? feitos : feitos.slice(0, 12);
-    const col = (k, t, s, L, extra) => `<div class="ch-col${card === k || (card === "pend" && k !== "ok") ? " foco" : ""}" data-ch-col="${k}"><div class="ch-col-h"><b>${t}</b><span>${L.length}</span><small>${s}</small></div>
+    const col = (k, t, s, L, extra) => `<div class="ch-col${card === k || (card === "pend" && k !== "ok") ? " foco" : ""}" data-ch-col="${k}"><div class="ch-col-h"><b>${t}</b><span>${k === "ok" ? feitos.length : L.length}</span><small>${s}</small></div>
       <div class="ch-col-b">${L.map((x) => cartao(x, k === "ok")).join("") || `<p class="ch-vazio">Nada aqui.</p>`}${extra || ""}</div></div>`;
-    $("ch-board").innerHTML = col("pend", "🆕 Novos", "sem anotação e sem ticket de reposição", novos.sort(asc), "")
-      + col("trat", "🛠 Em tratativa", "tem anotação ou ticket de reposição aberto", trat.sort(asc), "")
-      + col("ok", "✅ Verificados", "mais recentes", FO, feitos.length > 12 ? `<button type="button" class="ch-mais" data-ch-ok-todos>${verTodosOk ? "▲ menos" : `▼ ver todos (${feitos.length})`}</button>` : "");
-    $("ch-board").querySelector('[data-ch-col="ok"] .ch-col-h span').textContent = feitos.length;
+    const G = new Map(); novos.sort(asc).forEach((x) => { const t = x.transportadora || "—"; if (!G.has(t)) G.set(t, []); G.get(t).push(x); });
+    const grupos = [...G].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+    $("ch-board").innerHTML = `<div class="ch-board-top">`
+      + col("trat", "🛠 Em tratativa", "tem anotação ou ticket de reposição · ↩ Novos quando o rastreio não mudou", trat.sort(asc), "")
+      + col("ok", "✅ Verificados", "mais recentes", FO, feitos.length > 12 ? `<button type="button" class="ch-mais" data-ch-ok-todos>${verTodosOk ? "▲ menos" : `▼ ver todos (${feitos.length})`}</button>` : "")
+      + `</div><div class="ch-col ch-novos${card === "pend" || card === "novos" ? " foco" : ""}" data-ch-col="pend"><div class="ch-col-h"><b>🆕 Novos por transportadora</b><span>${novos.length}</span><small>sem anotação nova · as anotações antigas continuam no cartão</small></div>
+      ${grupos.map(([t, L]) => `<div class="ch-grp"><div class="ch-grp-h"><b>🚚 ${esc(t)}</b><span>${L.length}</span></div><div class="ch-grp-b">${L.map((x) => cartao(x, false)).join("")}</div></div>`).join("") || `<p class="ch-vazio">Nada aqui.</p>`}</div>`;
   }
 
-  const rotAcao = (h) => h.acao === "obs" ? h.texto : h.acao === "verificado" ? "✓ Marcou como verificado" : h.acao === "desfeito" ? "↩ Voltou para verificar" : h.acao;
+
+  const rotAcao = (h) => h.acao === "obs" ? h.texto : h.acao === "verificado" ? "✓ Marcou como verificado" : h.acao === "desfeito" ? "↩ Tirou o verificado" : h.acao === "trat" ? "🛠 Voltou para em tratativa" : h.acao === "novo" ? "↩ Voltou para Novos (rastreio não mudou)" : h.acao;
   function obsCelula(x) { const id = String(x.id), hs = obsDe(x);
     const ult = hs[0] ? `<div class="s" style="margin-bottom:4px"><b>${esc(hs[0].texto)}</b><br>${esc(quem(hs[0].por))} · ${esc(brH(hs[0].em))}</div>` : "";
     const mais = hs.length > 1 ? `<button type="button" class="link" data-ch-hist>histórico (${hs.length})</button><div hidden class="s">${hs.slice(1).map((h) => `<div>• ${esc(h.texto)} <i>(${esc(quem(h.por))} · ${esc(brH(h.em))})</i></div>`).join("")}</div>` : "";

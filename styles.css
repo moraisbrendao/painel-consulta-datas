@@ -2297,3 +2297,12 @@ body.rep-claro #rp-chamados .ch-bi { --ch-bg: #f3f4f7; --ch-pn: #fff; --ch-pn2: 
 #pagina-anymkt .am-d { display: inline-block; min-width: 28px; text-align: center; border-radius: 999px; padding: 1px 7px; font-weight: 700; font-size: 12px; }
 #pagina-anymkt .am-d.r { background: #fee2e2; color: #b91c1c; } #pagina-anymkt .am-d.a { background: #fef3c7; color: #92400e; } #pagina-anymkt .am-d.v { background: #dcfce7; color: #166534; }
 #rp-chamados .ch-c-saiu { font-size: 11px; color: var(--ch-mu); background: rgba(255,200,60,.1); border: 1px dashed rgba(255,200,60,.4); border-radius: 6px; padding: 3px 6px; margin: 4px 0; }
+/* Radar 17/12: Em tratativa + Verificados em cima, Novos por transportadora embaixo */
+#rp-chamados .ch-board { display: grid; grid-template-columns: 1fr; gap: 10px; }
+#rp-chamados .ch-board-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 900px) { #rp-chamados .ch-board-top { grid-template-columns: 1fr; } }
+#rp-chamados .ch-novos { padding-bottom: 8px; }
+#rp-chamados .ch-grp { margin: 8px 8px 0; border: 1px solid var(--ch-bd); border-radius: 10px; }
+#rp-chamados .ch-grp-h { display: flex; gap: 8px; align-items: center; padding: 7px 10px; border-bottom: 1px solid var(--ch-bd); }
+#rp-chamados .ch-grp-h span { background: var(--ch-bd); border-radius: 999px; padding: 0 8px; font-weight: 700; font-size: 12px; }
+#rp-chamados .ch-grp-b { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; padding: 8px; }
