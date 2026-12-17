@@ -211,18 +211,18 @@
     if (!temCol) { box.innerHTML = `<p class="r3-cte-vazio">As colunas <b>Cliente NF emitida</b>, <b>Chave CTE</b> e <b>Valor CTE</b> ainda não estão no banco. Rode a <b>parte 134</b> no Supabase e suba a planilha de novo.</p>`; return; }
     const L = N.filter((x) => naAba(x, cteAba)), cli = L.filter((x) => x.d.quem === "cliente"), tr = L.filter((x) => x.d.quem === "transp"), sem = L.filter((x) => !x.d.quem);
     const comCte = L.filter((x) => x.d.vcte > 0), al = tr.filter((x) => x.d.vcte > 0), soma = (A, f) => A.reduce((a, x) => a + f(x), 0);
-    CTE_L.clear(); const guarda = (k, A, tit) => { CTE_L.set(k, { tks: [...new Set(A.map((x) => x.t))], tit }); return k; };
+    CTE_L.clear(); const guarda = (k, A, tit) => { CTE_L.set(k, { tks: [...new Set(A.map((x) => x.t))], nfs: new Set(A.map((x) => x.t.ticket + "|" + x.d.nf)), tit }); return k; };
     const num = (A, k, tit, cls) => A.length ? `<a href="#" class="r3-ir ${cls || ""}" data-r3cten="${guarda(k, A, tit)}">${fmt(A.length)}</a>` : `<span class="r3-zero">–</span>`;
     const rotA = sers.find((x) => x[0] === cteAba)[1];
     // Brenda 17/12: visão "tudo em nome do cliente × tudo em nome da transportadora", com valor das NFs, CT-e emitidos e valor total final (NF + CT-e)
     const vNF = (A) => soma(A, (x) => x.d.valor), vCT = (A) => soma(A, (x) => x.d.vcte), cC = (A) => A.filter((x) => x.d.vcte > 0);
-    const grupo = (cls, ico, tit, A, k, extra) => `<div class="r3-cte-gp ${cls}"><div class="r3-cte-gp-h"><span>${ico} ${tit}</span><b>${num(A, k, `${rotA} · ${tit.toLowerCase()}`)}</b><small>NFs · ${pct(A.length, L.length)}</small></div>
+    const grupo = (cls, ico, tit, A, k, extra) => `<div class="r3-cte-gp ${cls} r3-cte-clic" data-r3cten="${guarda(k, A, `${rotA} · ${tit.toLowerCase()}`)}" title="Clique para ver e exportar os casos"><div class="r3-cte-gp-h"><span>${ico} ${tit}</span><b>${num(A, k, `${rotA} · ${tit.toLowerCase()}`)}</b><small>NFs · ${pct(A.length, L.length)}</small></div>
       <div class="r3-cte-gp-l"><span>Valor das NFs</span><b>${brl2(vNF(A))}</b></div>
       <div class="r3-cte-gp-l"><span>CT-e emitidos</span><b>${num(cC(A), k + "c", `${rotA} · ${tit.toLowerCase()} · com CT-e`)} <small>· ${brl2(vCT(A))}</small></b></div>
       <div class="r3-cte-gp-l tot"><span>Valor total final <small>(NF + CT-e)</small></span><b>${brl2(vNF(A) + vCT(A))}</b></div>${extra || ""}</div>`;
     let h = `<div class="r3-cte-gps">${grupo("cli", "👤", "Em nome do cliente", cli, "cli")}
       ${grupo("tr", "🚚", "Em nome da transportadora", tr, "tr", `<div class="r3-cte-gp-l al${al.length ? " on" : ""}"><span>⚠ Com CT-e (não pode)</span><b>${al.length ? `${num(al, "al", rotA + " · ⚠ em nome da transportadora com CT-e", "r3-vm")} <small>· ${brl2(vCT(al))}</small>` : "nenhum 👍"}</b></div>`)}
-      <div class="r3-cte-gp tot"><div class="r3-cte-gp-h"><span>Σ Total</span><b>${num(L, "all", rotA)}</b><small>NFs de reposição${sem.length ? ` · ${num(sem, "sem", rotA + " · sem razão social")} sem razão social` : ""}</small></div>
+      <div class="r3-cte-gp tot r3-cte-clic" data-r3cten="${guarda("all", L, rotA)}" title="Clique para ver e exportar os casos"><div class="r3-cte-gp-h"><span>Σ Total</span><b>${num(L, "all", rotA)}</b><small>NFs de reposição${sem.length ? ` · ${num(sem, "sem", rotA + " · sem razão social")} sem razão social` : ""}</small></div>
         <div class="r3-cte-gp-l"><span>Valor das NFs</span><b>${brl2(vNF(L))}</b></div><div class="r3-cte-gp-l"><span>CT-e emitidos</span><b>${num(comCte, "cte", rotA + " · com CT-e")} <small>· ${brl2(vCT(L))}</small></b></div>
         <div class="r3-cte-gp-l tot"><span>Valor total final</span><b>${brl2(vNF(L) + vCT(L))}</b></div></div></div>`;
     h += `<div class="r3-cte-barra" title="Cliente × transportadora"><span class="c" style="width:${L.length ? cli.length * 100 / L.length : 0}%">${cli.length ? "Cliente " + pct(cli.length, L.length) : ""}</span><span class="t" style="width:${L.length ? tr.length * 100 / L.length : 0}%">${tr.length ? "Transportadora " + pct(tr.length, L.length) : ""}</span></div>`;
@@ -381,9 +381,9 @@
     $("r3-mais").innerHTML = listaAtual.length > ate ? `Mostrando ${fmt(ate)} de ${fmt(listaAtual.length)}. <a href="#" id="r3-mais-btn">Mostrar mais</a> · o Excel traz todos.` : "";
   }
   const linhaTk = (r) => `<tr><td><a href="https://appv2.360multi.com/tickets/${encodeURIComponent(r.ticket)}" target="_blank" rel="noopener">${esc(r.ticket)}</a></td><td>${brD(r.data_solic)}</td><td>${tp(r) === "pre" ? "Pré" : "Pós"}</td><td>${esc(r.motivo || "")}</td><td>${esc(r.nf_ticket || "")}</td><td>${esc(r.transp_ticket || "")}</td><td>${esc(r.status || "")}</td><td>${esc(r.fila || "")}</td><td>${esc(r.tipo_repo || "")}</td><td>${esc(r.analisado_por || "")}</td><td>${esc((r._nfs || []).join(", "))}</td><td>${esc(r.transp_redesp || r.transp_repo || "")}</td><td class="num">${r._valor ? brl(r._valor) : ""}</td></tr>`;
-  let modalL = [], modalNome = "", modalPag = 1;
+  let modalL = [], modalNome = "", modalPag = 1, modalNF = null;
   function abrirCasos(L, titulo) {   // janela com os casos de um número clicado (Brenda 11/12: "clicar e me mostrar os casos")
-    modalL = L.slice().sort((a, b) => String(b.data_solic || "").localeCompare(String(a.data_solic || "")) || pt(b.ticket, a.ticket)); modalNome = titulo; modalPag = 1;
+    modalL = L.slice().sort((a, b) => String(b.data_solic || "").localeCompare(String(a.data_solic || "")) || pt(b.ticket, a.ticket)); modalNome = titulo; modalPag = 1; modalNF = null;
     const ab = modalL.filter(aberto).length, sem = modalL.filter((r) => aberto(r) && !r.nf_promob).length, v = modalL.reduce((a, r) => a + r._valor, 0);
     $("r3-modal-tit").textContent = `${titulo} · ${fmt(modalL.length)} tickets`;
     $("r3-modal-sub").textContent = "Segue os filtros da lateral. O número do ticket abre o 360.";
@@ -397,10 +397,29 @@
   const CAB_XL = ["ID Ticket", "ID Any", "ID do pedido", "Data solicitação", "Mês", "Tipo de ticket", "Motivo Reposição", "Nota ticket", "Status do Ticket", "Transportador Nota Ticket", "volumes_reposição", "Fila atual do ticket", "Tipo de reposição", "Reposição Analisada Por", "Transportador definido para envio", "pedido_promob", "NF emitida Promob", "Valor NF Reposição", "Transp. nota reposição (Promob)", "Transp. redespacho nota reposição (Promob)", "Cliente NF emitida", "Em nome de", "Valor CTE"];
   const linhaXL = (r) => [r.ticket, r.id_any, r.pedido, brD(r.data_solic), rotMes(mes(r)), r.tipo, r.motivo, r.nf_ticket, r.status, r.transp_ticket, (r._itens || []).join(", ") || r.volumes, r.fila, r.tipo_repo, r.analisado_por, r.transp_envio, r.pedido_promob, (r._nfs || []).join(", "), r._valor || null, r.transp_repo, r.transp_redesp, [...(r._nfd || new Map()).values()].map((d) => d.cli).filter(Boolean).join(" | "),
     [...(r._nfd || new Map()).values()].map((d) => d.quem === "transp" ? d.transp : d.quem === "cliente" ? "Cliente" : "").filter(Boolean).join(" | "), [...(r._nfd || new Map()).values()].reduce((a, d) => a + d.vcte, 0) || null];
-  function excel(L, nome) {
+  // Brenda 17/12: exportação com TODAS as colunas da planilha (uma linha por volume, como veio) + série, em nome de quem, CT-e e alerta
+  const CAB_FULL = ["ID Ticket", "ID Any", "ID do pedido", "Data solicitação", "Mês", "Motivo Reposição", "Nota ticket", "Status do Ticket", "Transportador Nota Ticket", "Tipo de ticket", "volumes_reposição", "Descrição volume",
+    "Fila atual do ticket", "Tipo de reposição", "Reposição Analisada Por", "Transportador definido para envio", "pedido_promob", "NF emitida Promob", "Série NF reposição", "Chave acesso NF Promob", "Cliente NF emitida",
+    "Em nome de", "Transportadora (filiais juntas)", "Valor NF Reposição", "Transp. nota reposição (Promob)", "Transp. redespacho nota reposição (Promob)", "Chave CTE", "Valor CTE", "Alerta (transportadora com CT-e)"];
+  function abaCompleta(L, nfs) { const tk = new Set(L.map((t) => t.ticket)), porTk = new Map(L.map((t) => [t.ticket, t]));
+    return R.filter((r) => tk.has(r.ticket) && (!nfs || nfs.has(r.ticket + "|" + r.nf_promob))).sort((a, b) => String(b.data_solic || "").localeCompare(String(a.data_solic || "")) || pt(b.ticket, a.ticket))
+      .map((r) => { const t = porTk.get(r.ticket), d = r.nf_promob && t._nfd ? t._nfd.get(r.nf_promob) : null;
+        return [r.ticket, r.id_any, r.pedido, brD(r.data_solic), rotMes(mes(r)), r.motivo, r.nf_ticket, r.status, r.transp_ticket, r.tipo, r.volumes, r.desc_volume, r.fila, r.tipo_repo, r.analisado_por, r.transp_envio, r.pedido_promob,
+          r.nf_promob, d ? d.serie : "", r.chave_nf, r.cliente_nf, d ? (d.quem === "transp" ? "Transportadora" : d.quem === "cliente" ? "Cliente" : "") : "", d && d.quem === "transp" ? d.transp : "",
+          r.valor != null ? Number(r.valor) : null, r.transp_repo, r.transp_redesp, r.chave_cte, r.valor_cte != null ? Number(r.valor_cte) : null, d && d.quem === "transp" && d.vcte > 0 ? "SIM" : ""]; }); }
+  function abaNF(L, nfs) { const out = [];
+    L.forEach((t) => (t._nfd || new Map()).forEach((d) => { if (nfs && !nfs.has(t.ticket + "|" + d.nf)) return;
+      out.push([t.ticket, brD(t.data_solic), rotMes(mes(t)), t.tipo, t.motivo, t.nf_ticket, t.transp_ticket, t.status, t.fila, t.tipo_repo, d.nf, d.serie, d.cli, d.quem === "transp" ? "Transportadora" : d.quem === "cliente" ? "Cliente" : "", d.quem === "transp" ? d.transp : "",
+        d.valor || 0, [...d.cte.keys()].filter((k) => k !== "sem chave").join(", "), d.vcte || 0, (d.valor || 0) + (d.vcte || 0), d.quem === "transp" && d.vcte > 0 ? "SIM" : ""]); }));
+    return out; }
+  const CAB_NF = ["ID Ticket", "Data solicitação", "Mês", "Tipo de ticket", "Motivo", "Nota ticket", "Transportador Nota Ticket", "Status", "Fila atual", "Tipo de reposição", "NF reposição", "Série", "Cliente NF emitida (razão social)", "Em nome de", "Transportadora (filiais juntas)", "Valor NF", "Chave CTE", "Valor CTE", "Total final (NF + CT-e)", "Alerta (transportadora com CT-e)"];
+  function excel(L, nome, nfs) {
     if (!window.XLSX) return toast("Excel ainda carregando, tente de novo.", true);
+    const wb = XLSX.utils.book_new(), larg = (cab) => cab.map((c) => ({ wch: Math.min(34, Math.max(10, c.length + 2)) }));
+    const wd = XLSX.utils.aoa_to_sheet([CAB_FULL, ...abaCompleta(L, nfs)]); wd["!cols"] = larg(CAB_FULL); XLSX.utils.book_append_sheet(wb, wd, "Detalhe (todas as colunas)");
+    const nfL = abaNF(L, nfs); if (nfL.length) { const wn = XLSX.utils.aoa_to_sheet([CAB_NF, ...nfL]); wn["!cols"] = larg(CAB_NF); XLSX.utils.book_append_sheet(wb, wn, "Por NF de reposição"); }
     const ws = XLSX.utils.aoa_to_sheet([CAB_XL, ...L.map(linhaXL)]); ws["!cols"] = CAB_XL.map((c) => ({ wch: Math.min(32, Math.max(10, c.length)) }));
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Tickets");
+    XLSX.utils.book_append_sheet(wb, ws, "Tickets");
     // a dinâmica do jeito que está na tela
     const piv = [...document.querySelectorAll("#r3-piv-cab tr, #r3-piv-corpo tr, #r3-piv-pe tr")].map((tr) => [...tr.children].map((c, i) => (i && /^[\d.–]+$/.test(c.textContent.trim()) ? Number(c.textContent.replace(/\./g, "")) || 0 : c.textContent.trim())));
     if (piv.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([[$("r3-piv-sub").textContent], [], ...piv]), "Dinâmica");
@@ -412,7 +431,7 @@
     const ab = e.target.closest("[data-r3abre]");
     if (ab) { e.preventDefault(); e.stopPropagation(); const k = ab.dataset.r3abre, cd = CARDS.find((x) => x[0] === k); abrirCasos(filtrar().filter(cd[3]), cd[1]); return; }
     if (e.target.id === "r3-modal" || e.target.id === "r3-modal-x") { fecharModal(); return; }
-    if (e.target.id === "r3-modal-xl") { excel(modalL, "reposicoes_casos"); return; }
+    if (e.target.id === "r3-modal-xl") { excel(modalL, "reposicoes_casos", modalNF); return; }
     if (e.target.id === "r3-modal-maisbtn") { e.preventDefault(); modalPag++; desenharModal(); return; }
     const ch = e.target.closest("[data-chipk]"); if (ch) { FS[ch.dataset.chipk].delete(ch.dataset.chipv); pag = 1; desenhar(); return; }
     const sl = e.target.closest("[data-sllimpa]"); if (sl) { e.preventDefault(); FS[sl.dataset.sllimpa].clear(); pag = 1; desenhar(); return; }
@@ -420,7 +439,7 @@
     if (c) { const k = c.dataset.r3c; if (k === "todos") cards.clear(); else if (cards.has(k)) cards.delete(k); else cards.add(k); pag = 1; desenhar(); return; }
     const ca = e.target.closest("[data-r3cte]"); if (ca) { cteAba = ca.dataset.r3cte; return cteQuadro(porCards(filtrar())); }
     if (e.target.closest("[data-r3cte-todas]")) { cteTodas = !cteTodas; return cteQuadro(porCards(filtrar())); }
-    const cn = e.target.closest("[data-r3cten]"); if (cn) { e.preventDefault(); const o = CTE_L.get(cn.dataset.r3cten); if (o) abrirCasos(o.tks, o.tit); return; }
+    const cn = e.target.closest("[data-r3cten]"); if (cn) { e.preventDefault(); const o = CTE_L.get(cn.dataset.r3cten); if (o) { abrirCasos(o.tks, o.tit); modalNF = o.nfs; } return; }
     if (e.target.closest("[data-r3cte-xl]")) { if (!window.XLSX) return;
       const cab = ["ID Ticket", "Data solicitação", "Tipo de ticket", "Motivo", "Nota ticket", "Transportador Nota Ticket", "NF emitida Promob", "Série", "Cliente NF emitida", "Em nome de (transportadora)", "Chave CTE", "Valor CTE", "Valor NF", "Status", "Fila atual"];
       const L = cteAlertas.map((x) => [x.t.ticket, brD(x.t.data_solic), x.t.tipo, x.t.motivo, x.t.nf_ticket, x.t.transp_ticket, x.d.nf, x.d.serie, x.d.cli, x.d.transp, [...x.d.cte.keys()].join(", "), x.d.vcte, x.d.valor, x.t.status, x.t.fila]);

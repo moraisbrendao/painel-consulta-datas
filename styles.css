@@ -2282,3 +2282,4 @@ body.rep-claro #rp-chamados .ch-bi { --ch-bg: #f3f4f7; --ch-pn: #fff; --ch-pn2: 
 #rp-r360 .r3-cte-gp-l { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--bi-mu); } #rp-r360 .r3-cte-gp-l b { color: var(--bi-tx); text-align: right; } #rp-r360 .r3-cte-gp-l b small { color: var(--bi-mu); font-weight: 600; }
 #rp-r360 .r3-cte-gp-l.tot { border-top: 1px dashed var(--bi-bd); padding-top: 6px; } #rp-r360 .r3-cte-gp-l.tot b { font-size: 17px; color: var(--bi-hi, var(--bi-tx)); }
 #rp-r360 .r3-cte-gp-l.al.on { color: var(--bi-redtx); } #rp-r360 .r3-cte-gp-l.al.on b { color: var(--bi-red); }
+#rp-r360 .r3-cte-clic { cursor: pointer; transition: border-color .15s, transform .15s; } #rp-r360 .r3-cte-clic:hover { border-color: var(--bi-yel); transform: translateY(-1px); }
