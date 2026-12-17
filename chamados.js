@@ -66,6 +66,7 @@
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(L), "Histórico"); XLSX.writeFile(wb, `chamados_historico_${new Date().toISOString().slice(0, 10)}.xlsx`); });
     box.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset && e.target.dataset.chObs) { const b = box.querySelector(`[data-ch-obs-ok="${CSS.escape(e.target.dataset.chObs)}"]`); if (b) b.click(); } });
     box.addEventListener("click", (e) => {
+      const sw = e.target.closest("[data-ch-ssw]"); if (sw) { if (window.__abrirSSW) window.__abrirSSW(sw.dataset.chSsw, sw.dataset.transp, sw.dataset.pedido); return; }
       const vs = e.target.closest("[data-ch-vista]"); if (vs) { vista = vs.dataset.chVista; lsSet("painel.ch.vista", vista); return desenhar(); }
       const c = e.target.closest("[data-ch-card]"); if (c) { card = c.dataset.chCard; if (card === "pend") fTipo = ""; if (card === "tk") card = vista === "quadro" ? "trat" : "tk";
         if (vista === "quadro") { desenhar(); const col = box.querySelector(`[data-ch-col="${card}"]`); if (col) col.scrollIntoView({ behavior: "smooth", block: "nearest" }); return; } return desenhar(); }
@@ -188,7 +189,7 @@
     if (vista === "lista") $("ch-tab").querySelector("tbody").innerHTML = L.map((x) => { const o = ok(x), d = idade(x);
       return `<tr${o ? ' style="opacity:.6"' : ""}><td>${esc(quando(x.em))}</td><td><span class="ch-age ${corIdade(d)}">${d}d</span></td><td><span class="ch-src">${esc(x.fonte || "Link")}</span></td><td><b style="color:${COR[x.tipo]}">${esc(x.tipo)}</b></td><td>${esc(x.transportadora || "—")}</td><td>${esc(x.nf || "—")}</td><td>${esc(x.pedido)}</td><td>${esc(x.sku || "")}</td>
         <td style="white-space:pre-wrap;max-width:420px">${esc(x.obs || "")}</td>
-        <td>${tkChip(x)}</td>
+        <td>${tkChip(x)}${links(x)}</td>
         <td><button type="button" class="ch-btn${o ? "" : " ok"}" data-ch-ver="${esc(x.id)}">${o ? "↩ Voltar" : "✓ Verificado"}</button></td>
         <td>${obsCelula(x)}</td></tr>`; }).join("");
     desenharHist();
@@ -241,12 +242,17 @@
       + `</tbody></table>` + (rows.length > 10 ? `<button type="button" class="ch-mais" data-ch-hm-todas>${hmTodas ? "▲ só as 10 maiores" : `▼ ver todas (${rows.length})`}</button>` : "");
   }
 
+  // Brenda 17/12: links do ticket de reposição, da Intelipost e do rastreio (SSW/Jadlog… pelo mesmo "Ver rastreio" do Preventivo)
+  const links = (x) => `<div class="ch-links">${x.repo && x.repo.ticket ? `<a href="https://appv2.360multi.com/tickets/${encodeURIComponent(x.repo.ticket)}" target="_blank" rel="noopener">🎫 Ticket ${esc(x.repo.ticket)} ↗</a>` : ""}
+    ${x.pedido ? `<a href="https://secure.intelipost.com.br/ng#/order-number/${encodeURIComponent(x.pedido)}/" target="_blank" rel="noopener">Intelipost ↗</a>` : ""}
+    ${x.nf ? `<button type="button" data-ch-ssw="${esc(x.nf)}" data-transp="${esc(x.transportadora || "")}" data-pedido="${esc(x.pedido || "")}">Rastreio SSW ↗</button>` : ""}</div>`;
   function cartao(x, ok) { const d = idade(x), hs = obsDe(x.id);
     return `<article class="ch-card${ok ? " feito" : ""}" style="--c:${COR[x.tipo]}">
       <div class="ch-c-h"><span class="ch-tag">${ICO[x.tipo]} ${esc(x.tipo)}</span><span class="ch-src">${esc(x.fonte || "Link")}</span><span class="ch-age ${corIdade(d)}" title="${esc(quando(x.em))}">${d}d</span></div>
       <div class="ch-c-t">${esc(x.transportadora || "—")}</div>
       <div class="ch-c-id">NF <b>${esc(x.nf || "—")}</b> · Pedido <b>${esc(x.pedido)}</b>${x.sku ? ` · SKU ${esc(x.sku)}` : ""}</div>
       <p class="ch-c-o" title="${esc(x.obs || "")}">${esc(x.obs || "")}</p>
+      ${links(x)}
       ${tkChip(x)}
       ${hs[0] ? `<div class="ch-c-tr"><b>📝 ${esc(hs[0].texto)}</b><small>${esc(quem(hs[0].por))} · ${esc(brH(hs[0].em))}${hs.length > 1 ? ` · +${hs.length - 1}` : ""}</small></div>` : ""}
       ${ok ? `<div class="ch-c-f"><button type="button" class="ch-btn" data-ch-ver="${esc(x.id)}">↩ Voltar para verificar</button></div>`
