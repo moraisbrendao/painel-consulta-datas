@@ -906,6 +906,15 @@ if (MODO === "diag-bento2") {   // NFs da Bento (por hash da NF-série no input 
   }
   process.exit(0);
 }
+if (MODO === "diag-chamados") {   // contagens de extravio/avaria/falta no rastreio (conferencia_ssw) e na Intelipost (base) — só contagens e textos de status
+  await entrarSupabase();
+  const RE = /EXTRAVI|AVARI|FALTA|SINISTR|ROUB|DANIFIC|VOLUME/i, cnt = (L, f) => { const m = {}; L.forEach((x) => { const k = String(f(x) || "").replace(/\d+/g, "#").toUpperCase().slice(0, 60); if (RE.test(k)) m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 25); };
+  const C = []; for (let de = 0; ; de += 1000) { const x = await chamar(`conferencia_ssw?select=pedido,situacao,ultimo_evento&order=pedido&limit=1000&offset=${de}`); C.push(...x); if (x.length < 1000) break; }
+  log("conferencia_ssw", C.length, "· eventos:", JSON.stringify(cnt(C, (x) => x.ultimo_evento)));
+  const B = []; for (let de = 0; ; de += 1000) { const x = await chamar(`base_aberta_bi?select=pedido,micro_status,status_intelipost&order=pedido&limit=1000&offset=${de}`); B.push(...x); if (x.length < 1000) break; }
+  log("base aberta", B.length, "· micro:", JSON.stringify(cnt(B, (x) => x.micro_status)), "· status:", JSON.stringify(cnt(B, (x) => x.status_intelipost)));
+  process.exit(0);
+}
 if (MODO === "diag-repohist") {   // detalhamento (aba Reposições) guardado: data do último envio e do ticket mais novo (só datas e contagens)
   await entrarSupabase();
   const E = await chamar("repo_envios?select=id,extraido_em,enviado_em,linhas,tickets&order=extraido_em.desc&limit=5");
