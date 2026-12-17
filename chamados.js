@@ -82,6 +82,11 @@
       const lp = e.target.closest("[data-ch-limpa]"); if (lp) { const k = lp.dataset.chLimpa;
         if (k === "tipo") fTipo = ""; else if (k === "dia") fDia = ""; else if (k === "fonte") fFonte = ""; else if (k === "tp") { tp = ""; $("ch-tp").value = ""; } else if (k === "busca") { busca = ""; $("ch-busca").value = ""; }
         else { fTipo = fDia = fFonte = tp = busca = ""; $("ch-tp").value = ""; $("ch-busca").value = ""; } return desenhar(); }
+      // Brenda 17/12: verificado → volta direto para "Em tratativa" (grava no histórico)
+      const vt = e.target.closest("[data-ch-trat]"); if (vt) {
+        const id = String(vt.dataset.chTrat), x = itens.find((i) => String(i.id) === id); if (!x) return;
+        const loc = new Set(lsGet(K_VISTO, []).map(String)); loc.delete(id); lsSet(K_VISTO, [...loc].slice(-800)); vt.disabled = true;
+        gravarHist(x, "desfeito").then((ok) => ok ? gravarHist(x, "obs", "↩ Voltou de verificado para em tratativa") : false).then(() => { badge(); desenhar(); }); return; }
       const v = e.target.closest("[data-ch-ver]"); if (v) {
         const id = String(v.dataset.chVer), s = vistos(), era = s.has(id), x = itens.find((i) => String(i.id) === id);
         const loc = new Set(lsGet(K_VISTO, []).map(String)); era ? loc.delete(id) : loc.add(id); lsSet(K_VISTO, [...loc].slice(-800));
@@ -202,7 +207,7 @@
       return `<tr${o ? ' style="opacity:.6"' : ""}><td>${esc(quando(x.em))}</td><td><span class="ch-age ${corIdade(d)}">${d}d</span></td><td><span class="ch-src">${esc(x.fonte || "Link")}</span></td><td><b style="color:${COR[x.tipo]}">${esc(x.tipo)}</b></td><td>${esc(x.transportadora || "—")}</td><td>${esc(x.nf || "—")}</td><td>${esc(x.pedido)}</td><td>${esc(x.sku || "")}</td>
         <td style="white-space:pre-wrap;max-width:420px">${esc(x.obs || "")}</td>
         <td>${tkChip(x)}${links(x)}</td>
-        <td><button type="button" class="ch-btn${o ? "" : " ok"}" data-ch-ver="${esc(x.id)}">${o ? "↩ Voltar" : "✓ Verificado"}</button></td>
+        <td>${o ? `<button type="button" class="ch-btn" data-ch-trat="${esc(x.id)}">🛠 Voltar p/ tratativa</button> ` : ""}<button type="button" class="ch-btn${o ? "" : " ok"}" data-ch-ver="${esc(x.id)}">${o ? "↩ Voltar" : "✓ Verificado"}</button></td>
         <td>${obsCelula(x)}</td></tr>`; }).join("");
     desenharHist();
     const vz = vista === "lista" ? !L.length : !base.length;
@@ -270,7 +275,7 @@
       ${links(x)}
       ${tkChip(x)}
       ${hs[0] ? `<div class="ch-c-tr"><b>📝 ${esc(hs[0].texto)}</b><small>${esc(quem(hs[0].por))} · ${esc(brH(hs[0].em))}${hs.length > 1 ? ` · +${hs.length - 1}` : ""}</small></div>` : ""}
-      ${ok ? `<div class="ch-c-f"><button type="button" class="ch-btn" data-ch-ver="${esc(x.id)}">↩ Voltar para verificar</button></div>`
+      ${ok ? `<div class="ch-c-f"><button type="button" class="ch-btn" data-ch-trat="${esc(x.id)}" title="Volta para a coluna Em tratativa">🛠 Voltar para em tratativa</button><button type="button" class="ch-btn" data-ch-ver="${esc(x.id)}" title="Volta para Novos / Para verificar">↩ Novos</button></div>`
         : `<div class="ch-c-f"><input data-ch-obs="${esc(String(x.id))}" placeholder="O que foi feito…" maxlength="1000"><button type="button" class="ch-btn" data-ch-obs-ok="${esc(String(x.id))}" title="Salvar no histórico">💾</button><button type="button" class="ch-btn ok" data-ch-ver="${esc(x.id)}" title="Marcar como verificado">✓</button></div>`}
     </article>`; }
   function desenharBoard(novos, trat, feitos) {
