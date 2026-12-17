@@ -9,7 +9,7 @@
   const K_VOL = "painel.alertaLink", K_VISTO = "painel.alertaLinkVisto", K_MIN = "painel.alertaLinkMin", K_ROTA = "painel.alertaRota", K_ROTA_OK = "painel.alertaRotaFeito", K_ROTA_ADIA = "painel.alertaRotaAdia";
   const PAL = /extravi|avari|falta\s+de\s+vol|faltando\s+vol|volume\s+faltante|faltou\s+vol/i;
   const MOT = ["Avaria", "Extravio", "Falta de volumes"];
-  const HORA_ROTA = 11;
+  const HORA_ROTA = 11, SEM_SINO = true;
   let email = "", itens = [], jaAvisados = new Set(), rotaAvisada = "", timer = null, mini = !!ls.get(K_MIN, false);
   const eEdu = () => /logistica07/i.test(email);
   const volOn = () => { const v = ls.get(K_VOL, null); return v == null ? eEdu() : !!v; };
@@ -114,6 +114,7 @@
     desenhar();
   }
   async function iniciar() {
+    if (SEM_SINO) return;   // Brenda 17/12: sininho saiu da tela; o número fica na aba Reposições › Chamados de rastreio (chamados.js)
     const sb = window.__sb; if (!sb) return setTimeout(iniciar, 1000);
     const { data } = await sb.auth.getSession(); email = data?.session?.user?.email || "";
     if (!email) return setTimeout(iniciar, 3000);

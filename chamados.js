@@ -38,7 +38,7 @@
 
   async function buscar() {
     const sb = window.__sb; if (!sb || carregando) return; carregando = true;
-    $("ch-vazio").hidden = false; $("ch-vazio").textContent = "Carregando…";
+    if ($("ch-vazio")) { $("ch-vazio").hidden = false; $("ch-vazio").textContent = "Carregando…"; }
     try {
       const desde = new Date(Date.now() - dias * 864e5).toISOString();
       const { data, error } = await sb.from("link_respostas").select("id,pedido,nf,transportadora,motivo,sku,obs,em")
@@ -53,14 +53,18 @@
         (f.data || []).forEach((r) => fech.add(r.pedido)); (b.data || []).forEach((r) => { if (/entreg|cancel/i.test(r.status_intelipost || "")) fech.add(r.pedido); });
       }
       itens = I.filter((x) => !fech.has(x.pedido)).map((x) => ({ ...x, tipo: tipo(x) }));
-      const sel = $("ch-tp"), tps = [...new Set(itens.map((x) => x.transportadora || "—"))].sort();
+      badge();
+      const sel = $("ch-tp"); if (!sel) { carregando = false; return; } const tps = [...new Set(itens.map((x) => x.transportadora || "—"))].sort();
       sel.innerHTML = `<option value="">Todas as transportadoras</option>` + tps.map((t) => `<option${t === tp ? " selected" : ""}>${esc(t)}</option>`).join("");
       if (tp && !tps.includes(tp)) tp = "";
-    } catch (e) { itens = []; $("ch-vazio").textContent = "Não consegui carregar: " + (e.message || e); carregando = false; return; }
+    } catch (e) { itens = []; if (!$("ch-vazio")) { carregando = false; return; } $("ch-vazio").textContent = "Não consegui carregar: " + (e.message || e); carregando = false; return; }
     carregando = false; desenhar();
   }
 
+  // Brenda 17/12: o número de pendentes fica no botão da aba (o sininho saiu da tela)
+  function badge() { const b = $("ch-badge"); if (!b) return; const v = vistos(), n = itens.filter((x) => !v.has(x.id)).length; b.textContent = n; b.hidden = !n; }
   function desenhar() {
+    badge();
     if (!$("ch-cards")) return;
     const v = vistos();
     const base = itens.filter((x) => (!tp || (x.transportadora || "—") === tp) && (!busca || String(x.nf || "").toLowerCase().includes(busca) || String(x.pedido || "").toLowerCase().includes(busca)));
@@ -78,5 +82,8 @@
   }
 
   window.__chamadosAbrir = () => { montar(); buscar(); };
+  (async function iniciar() { const sb = window.__sb; if (!sb) return setTimeout(iniciar, 1500);
+    const { data } = await sb.auth.getSession(); if (!data?.session || document.body.dataset.perfil === "sac") return setTimeout(iniciar, 5000);
+    buscar(); setInterval(() => { if (!document.hidden && !$("ch-cards")?.offsetParent) buscar(); }, 5 * 60000); })();
   window.addEventListener("storage", (e) => { if (e.key === K_VISTO) desenhar(); });
 })();
