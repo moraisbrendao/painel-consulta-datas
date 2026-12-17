@@ -132,7 +132,8 @@
         let d = t._nfd.get(kn); if (!d) { d = { k: kn, nf: r.nf_promob || `sem nº (Promob ${r.pedido_promob || "?"})`, serie: serieNF(r.nf_promob, r.chave_nf), cli: r.cliente_nf || "", valor: Number(r.valor) || 0, cte: new Map() }; t._nfd.set(kn, d); }
         if (!d.cli && r.cliente_nf) d.cli = r.cliente_nf;
         if (r.chave_cte || r.valor_cte != null) d.cte.set(r.chave_cte || "sem chave", Number(r.valor_cte) || 0); });
-      porTk.forEach((t) => { (t._nfd || new Map()).forEach((d) => { const c = emNome(d.cli, t); d.quem = c[0]; d.transp = c[1]; d.vcte = [...d.cte.values()].reduce((a, b) => a + b, 0); }); });
+      porTk.forEach((t) => { t._valor = t._nfd ? [...t._nfd.values()].reduce((a, d) => a + d.valor, 0) : 0; /* valor do ticket = soma das NFs (mesma conta do quadro CT-e) */
+        (t._nfd || new Map()).forEach((d) => { const c = emNome(d.cli, t); d.quem = c[0]; d.transp = c[1]; d.vcte = [...d.cte.values()].reduce((a, b) => a + b, 0); }); });
       T = [...porTk.values()]; carregou = true; await descricoes();
     } catch (e) { ok = !/repo360|relation|schema cache|does not exist/i.test(e.message || ""); T = []; R = []; if (ok) toast("Reposição: " + e.message, true); }
     carregando = false; desenhar();
@@ -183,7 +184,7 @@
 
   // ---------- Em nome de quem saiu a NF de reposição (Brenda 17/12) ----------
   const brl2 = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-  const nfKey = (r) => r.nf_promob || (r.valor != null || r.cliente_nf ? "P:" + (r.pedido_promob || "") : "");
+  const nfKey = (r) => r.nf_promob || (Number(r.valor) > 0 ? "P:" + (r.pedido_promob || "") : "");
   function serieNF(nf, chave) { const m = String(nf || "").match(/-\s*(\d+)\s*$/); if (m) return String(+m[1]);
     const c = String(chave || "").replace(/\D/g, ""); return c.length === 44 ? String(+c.slice(22, 25)) : ""; }
   // transportadoras conhecidas: junta filiais e variações num nome só (ex.: Dominalog SP / Dominalog Sul → Dominalog)
@@ -224,9 +225,18 @@
       <div class="r3-cte-gp-l tot"><span>Valor total final <small>(NF + CT-e)</small></span><b>${brl2(vNF(A) + vCT(A))}</b></div>${extra || ""}</div>`;
     let h = `<div class="r3-cte-gps">${grupo("cli", "👤", "Em nome do cliente", cli, "cli")}
       ${grupo("tr", "🚚", "Em nome da transportadora", tr, "tr", `<div class="r3-cte-gp-l al${al.length ? " on" : ""}"><span>⚠ Com CT-e (não pode)</span><b>${al.length ? `${num(al, "al", rotA + " · ⚠ em nome da transportadora com CT-e", "r3-vm")} <small>· ${brl2(vCT(al))}</small>` : "nenhum 👍"}</b></div>`)}
-      <div class="r3-cte-gp tot r3-cte-clic" data-r3cten="${guarda("all", L, rotA)}" title="Clique para ver e exportar os casos"><div class="r3-cte-gp-h"><span>Σ Total</span><b>${num(L, "all", rotA)}</b><small>NFs de reposição · de ${fmt(F.length)} tickets (${fmt(F.filter((t) => !t._nfd || !t._nfd.size).length)} sem NF ainda)${sem.length ? ` · ${num(sem, "sem", rotA + " · sem razão social")} sem razão social` : ""}</small></div>
+      <div class="r3-cte-gp tot r3-cte-clic" data-r3cten="${guarda("all", L, rotA)}" title="Clique para ver e exportar os casos"><div class="r3-cte-gp-h"><span>Σ Total</span><b>${num(L, "all", rotA)}</b><small>NFs de reposição (com nº ou com valor)${sem.length ? ` · ${num(sem, "sem", rotA + " · sem razão social")} sem razão social` : ""}</small></div>
         <div class="r3-cte-gp-l"><span>Valor das NFs</span><b>${brl2(vNF(L))}</b></div><div class="r3-cte-gp-l"><span>CT-e emitidos</span><b>${num(comCte, "cte", rotA + " · com CT-e")} <small>· ${brl2(vCT(L))}</small></b></div>
         <div class="r3-cte-gp-l tot"><span>Valor total final</span><b>${brl2(vNF(L) + vCT(L))}</b></div></div></div>`;
+    // Brenda 17/12: fechamento com o cartão Tickets — todo ticket cai numa destas caixas
+    const temNum = (t) => t._nfd && [...t._nfd.values()].some((d) => !String(d.k).startsWith("P:")), soP = (t) => t._nfd && t._nfd.size && !temNum(t);
+    const TA = F.filter(temNum), TB = F.filter(soP), TC = F.filter((t) => !t._nfd || !t._nfd.size), ab = (A) => A.filter(aberto), nfA = soma(TA, (t) => [...t._nfd.values()].filter((d) => !String(d.k).startsWith("P:")).length);
+    const gT = (k, A, tit) => { CTE_L.set(k, { tks: A, nfs: null, tit }); return k; };
+    const cx = (cls, rot, A, k, sub) => `<div class="r3-cte-fx ${cls} r3-cte-clic" data-r3cten="${gT(k, A, rot)}" title="Clique para ver e exportar"><span>${rot}</span><b>${fmt(A.length)}</b><small>${sub}</small></div>`;
+    h = `<div class="r3-cte-fecha"><div class="r3-cte-fx tot r3-cte-clic" data-r3cten="${gT("ftk", F, "Todos os tickets")}"><span>Tickets</span><b>${fmt(F.length)}</b><small>igual ao cartão lá em cima</small></div><i>=</i>
+      ${cx("ok", "Com NF emitida", TA, "fa", `${fmt(nfA)} NFs (ticket pode ter mais de uma)`)}<i>+</i>
+      ${cx("am", "Com valor e sem nº de NF", TB, "fb", `${brl2(soma(TB, (t) => t._valor))} · ${fmt(ab(TB).length)} em aberto · ${fmt(TB.length - ab(TB).length)} concluídos`)}<i>+</i>
+      ${cx("ci", "Sem NF e sem valor", TC, "fc", `${fmt(ab(TC).length)} em aberto · ${fmt(TC.length - ab(TC).length)} concluídos`)}</div>` + h;
     h += `<div class="r3-cte-barra" title="Cliente × transportadora"><span class="c" style="width:${L.length ? cli.length * 100 / L.length : 0}%">${cli.length ? "Cliente " + pct(cli.length, L.length) : ""}</span><span class="t" style="width:${L.length ? tr.length * 100 / L.length : 0}%">${tr.length ? "Transportadora " + pct(tr.length, L.length) : ""}</span></div>`;
     // por transportadora (em nome dela)
     const G = new Map(); tr.forEach((x) => { const g = G.get(x.d.transp) || []; g.push(x); G.set(x.d.transp, g); });
