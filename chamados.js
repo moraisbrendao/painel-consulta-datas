@@ -23,7 +23,7 @@
   const quem = (e) => String(e || "").split("@")[0];
   const brH = (ts) => new Date(ts).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", "");
   const quando = (ts) => new Date(ts).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", "");
-  const tipo = (x) => MOT.includes(x.motivo) ? x.motivo : /extravi|roubad/i.test(x.obs || "") ? "Extravio" : /avari/i.test(x.obs || "") ? "Avaria" : "Falta de volumes";
+  const tipo = (x) => MOT.includes(x.motivo) ? x.motivo : MOT.includes(x.tipo) ? x.tipo : /extravi|roubad/i.test(x.obs || "") ? "Extravio" : /avari/i.test(x.obs || "") ? "Avaria" : "Falta de volumes";
   let itens = [], dias = 30, card = "pend", tp = "", busca = "", carregando = false, montado = false;
   // Brenda 17/12 (v=640): "Radar de chamados" — visão BI escura com quadro por etapa, linha do tempo e mapa de calor
   let vista = lsGet("painel.ch.vista", "quadro"), fTipo = "", fDia = "", fFonte = "", hmTodas = false, verTodosOk = false;
@@ -33,7 +33,9 @@
   const corIdade = (d) => d >= 7 ? "r" : d >= 3 ? "a" : "v";
   const diaDe = (x) => { const t = new Date(x.em); return isNaN(t) ? "" : new Date(t.getTime() - 3 * 36e5).toISOString().slice(0, 10); };
   const ddmm = (d) => d.slice(8, 10) + "/" + d.slice(5, 7);
-  const obsDe = (id) => H.filter((h) => h.caso === String(id) && h.acao === "obs");
+  // Brenda 17/12: o id do Rastreio/Intelipost muda quando muda o evento → a anotação também vale pelo pedido + fonte
+  const obsDe = (id) => { const x = typeof id === "object" ? id : itens.find((i) => String(i.id) === String(id)), k = String(x ? x.id : id);
+    return H.filter((h) => h.acao === "obs" && (h.caso === k || (x && x.fonte !== "Link" && h.pedido && h.pedido === x.pedido && (h.fonte || "") === (x.fonte || "")))); };
 
   function montar() {
     const box = $("rp-chamados"); if (!box || montado) return; montado = true;
@@ -113,6 +115,15 @@
         transportadora: x.transportadora, obs: x.ultimo_evento + (x.data_evento ? " · " + x.data_evento.split("-").reverse().join("/") : ""), em: x.data_evento ? x.data_evento + "T12:00:00" : x.consultado_em, fonte: "Rastreio" }));
       (ip.data || []).forEach((x) => I.push({ id: "i:" + x.pedido + ":" + (x.micro_status || "").slice(0, 30), pedido: x.pedido, nf: x.nf, transportadora: x.transportadora, obs: "Intelipost: " + x.micro_status,
         em: x.ultima_atualizacao || new Date().toISOString(), fonte: "Intelipost" }));
+      // Brenda 17/12: caso com anotação e ainda não verificado nunca some do Radar (mesmo se saiu da fonte ou do período)
+      const vv = vistos(), ja = new Set(I.map((x) => String(x.id))), jaPF = new Set(I.filter((x) => x.fonte !== "Link").map((x) => x.pedido + "|" + x.fonte)), presos = new Map();
+      H.filter((h) => h.acao === "obs" && !vv.has(h.caso) && !ja.has(h.caso) && !(h.fonte !== "Link" && jaPF.has(h.pedido + "|" + h.fonte))).forEach((h) => {
+        const a = presos.get(h.caso); if (!a) presos.set(h.caso, { id: h.caso, pedido: h.pedido, nf: h.nf, transportadora: h.transportadora, fonte: h.fonte || "Link", motivo: h.tipo, em: h.em, saiu: true });
+        else if (h.em < a.em) a.em = h.em; });
+      // o link guarda a data e o texto originais: busca de volta
+      const pL = [...presos.values()].filter((x) => x.fonte === "Link" && /^\d+$/.test(x.id)).map((x) => x.id);
+      if (pL.length) { const { data: dl } = await sb.from("link_respostas").select("id,obs,sku,em,motivo").in("id", pL); (dl || []).forEach((r) => { const x = presos.get(String(r.id)); if (x) Object.assign(x, { obs: r.obs, sku: r.sku, em: r.em, motivo: r.motivo || x.motivo }); }); }
+      presos.forEach((x) => { if (!x.obs) x.obs = "Não aparece mais na fonte (" + x.fonte + "), mas tem anotação."; I.push(x); });
       const peds = [...new Set(I.map((x) => x.pedido))], fech = new Set(), linkIP = new Map(), anyP = new Map();
       for (let i = 0; i < peds.length; i += 300) {
         const parte = peds.slice(i, i + 300);
@@ -120,7 +131,7 @@
         (f.data || []).forEach((r) => fech.add(r.pedido)); let bd = b.data; if (b.error) bd = (await sb.from("base_pedidos").select("pedido,status_intelipost,link_rastreio").in("pedido", parte)).data;
         (bd || []).forEach((r) => { if (/^https?:\/\//i.test(r.link_rastreio || "")) linkIP.set(r.pedido, r.link_rastreio); if (r.id_any) anyP.set(r.pedido, String(r.id_any).replace(/\.0+$/, "")); if (/\bentregue\b|cancelad/i.test(r.status_intelipost || "")) fech.add(r.pedido); });
       }
-      itens = I.filter((x) => !fech.has(x.pedido)).map((x) => ({ ...x, tipo: tipo(x), linkIP: linkIP.get(x.pedido) || "", idAny: anyP.get(x.pedido) || "" }));
+      itens = I.filter((x) => x.saiu || !fech.has(x.pedido)).map((x) => ({ ...x, fechou: x.saiu && fech.has(x.pedido), tipo: tipo(x), linkIP: linkIP.get(x.pedido) || "", idAny: anyP.get(x.pedido) || "" }));
       await cruzarRepo(sb);
       badge();
       const sel = $("ch-tp"); if (!sel) { carregando = false; return; } const tps = [...new Set(itens.map((x) => x.transportadora || "—"))].sort();
@@ -164,7 +175,7 @@
     // base sem tipo/dia (para os gráficos mostrarem o todo) e base final com todos os filtros
     const b0 = itens.filter((x) => (!tp || (x.transportadora || "—") === tp) && (!busca || txtBusca(x)) && (!fFonte || x.fonte === fFonte));
     const base = b0.filter((x) => (!fTipo || x.tipo === fTipo) && (!fDia || diaDe(x) === fDia));
-    const pend = base.filter((x) => !ok(x)), emT = (x) => obsDe(x.id).length || x.repo, trat = pend.filter(emT), novos = pend.filter((x) => !emT(x)), comTk = pend.filter((x) => x.repo), feitos = base.filter(ok);
+    const pend = base.filter((x) => !ok(x)), emT = (x) => obsDe(x).length || x.repo, trat = pend.filter(emT), novos = pend.filter((x) => !emT(x)), comTk = pend.filter((x) => x.repo), feitos = base.filter(ok);
     const idM = pend.length ? Math.round(pend.reduce((s, x) => s + idade(x), 0) / pend.length) : 0, velhos = pend.filter((x) => idade(x) >= 7).length;
     const pctOk = base.length ? Math.round(feitos.length / base.length * 100) : 0, R = 34, CIR = 2 * Math.PI * R;
     const pT = (k) => b0.filter((x) => !ok(x) && (!fDia || diaDe(x) === fDia) && x.tipo === k).length;
@@ -203,7 +214,7 @@
     const porT = {}; P.forEach((x) => (porT[x.transportadora || "—"] = (porT[x.transportadora || "—"] || 0) + 1));
     const top = Object.entries(porT).sort((a, b) => b[1] - a[1])[0];
     if (top && P.length >= 3) I.push(["🎯", `<b>${esc(top[0])}</b> concentra <b>${Math.round(top[1] / P.length * 100)}%</b> dos pendentes (${top[1]} de ${P.length}).`]);
-    const parados = pend.filter((x) => idade(x) >= 7 && !obsDe(x.id).length).length;
+    const parados = pend.filter((x) => idade(x) >= 7 && !obsDe(x).length).length;
     if (parados) I.push(["🧊", `<b>${parados}</b> caso${parados > 1 ? "s" : ""} com 7+ dias e <b>sem nenhuma tratativa</b> anotada.`]);
     const hoje = diaDe({ em: new Date().toISOString() }), nh = pend.filter((x) => diaDe(x) === hoje).length;
     I.push(["⚡", nh ? `<b>${nh}</b> novo${nh > 1 ? "s" : ""} hoje.` : "Nada novo hoje."]);
@@ -249,12 +260,13 @@
     ${idAny(x) ? `<a href="https://appv2.360multi.com/pedidos/hub/${encodeURIComponent(idAny(x))}" target="_blank" rel="noopener" title="Pedido no 360">Pedido 360 ↗</a>` : ""}
     ${x.linkIP ? `<a href="${esc(x.linkIP)}" target="_blank" rel="noopener noreferrer" title="Rastreio da Intelipost">Rastreio Intelipost ↗</a>` : ""}
     ${x.nf ? `<button type="button" data-ch-ssw="${esc(x.nf)}" data-transp="${esc(x.transportadora || "")}" data-pedido="${esc(x.pedido || "")}">Rastreio SSW ↗</button>` : ""}</div>`;
-  function cartao(x, ok) { const d = idade(x), hs = obsDe(x.id);
+  function cartao(x, ok) { const d = idade(x), hs = obsDe(x);
     return `<article class="ch-card${ok ? " feito" : ""}" style="--c:${COR[x.tipo]}">
       <div class="ch-c-h"><span class="ch-tag">${ICO[x.tipo]} ${esc(x.tipo)}</span><span class="ch-src">${esc(x.fonte || "Link")}</span><span class="ch-age ${corIdade(d)}" title="${esc(quando(x.em))}">${d}d</span></div>
       <div class="ch-c-t">${esc(x.transportadora || "—")}</div>
       <div class="ch-c-id">NF <b>${esc(x.nf || "—")}</b> · Pedido <b>${esc(x.pedido)}</b>${x.sku ? ` · SKU ${esc(x.sku)}` : ""}</div>
       <p class="ch-c-o" title="${esc(x.obs || "")}">${esc(x.obs || "")}</p>
+      ${x.saiu ? `<div class="ch-c-saiu">${x.fechou ? "📬 Pedido já entregue ou cancelado na Intelipost" : "👀 Saiu da fonte ou do período"} · continua aqui até marcar ✓</div>` : ""}
       ${links(x)}
       ${tkChip(x)}
       ${hs[0] ? `<div class="ch-c-tr"><b>📝 ${esc(hs[0].texto)}</b><small>${esc(quem(hs[0].por))} · ${esc(brH(hs[0].em))}${hs.length > 1 ? ` · +${hs.length - 1}` : ""}</small></div>` : ""}
@@ -272,7 +284,7 @@
   }
 
   const rotAcao = (h) => h.acao === "obs" ? h.texto : h.acao === "verificado" ? "✓ Marcou como verificado" : h.acao === "desfeito" ? "↩ Voltou para verificar" : h.acao;
-  function obsCelula(x) { const id = String(x.id), hs = H.filter((h) => h.caso === id && h.acao === "obs");
+  function obsCelula(x) { const id = String(x.id), hs = obsDe(x);
     const ult = hs[0] ? `<div class="s" style="margin-bottom:4px"><b>${esc(hs[0].texto)}</b><br>${esc(quem(hs[0].por))} · ${esc(brH(hs[0].em))}</div>` : "";
     const mais = hs.length > 1 ? `<button type="button" class="link" data-ch-hist>histórico (${hs.length})</button><div hidden class="s">${hs.slice(1).map((h) => `<div>• ${esc(h.texto)} <i>(${esc(quem(h.por))} · ${esc(brH(h.em))})</i></div>`).join("")}</div>` : "";
     return `${ult}${mais}<div style="display:flex;gap:4px;margin-top:4px"><input data-ch-obs="${esc(id)}" placeholder="O que foi feito…" maxlength="1000" style="flex:1;min-width:150px"><button type="button" class="ch-btn" data-ch-obs-ok="${esc(id)}">💾</button></div>`; }
