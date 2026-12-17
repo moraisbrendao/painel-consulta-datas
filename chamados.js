@@ -122,13 +122,14 @@
         em: x.ultima_atualizacao || new Date().toISOString(), fonte: "Intelipost" }));
       // Brenda 17/12: caso com anotação e ainda não verificado nunca some do Radar (mesmo se saiu da fonte ou do período)
       const vv = vistos(), ja = new Set(I.map((x) => String(x.id))), jaPF = new Set(I.filter((x) => x.fonte !== "Link").map((x) => x.pedido + "|" + x.fonte)), presos = new Map();
-      H.filter((h) => h.acao === "obs" && !vv.has(h.caso) && !ja.has(h.caso) && !(h.fonte !== "Link" && jaPF.has(h.pedido + "|" + h.fonte))).forEach((h) => {
+      // + verificado no período: continua na coluna Verificados mesmo se o pedido já fechou (Brenda 17/12)
+      H.filter((h) => (vv.has(h.caso) ? h.em >= desde : h.acao === "obs") && !ja.has(h.caso) && !(h.fonte !== "Link" && jaPF.has(h.pedido + "|" + h.fonte))).forEach((h) => {
         const a = presos.get(h.caso); if (!a) presos.set(h.caso, { id: h.caso, pedido: h.pedido, nf: h.nf, transportadora: h.transportadora, fonte: h.fonte || "Link", motivo: h.tipo, em: h.em, saiu: true });
         else if (h.em < a.em) a.em = h.em; });
       // o link guarda a data e o texto originais: busca de volta
       const pL = [...presos.values()].filter((x) => x.fonte === "Link" && /^\d+$/.test(x.id)).map((x) => x.id);
       if (pL.length) { const { data: dl } = await sb.from("link_respostas").select("id,obs,sku,em,motivo").in("id", pL); (dl || []).forEach((r) => { const x = presos.get(String(r.id)); if (x) Object.assign(x, { obs: r.obs, sku: r.sku, em: r.em, motivo: r.motivo || x.motivo }); }); }
-      presos.forEach((x) => { if (!x.obs) x.obs = "Não aparece mais na fonte (" + x.fonte + "), mas tem anotação."; I.push(x); });
+      presos.forEach((x) => { if (!x.obs) x.obs = "Não aparece mais na fonte (" + x.fonte + ")."; I.push(x); });
       const peds = [...new Set(I.map((x) => x.pedido))], fech = new Set(), linkIP = new Map(), anyP = new Map();
       for (let i = 0; i < peds.length; i += 300) {
         const parte = peds.slice(i, i + 300);
@@ -271,7 +272,7 @@
       <div class="ch-c-t">${esc(x.transportadora || "—")}</div>
       <div class="ch-c-id">NF <b>${esc(x.nf || "—")}</b> · Pedido <b>${esc(x.pedido)}</b>${x.sku ? ` · SKU ${esc(x.sku)}` : ""}</div>
       <p class="ch-c-o" title="${esc(x.obs || "")}">${esc(x.obs || "")}</p>
-      ${x.saiu ? `<div class="ch-c-saiu">${x.fechou ? "📬 Pedido já entregue ou cancelado na Intelipost" : "👀 Saiu da fonte ou do período"} · continua aqui até marcar ✓</div>` : ""}
+      ${x.saiu ? `<div class="ch-c-saiu">${x.fechou ? "📬 Pedido já entregue ou cancelado na Intelipost" : "👀 Saiu da fonte ou do período"}${ok ? "" : " · continua aqui até marcar ✓"}</div>` : ""}
       ${links(x)}
       ${tkChip(x)}
       ${hs[0] ? `<div class="ch-c-tr"><b>📝 ${esc(hs[0].texto)}</b><small>${esc(quem(hs[0].por))} · ${esc(brH(hs[0].em))}${hs.length > 1 ? ` · +${hs.length - 1}` : ""}</small></div>` : ""}
