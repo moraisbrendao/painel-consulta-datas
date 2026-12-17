@@ -2146,11 +2146,11 @@ body.rep-claro #rp-chamados .ch-bi { --ch-bg: #f3f4f7; --ch-pn: #fff; --ch-pn2: 
 #rp-chamados .ch-tit { display: flex; gap: 12px; align-items: center; }
 #rp-chamados .ch-tit h1 { font-size: 22px; letter-spacing: .5px; text-transform: uppercase; }
 #rp-chamados .ch-tit p { margin: 2px 0 0; color: var(--ch-mu); font-size: 12.5px; max-width: 640px; }
-#rp-chamados .ch-radar { width: 44px; height: 44px; border-radius: 50%; flex: none; position: relative; overflow: hidden;
+.ch-radar { width: 44px; height: 44px; border-radius: 50%; flex: none; position: relative; overflow: hidden;
   background: repeating-radial-gradient(circle, transparent 0 9px, rgba(52,199,123,.35) 9px 10px), #07140e; border: 1px solid rgba(52,199,123,.5); }
-#rp-chamados .ch-radar i { position: absolute; inset: 0; background: conic-gradient(from 0deg, rgba(52,199,123,.75), transparent 25%); animation: chGira 3s linear infinite; }
+.ch-radar i { position: absolute; inset: 0; background: conic-gradient(from 0deg, rgba(52,199,123,.75), transparent 25%); animation: chGira 3s linear infinite; }
 @keyframes chGira { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { #rp-chamados .ch-radar i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ch-radar i { animation: none; } }
 #rp-chamados .ch-ctl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 #rp-chamados .ch-bi select, #rp-chamados .ch-bi input { background: var(--ch-in); color: var(--ch-tx); border: 1px solid var(--ch-bd); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 13px; }
 #rp-chamados .ch-ic, #rp-chamados .ch-seg button, #rp-chamados .ch-btn, #rp-chamados .ch-mais { background: var(--ch-pn2); color: var(--ch-tx); border: 1px solid var(--ch-bd); border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; font-size: 13px; }
@@ -2239,3 +2239,5 @@ body.rep-claro #rp-chamados .ch-bi { --ch-bg: #f3f4f7; --ch-pn: #fff; --ch-pn2: 
 @media (max-width: 1300px) { #rp-chamados .ch-kpis { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } #rp-chamados .ch-hero { grid-column: 1 / -1; } }
 #rp-chamados .ch-c-tk { background: rgba(52,199,123,.1); border: 1px solid rgba(52,199,123,.35); border-radius: 8px; padding: 5px 7px; font-size: 12px; display: grid; min-width: 180px; }
 #rp-chamados .ch-c-tk small { color: var(--ch-mu); font-size: 10.5px; } #rp-chamados .ch-c-tk.fim { opacity: .65; }
+.ch-radar.mini { display: inline-block; width: 18px; height: 18px; vertical-align: -4px; margin-right: 2px; background: repeating-radial-gradient(circle, transparent 0 4px, rgba(52,199,123,.45) 4px 5px), #07140e; }
+.ch-tab-btn { font-weight: 700; letter-spacing: .3px; }
