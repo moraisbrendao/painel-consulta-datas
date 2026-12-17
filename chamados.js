@@ -25,22 +25,38 @@
   const quando = (ts) => new Date(ts).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", "");
   const tipo = (x) => MOT.includes(x.motivo) ? x.motivo : /extravi|roubad/i.test(x.obs || "") ? "Extravio" : /avari/i.test(x.obs || "") ? "Avaria" : "Falta de volumes";
   let itens = [], dias = 30, card = "pend", tp = "", busca = "", carregando = false, montado = false;
+  // Brenda 17/12 (v=640): "Radar de chamados" — visão BI escura com quadro por etapa, linha do tempo e mapa de calor
+  let vista = lsGet("painel.ch.vista", "quadro"), fTipo = "", fDia = "", fFonte = "", hmTodas = false, verTodosOk = false;
+  const COR = { Extravio: "var(--ch-ext)", Avaria: "var(--ch-ava)", "Falta de volumes": "var(--ch-fal)" };
+  const ICO = { Extravio: "📦", Avaria: "💥", "Falta de volumes": "🧩" };
+  const idade = (x) => Math.max(0, Math.floor((Date.now() - new Date(x.em).getTime()) / 864e5));
+  const corIdade = (d) => d >= 7 ? "r" : d >= 3 ? "a" : "v";
+  const diaDe = (x) => { const t = new Date(x.em); return isNaN(t) ? "" : new Date(t.getTime() - 3 * 36e5).toISOString().slice(0, 10); };
+  const ddmm = (d) => d.slice(8, 10) + "/" + d.slice(5, 7);
+  const obsDe = (id) => H.filter((h) => h.caso === String(id) && h.acao === "obs");
 
   function montar() {
     const box = $("rp-chamados"); if (!box || montado) return; montado = true;
-    box.innerHTML = `<div class="titulo-pagina com-acoes"><div><h1>🔔 Chamados de rastreio · verificar</h1>
-      <p class="sub">Retornos das transportadoras no link com <b>extravio, avaria ou falta de volume</b> (nos links, no rastreio da transportadora e na Intelipost). Pedido entregue ou cancelado sai sozinho.</p></div>
-      <div class="acoes-robo"><select id="ch-dias" aria-label="Período"><option value="3">Últimos 3 dias</option><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select>
-      <select id="ch-tp" aria-label="Transportadora"><option value="">Todas as transportadoras</option></select>
-      <input id="ch-busca" type="search" placeholder="NF ou pedido" aria-label="Buscar"> <button id="ch-atualizar" class="btn contorno" type="button">↻ Atualizar</button></div></div>
-      <div class="kpis" id="ch-cards"></div>
-      <section class="cartao"><div class="tabela-wrap"><table class="tabela-pedidos" id="ch-tab"><thead><tr><th>Quando</th><th>Fonte</th><th>Tipo</th><th>Transportadora</th><th>NF</th><th>Pedido</th><th>SKU</th><th>Observação da transportadora</th><th>Situação</th><th style="min-width:260px">O que eu fiz (fica no histórico)</th></tr></thead><tbody></tbody></table></div>
-      <p id="ch-vazio" class="info-base" hidden></p></section>
-      <section class="cartao"><div class="titulo-pagina com-acoes" style="margin:0 0 8px"><div><h2 style="margin:0">🗂 Histórico de tratativas</h2><p class="sub">Tudo o que a Logística anotou e marcou nos chamados, do mais novo ao mais antigo. Vale para todos.</p></div>
-        <div class="acoes-robo"><input id="ch-h-busca" type="search" placeholder="NF, pedido ou texto" aria-label="Buscar no histórico"> <button id="ch-h-xl" class="btn contorno" type="button">⬇ Excel</button></div></div>
-        <div class="tabela-wrap" style="max-height:420px"><table class="tabela-pedidos" id="ch-h-tab"><thead><tr><th>Quando</th><th>Quem</th><th>NF</th><th>Pedido</th><th>Tipo</th><th>Transportadora</th><th>O que foi feito</th></tr></thead><tbody></tbody></table></div>
-        <p id="ch-h-vazio" class="info-base" hidden></p></section>`;
-    $("ch-dias").addEventListener("change", (e) => { dias = +e.target.value; buscar(); });
+    box.innerHTML = `<div class="ch-bi">
+      <header class="ch-top"><div class="ch-tit"><span class="ch-radar" aria-hidden="true"><i></i></span><div><h1>Radar de chamados</h1>
+        <p>Extravio, avaria e falta de volume vindos dos <b>links</b>, do <b>rastreio da transportadora</b> e da <b>Intelipost</b>. Entregue ou cancelado sai sozinho.</p></div></div>
+        <div class="ch-ctl"><select id="ch-dias" aria-label="Período"><option value="3">3 dias</option><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option></select>
+        <select id="ch-tp" aria-label="Transportadora"><option value="">Todas as transportadoras</option></select>
+        <input id="ch-busca" type="search" placeholder="NF, pedido ou texto" aria-label="Buscar">
+        <div class="ch-seg" role="group" aria-label="Visão"><button type="button" data-ch-vista="quadro">▦ Quadro</button><button type="button" data-ch-vista="lista">☰ Lista</button></div>
+        <button id="ch-atualizar" class="ch-ic" type="button" title="Atualizar">↻</button></div></header>
+      <div class="ch-kpis" id="ch-cards"></div>
+      <div class="ch-chips" id="ch-chips"></div>
+      <div class="ch-insights" id="ch-ins"></div>
+      <div class="ch-g2"><section class="ch-pn"><div class="ch-pn-h"><h3>Linha do tempo</h3><span class="ch-leg" id="ch-leg"></span></div><div id="ch-tl"></div></section>
+        <section class="ch-pn"><div class="ch-pn-h"><h3>Mapa de calor · pendentes</h3><span id="ch-fontes" class="ch-fontes"></span></div><div id="ch-hm"></div></section></div>
+      <section class="ch-pn" id="ch-quadro-box"><div class="ch-pn-h"><h3>Quadro de casos</h3><small>do mais antigo para o mais novo · anote o que fez e marque ✓ quando resolver</small></div><div class="ch-board" id="ch-board"></div></section>
+      <section class="ch-pn" id="ch-lista-box"><div class="tabela-wrap"><table class="tabela-pedidos ch-tab" id="ch-tab"><thead><tr><th>Quando</th><th>Idade</th><th>Fonte</th><th>Tipo</th><th>Transportadora</th><th>NF</th><th>Pedido</th><th>SKU</th><th>Observação da transportadora</th><th>Ticket de reposição</th><th>Situação</th><th style="min-width:260px">O que eu fiz (fica no histórico)</th></tr></thead><tbody></tbody></table></div></section>
+      <p id="ch-vazio" class="ch-vazio" hidden></p>
+      <section class="ch-pn"><div class="ch-pn-h"><h3>🗂 Histórico de tratativas</h3><div class="ch-ctl"><input id="ch-h-busca" type="search" placeholder="NF, pedido ou texto" aria-label="Buscar no histórico"> <button id="ch-h-xl" class="ch-ic" type="button" title="Baixar Excel">⬇ Excel</button></div></div>
+        <div class="tabela-wrap" style="max-height:380px"><table class="tabela-pedidos ch-tab" id="ch-h-tab"><thead><tr><th>Quando</th><th>Quem</th><th>NF</th><th>Pedido</th><th>Tipo</th><th>Transportadora</th><th>O que foi feito</th></tr></thead><tbody></tbody></table></div>
+        <p id="ch-h-vazio" class="ch-vazio" hidden></p></section></div>`;
+    $("ch-dias").addEventListener("change", (e) => { dias = +e.target.value; fDia = ""; buscar(); });
     $("ch-tp").addEventListener("change", (e) => { tp = e.target.value; desenhar(); });
     $("ch-busca").addEventListener("input", (e) => { busca = e.target.value.trim().toLowerCase(); desenhar(); });
     $("ch-atualizar").addEventListener("click", buscar);
@@ -50,12 +66,25 @@
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(L), "Histórico"); XLSX.writeFile(wb, `chamados_historico_${new Date().toISOString().slice(0, 10)}.xlsx`); });
     box.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset && e.target.dataset.chObs) { const b = box.querySelector(`[data-ch-obs-ok="${CSS.escape(e.target.dataset.chObs)}"]`); if (b) b.click(); } });
     box.addEventListener("click", (e) => {
-      const c = e.target.closest("[data-ch-card]"); if (c) { card = c.dataset.chCard; return desenhar(); }
+      const vs = e.target.closest("[data-ch-vista]"); if (vs) { vista = vs.dataset.chVista; lsSet("painel.ch.vista", vista); return desenhar(); }
+      const c = e.target.closest("[data-ch-card]"); if (c) { card = c.dataset.chCard; if (card === "pend") fTipo = ""; if (card === "tk") card = vista === "quadro" ? "trat" : "tk";
+        if (vista === "quadro") { desenhar(); const col = box.querySelector(`[data-ch-col="${card}"]`); if (col) col.scrollIntoView({ behavior: "smooth", block: "nearest" }); return; } return desenhar(); }
+      const t = e.target.closest("[data-ch-tipo]"); if (t) { fTipo = fTipo === t.dataset.chTipo ? "" : t.dataset.chTipo; return desenhar(); }
+      const dd = e.target.closest("[data-ch-dia]"); if (dd) { fDia = fDia === dd.dataset.chDia ? "" : dd.dataset.chDia; return desenhar(); }
+      const ff = e.target.closest("[data-ch-fonte]"); if (ff) { fFonte = fFonte === ff.dataset.chFonte ? "" : ff.dataset.chFonte; return desenhar(); }
+      const hc = e.target.closest("[data-ch-hm]"); if (hc) { const [tr, ti] = JSON.parse(hc.dataset.chHm); const igual = tp === tr && fTipo === ti; tp = igual ? "" : tr; fTipo = igual ? "" : ti;
+        const sel = $("ch-tp"); if (sel) sel.value = tp; return desenhar(); }
+      if (e.target.closest("[data-ch-hm-todas]")) { hmTodas = !hmTodas; return desenhar(); }
+      if (e.target.closest("[data-ch-ok-todos]")) { verTodosOk = !verTodosOk; return desenhar(); }
+      const lp = e.target.closest("[data-ch-limpa]"); if (lp) { const k = lp.dataset.chLimpa;
+        if (k === "tipo") fTipo = ""; else if (k === "dia") fDia = ""; else if (k === "fonte") fFonte = ""; else if (k === "tp") { tp = ""; $("ch-tp").value = ""; } else if (k === "busca") { busca = ""; $("ch-busca").value = ""; }
+        else { fTipo = fDia = fFonte = tp = busca = ""; $("ch-tp").value = ""; $("ch-busca").value = ""; } return desenhar(); }
       const v = e.target.closest("[data-ch-ver]"); if (v) {
         const id = String(v.dataset.chVer), s = vistos(), era = s.has(id), x = itens.find((i) => String(i.id) === id);
         const loc = new Set(lsGet(K_VISTO, []).map(String)); era ? loc.delete(id) : loc.add(id); lsSet(K_VISTO, [...loc].slice(-800));
+        const cd = v.closest(".ch-card"); if (cd && !era) cd.classList.add("saindo");
         if (x) gravarHist(x, era ? "desfeito" : "verificado").then(() => desenhar());
-        return desenhar(); }
+        return setTimeout(desenhar, cd && !era ? 260 : 0); }
       const g = e.target.closest("[data-ch-obs-ok]"); if (g) {
         const id = g.dataset.chObsOk, inp = box.querySelector(`[data-ch-obs="${CSS.escape(id)}"]`), t = (inp && inp.value || "").trim(), x = itens.find((i) => String(i.id) === id);
         if (!t || !x) return; g.disabled = true; gravarHist(x, "obs", t).then((ok) => { g.disabled = false; if (ok) { inp.value = ""; desenhar(); } }); return; }
@@ -90,6 +119,7 @@
         (f.data || []).forEach((r) => fech.add(r.pedido)); (b.data || []).forEach((r) => { if (/entreg|cancel/i.test(r.status_intelipost || "")) fech.add(r.pedido); });
       }
       itens = I.filter((x) => !fech.has(x.pedido)).map((x) => ({ ...x, tipo: tipo(x) }));
+      await cruzarRepo(sb);
       badge();
       const sel = $("ch-tp"); if (!sel) { carregando = false; return; } const tps = [...new Set(itens.map((x) => x.transportadora || "—"))].sort();
       sel.innerHTML = `<option value="">Todas as transportadoras</option>` + tps.map((t) => `<option${t === tp ? " selected" : ""}>${esc(t)}</option>`).join("");
@@ -98,33 +128,145 @@
     carregando = false; desenhar();
   }
 
+  // Brenda 17/12: cruza com a planilha de Reposições (repo360) pela NF e pelo pedido → "já tem ticket de reposição"
+  const nfN = (n) => String(n || "").trim().split(/[-\s/]/)[0].replace(/\D/g, "").replace(/^0+/, "");
+  const fechado = (st) => /resolvid|encerrad|cancelad|finaliz/i.test(st || "");
+  async function cruzarRepo(sb) {
+    const P = [...new Set(itens.map((x) => String(x.pedido || "").trim()).filter(Boolean))], N = [...new Set(itens.map((x) => nfN(x.nf)).filter(Boolean))];
+    const q = (v) => `"${String(v).replace(/["\\]/g, "")}"`, R = [];
+    const campos = "ticket,id_any,pedido,nf_ticket,status,fila,tipo,tipo_repo,data_solic,nf_promob";
+    for (let i = 0; i < Math.max(P.length, N.length); i += 150) {
+      const ps = P.slice(i, i + 150).map(q).join(","), ns = N.slice(i, i + 150).map(q).join(",");
+      const o = [ps && `pedido.in.(${ps})`, ps && `id_any.in.(${ps})`, ns && `nf_ticket.in.(${ns})`].filter(Boolean).join(",");
+      if (!o) continue; const { data, error } = await sb.from("repo360").select(campos).or(o).limit(3000); if (error) return; R.push(...(data || []));
+    }
+    // NF da planilha pode vir com série ("123-4"): segunda busca pelo começo
+    const achou = new Set(R.map((r) => nfN(r.nf_ticket))), falta = N.filter((n) => !achou.has(n));
+    for (let i = 0; i < falta.length; i += 60) { const o = falta.slice(i, i + 60).map((n) => `nf_ticket.like.${n}-*`).join(",");
+      const { data } = await sb.from("repo360").select(campos).or(o).limit(3000); R.push(...(data || [])); }
+    const porP = new Map(), porN = new Map(), pega = (m, k, r) => { if (!k) return; const a = m.get(k); if (!a || (fechado(a.status) && !fechado(r.status)) || (fechado(a.status) === fechado(r.status) && (r.data_solic || "") > (a.data_solic || ""))) m.set(k, r); };
+    R.forEach((r) => { pega(porP, String(r.pedido || "").trim(), r); pega(porP, String(r.id_any || "").trim(), r); pega(porN, nfN(r.nf_ticket), r); });
+    itens.forEach((x) => { x.repo = porN.get(nfN(x.nf)) || porP.get(String(x.pedido || "").trim()) || null; });
+  }
+  const tkChip = (x) => x.repo ? `<div class="ch-c-tk${fechado(x.repo.status) ? " fim" : ""}"><span>🎫 Ticket de reposição <b>${esc(x.repo.ticket || "")}</b>${x.repo.tipo_repo ? " · " + esc(x.repo.tipo_repo) : ""}</span><small>${esc(x.repo.status || "")}${x.repo.fila ? " · fila " + esc(x.repo.fila) : ""}${x.repo.data_solic ? " · aberto " + esc(x.repo.data_solic.split("-").reverse().join("/")) : ""}${x.repo.nf_promob ? " · NF nova " + esc(x.repo.nf_promob) : ""}</small></div>` : "";
+
   // Brenda 17/12: o número de pendentes fica no botão da aba (o sininho saiu da tela)
   function badge() { const b = $("ch-badge"); if (!b) return; const v = vistos(), n = itens.filter((x) => !v.has(String(x.id))).length; b.textContent = n; b.hidden = !n; }
+  const txtBusca = (x) => [x.nf, x.pedido, x.obs, x.sku, x.transportadora].some((c) => String(c || "").toLowerCase().includes(busca));
   function desenhar() {
     badge();
     if (!$("ch-cards")) return;
-    const v = vistos();
-    const base = itens.filter((x) => (!tp || (x.transportadora || "—") === tp) && (!busca || String(x.nf || "").toLowerCase().includes(busca) || String(x.pedido || "").toLowerCase().includes(busca)));
-    const pend = base.filter((x) => !v.has(String(x.id)));
-    const C = [["pend", "Para verificar", pend.length, "pendentes", "vermelho"], ["Extravio", "Extravio", pend.filter((x) => x.tipo === "Extravio").length, "pendentes", "laranja"],
-      ["Avaria", "Avaria", pend.filter((x) => x.tipo === "Avaria").length, "pendentes", "laranja"], ["Falta de volumes", "Falta de volumes", pend.filter((x) => x.tipo === "Falta de volumes").length, "pendentes", "roxo"],
-      ["ok", "Verificados", base.length - pend.length, "já vistos", "verde"], ["todos", "Todos", base.length, `últimos ${dias} dias`, ""]];
-    $("ch-cards").innerHTML = C.map(([k, r, n, s, cor]) => `<button type="button" class="kpi ${cor}${card === k ? " ativo" : ""}" data-ch-card="${esc(k)}"><span class="kpi-rot">${r}</span><b class="kpi-num">${n}</b><small>${s}</small></button>`).join("");
-    const L = card === "todos" ? base : card === "ok" ? base.filter((x) => v.has(String(x.id))) : card === "pend" ? pend : pend.filter((x) => x.tipo === card);
-    $("ch-tab").querySelector("tbody").innerHTML = L.map((x) => { const ok = v.has(String(x.id));
-      return `<tr${ok ? ' style="opacity:.6"' : ""}><td>${esc(quando(x.em))}</td><td>${esc(x.fonte || "Link")}</td><td><b>${esc(x.tipo)}</b></td><td>${esc(x.transportadora || "—")}</td><td>${esc(x.nf || "—")}</td><td>${esc(x.pedido)}</td><td>${esc(x.sku || "")}</td>
+    const v = vistos(), ok = (x) => v.has(String(x.id));
+    const box = $("rp-chamados").querySelector(".ch-bi");
+    box.querySelectorAll("[data-ch-vista]").forEach((b) => b.classList.toggle("on", b.dataset.chVista === vista));
+    // base sem tipo/dia (para os gráficos mostrarem o todo) e base final com todos os filtros
+    const b0 = itens.filter((x) => (!tp || (x.transportadora || "—") === tp) && (!busca || txtBusca(x)) && (!fFonte || x.fonte === fFonte));
+    const base = b0.filter((x) => (!fTipo || x.tipo === fTipo) && (!fDia || diaDe(x) === fDia));
+    const pend = base.filter((x) => !ok(x)), emT = (x) => obsDe(x.id).length || x.repo, trat = pend.filter(emT), novos = pend.filter((x) => !emT(x)), comTk = pend.filter((x) => x.repo), feitos = base.filter(ok);
+    const idM = pend.length ? Math.round(pend.reduce((s, x) => s + idade(x), 0) / pend.length) : 0, velhos = pend.filter((x) => idade(x) >= 7).length;
+    const pctOk = base.length ? Math.round(feitos.length / base.length * 100) : 0, R = 34, CIR = 2 * Math.PI * R;
+    const pT = (k) => b0.filter((x) => !ok(x) && (!fDia || diaDe(x) === fDia) && x.tipo === k).length;
+    $("ch-cards").innerHTML = `<button type="button" class="ch-hero${card === "pend" ? " on" : ""}" data-ch-card="pend"><div><span class="ch-k">Para verificar</span><b class="ch-n">${pend.length}</b>
+        <small>${novos.length} sem tratativa · ${trat.length} em tratativa</small></div>
+        <svg viewBox="0 0 80 80" class="ch-ring" aria-label="${pctOk}% verificado"><circle cx="40" cy="40" r="${R}" class="bg"/><circle cx="40" cy="40" r="${R}" class="fg" stroke-dasharray="${CIR * pctOk / 100} ${CIR}"/><text x="40" y="38">${pctOk}%</text><text x="40" y="52" class="s">verificado</text></svg></button>`
+      + MOT.map((k) => `<button type="button" class="ch-kpi t${fTipo === k ? " on" : ""}" style="--c:${COR[k]}" data-ch-tipo="${esc(k)}"><span class="ch-k">${ICO[k]} ${k}</span><b class="ch-n">${pT(k)}</b><small>pendentes</small></button>`).join("")
+      + `<button type="button" class="ch-kpi${card === "trat" ? " on" : ""}" style="--c:var(--ch-blu)" data-ch-card="trat"><span class="ch-k">🛠 Em tratativa</span><b class="ch-n">${trat.length}</b><small>${comTk.length} com ticket de reposição</small></button>
+        <button type="button" class="ch-kpi${card === "tk" ? " on" : ""}" style="--c:var(--ch-blu)" data-ch-card="tk"><span class="ch-k">🎫 Já tem ticket</span><b class="ch-n">${comTk.length}</b><small>reposição aberta na planilha</small></button>
+        <button type="button" class="ch-kpi${card === "ok" ? " on" : ""}" style="--c:var(--ch-grn)" data-ch-card="ok"><span class="ch-k">✓ Verificados</span><b class="ch-n">${feitos.length}</b><small>de ${base.length} no período</small></button>
+        <div class="ch-kpi" style="--c:${idM >= 7 ? "var(--ch-ext)" : idM >= 3 ? "var(--ch-ava)" : "var(--ch-grn)"}"><span class="ch-k">⏳ Idade média</span><b class="ch-n">${idM}<i>d</i></b><small>${velhos} com 7+ dias</small></div>`;
+    // chips dos filtros ativos
+    const ch = [fTipo && ["tipo", fTipo], fDia && ["dia", "dia " + ddmm(fDia)], fFonte && ["fonte", "fonte " + fFonte], tp && ["tp", tp], busca && ["busca", "“" + busca + "”"]].filter(Boolean);
+    $("ch-chips").innerHTML = ch.length ? ch.map(([k, t]) => `<button type="button" data-ch-limpa="${k}">${esc(t)} ✕</button>`).join("") + `<button type="button" class="l" data-ch-limpa="tudo">limpar tudo</button>` : "";
+    desenharInsights(b0.filter((x) => !ok(x)), pend);
+    desenharTimeline(b0, ok);
+    desenharHeat(itens.filter((x) => !ok(x) && (!busca || txtBusca(x)) && (!fFonte || x.fonte === fFonte) && (!fDia || diaDe(x) === fDia)));
+    const F = {}; itens.filter((x) => !ok(x)).forEach((x) => (F[x.fonte] = (F[x.fonte] || 0) + 1));
+    $("ch-fontes").innerHTML = ["Link", "Rastreio", "Intelipost"].map((f) => `<button type="button" class="${fFonte === f ? "on" : ""}" data-ch-fonte="${f}">${f} <b>${F[f] || 0}</b></button>`).join("");
+    $("ch-quadro-box").hidden = vista !== "quadro"; $("ch-lista-box").hidden = vista !== "lista";
+    if (vista === "quadro") desenharBoard(novos, trat, feitos);
+    const L = card === "todos" ? base : card === "ok" ? feitos : card === "trat" ? trat : card === "tk" ? comTk : pend;
+    if (vista === "lista") $("ch-tab").querySelector("tbody").innerHTML = L.map((x) => { const o = ok(x), d = idade(x);
+      return `<tr${o ? ' style="opacity:.6"' : ""}><td>${esc(quando(x.em))}</td><td><span class="ch-age ${corIdade(d)}">${d}d</span></td><td><span class="ch-src">${esc(x.fonte || "Link")}</span></td><td><b style="color:${COR[x.tipo]}">${esc(x.tipo)}</b></td><td>${esc(x.transportadora || "—")}</td><td>${esc(x.nf || "—")}</td><td>${esc(x.pedido)}</td><td>${esc(x.sku || "")}</td>
         <td style="white-space:pre-wrap;max-width:420px">${esc(x.obs || "")}</td>
-        <td><button type="button" class="btn ${ok ? "contorno" : "amarelo"}" data-ch-ver="${esc(x.id)}">${ok ? "↩ Voltar para verificar" : "✓ Verificado"}</button></td>
+        <td>${tkChip(x)}</td>
+        <td><button type="button" class="ch-btn${o ? "" : " ok"}" data-ch-ver="${esc(x.id)}">${o ? "↩ Voltar" : "✓ Verificado"}</button></td>
         <td>${obsCelula(x)}</td></tr>`; }).join("");
     desenharHist();
-    $("ch-vazio").hidden = L.length > 0; $("ch-vazio").textContent = "Nenhum caso aqui.";
+    const vz = vista === "lista" ? !L.length : !base.length;
+    $("ch-vazio").hidden = !vz; $("ch-vazio").textContent = itens.length ? "Nenhum caso com esses filtros." : "Nenhum chamado no período. 🎉";
+  }
+
+  function desenharInsights(P, pend) {
+    const I = [];
+    const porT = {}; P.forEach((x) => (porT[x.transportadora || "—"] = (porT[x.transportadora || "—"] || 0) + 1));
+    const top = Object.entries(porT).sort((a, b) => b[1] - a[1])[0];
+    if (top && P.length >= 3) I.push(["🎯", `<b>${esc(top[0])}</b> concentra <b>${Math.round(top[1] / P.length * 100)}%</b> dos pendentes (${top[1]} de ${P.length}).`]);
+    const parados = pend.filter((x) => idade(x) >= 7 && !obsDe(x.id).length).length;
+    if (parados) I.push(["🧊", `<b>${parados}</b> caso${parados > 1 ? "s" : ""} com 7+ dias e <b>sem nenhuma tratativa</b> anotada.`]);
+    const hoje = diaDe({ em: new Date().toISOString() }), nh = pend.filter((x) => diaDe(x) === hoje).length;
+    I.push(["⚡", nh ? `<b>${nh}</b> novo${nh > 1 ? "s" : ""} hoje.` : "Nada novo hoje."]);
+    const vel = pend.reduce((m, x) => (!m || idade(x) > idade(m) ? x : m), null);
+    if (vel) I.push(["⌛", `Mais antigo: NF <b>${esc(vel.nf || "—")}</b> · ${esc(vel.transportadora || "—")} · <b>${idade(vel)} dias</b>.`]);
+    $("ch-ins").innerHTML = I.map(([i, t]) => `<div><span>${i}</span><p>${t}</p></div>`).join("");
+  }
+
+  function desenharTimeline(B, ok) {
+    const n = dias, hoje = new Date(Date.now() - 3 * 36e5), D = [];
+    for (let i = n - 1; i >= 0; i--) D.push(new Date(hoje.getTime() - i * 864e5).toISOString().slice(0, 10));
+    const S = Object.fromEntries(D.map((d) => [d, { Extravio: 0, Avaria: 0, "Falta de volumes": 0, ok: 0 }]));
+    B.forEach((x) => { const d = diaDe(x); if (!S[d]) return; if (ok(x)) S[d].ok++; else S[d][x.tipo]++; });
+    const mx = Math.max(1, ...D.map((d) => Object.values(S[d]).reduce((a, b) => a + b, 0)));
+    const W = 720, Hh = 150, bw = W / n, pad = Math.max(1, bw * .18);
+    let svg = `<svg viewBox="0 0 ${W} ${Hh + 22}" class="ch-tl" preserveAspectRatio="none">`;
+    [.25, .5, .75, 1].forEach((f) => (svg += `<line x1="0" x2="${W}" y1="${Hh - Hh * f}" y2="${Hh - Hh * f}" class="gl"/>`));
+    D.forEach((d, i) => { let y = Hh; const x = i * bw + pad / 2, w = bw - pad, tot = Object.values(S[d]).reduce((a, b) => a + b, 0);
+      svg += `<g data-ch-dia="${d}" class="${fDia && fDia !== d ? "off" : ""}"><title>${ddmm(d)}: ${tot} caso(s) · ${S[d].ok} verificado(s)</title><rect x="${i * bw}" y="0" width="${bw}" height="${Hh}" class="hit"/>`;
+      [...MOT, "ok"].forEach((k) => { const h = S[d][k] / mx * (Hh - 8); if (!h) return; y -= h; svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(3, w / 3)}" style="fill:${k === "ok" ? "var(--ch-okbar)" : COR[k]}"/>`; });
+      if (n <= 31 && (i % (n > 14 ? 3 : 1) === 0 || i === n - 1)) svg += `<text x="${i * bw + bw / 2}" y="${Hh + 15}">${ddmm(d)}</text>`;
+      else if (n > 31 && i % 10 === 0) svg += `<text x="${i * bw + bw / 2}" y="${Hh + 15}">${ddmm(d)}</text>`;
+      svg += `</g>`; });
+    $("ch-tl").innerHTML = svg + "</svg>";
+    $("ch-leg").innerHTML = MOT.map((k) => `<i style="background:${COR[k]}"></i>${k}`).join(" ") + ` <i style="background:var(--ch-okbar)"></i>Verificado`;
+  }
+
+  function desenharHeat(P) {
+    const M = {}; P.forEach((x) => { const t = x.transportadora || "—"; (M[t] = M[t] || { Extravio: 0, Avaria: 0, "Falta de volumes": 0, tot: 0, vel: 0 }); M[t][x.tipo]++; M[t].tot++; M[t].vel = Math.max(M[t].vel, idade(x)); });
+    const rows = Object.entries(M).sort((a, b) => b[1].tot - a[1].tot), mx = Math.max(1, ...rows.flatMap(([, r]) => MOT.map((k) => r[k])));
+    if (!rows.length) { $("ch-hm").innerHTML = `<p class="ch-vazio">Sem pendentes. 🎉</p>`; return; }
+    const R = hmTodas ? rows : rows.slice(0, 10);
+    $("ch-hm").innerHTML = `<table class="ch-hm"><thead><tr><th>Transportadora</th>${MOT.map((k) => `<th>${ICO[k]} ${k.replace(" de volumes", "")}</th>`).join("")}<th>Total</th><th title="Dias do caso mais antigo">⌛</th></tr></thead><tbody>`
+      + R.map(([t, r]) => `<tr class="${tp === t ? "on" : ""}"><td title="${esc(t)}">${esc(t)}</td>${MOT.map((k) => { const n = r[k], a = n ? .18 + .82 * n / mx : 0;
+          return `<td><button type="button" class="hc${tp === t && fTipo === k ? " sel" : ""}" style="--a:${a.toFixed(2)};--c:${COR[k]}" data-ch-hm='${esc(JSON.stringify([t, k]))}' ${n ? "" : "disabled"}>${n || "·"}</button></td>`; }).join("")}
+          <td><button type="button" class="tot" data-ch-hm='${esc(JSON.stringify([t, ""]))}'><span style="width:${Math.round(r.tot / rows[0][1].tot * 100)}%"></span><b>${r.tot}</b></button></td><td><span class="ch-age ${corIdade(r.vel)}">${r.vel}d</span></td></tr>`).join("")
+      + `</tbody></table>` + (rows.length > 10 ? `<button type="button" class="ch-mais" data-ch-hm-todas>${hmTodas ? "▲ só as 10 maiores" : `▼ ver todas (${rows.length})`}</button>` : "");
+  }
+
+  function cartao(x, ok) { const d = idade(x), hs = obsDe(x.id);
+    return `<article class="ch-card${ok ? " feito" : ""}" style="--c:${COR[x.tipo]}">
+      <div class="ch-c-h"><span class="ch-tag">${ICO[x.tipo]} ${esc(x.tipo)}</span><span class="ch-src">${esc(x.fonte || "Link")}</span><span class="ch-age ${corIdade(d)}" title="${esc(quando(x.em))}">${d}d</span></div>
+      <div class="ch-c-t">${esc(x.transportadora || "—")}</div>
+      <div class="ch-c-id">NF <b>${esc(x.nf || "—")}</b> · Pedido <b>${esc(x.pedido)}</b>${x.sku ? ` · SKU ${esc(x.sku)}` : ""}</div>
+      <p class="ch-c-o" title="${esc(x.obs || "")}">${esc(x.obs || "")}</p>
+      ${tkChip(x)}
+      ${hs[0] ? `<div class="ch-c-tr"><b>📝 ${esc(hs[0].texto)}</b><small>${esc(quem(hs[0].por))} · ${esc(brH(hs[0].em))}${hs.length > 1 ? ` · +${hs.length - 1}` : ""}</small></div>` : ""}
+      ${ok ? `<div class="ch-c-f"><button type="button" class="ch-btn" data-ch-ver="${esc(x.id)}">↩ Voltar para verificar</button></div>`
+        : `<div class="ch-c-f"><input data-ch-obs="${esc(String(x.id))}" placeholder="O que foi feito…" maxlength="1000"><button type="button" class="ch-btn" data-ch-obs-ok="${esc(String(x.id))}" title="Salvar no histórico">💾</button><button type="button" class="ch-btn ok" data-ch-ver="${esc(x.id)}" title="Marcar como verificado">✓</button></div>`}
+    </article>`; }
+  function desenharBoard(novos, trat, feitos) {
+    const asc = (a, b) => new Date(a.em) - new Date(b.em), FO = verTodosOk ? feitos : feitos.slice(0, 12);
+    const col = (k, t, s, L, extra) => `<div class="ch-col${card === k || (card === "pend" && k !== "ok") ? " foco" : ""}" data-ch-col="${k}"><div class="ch-col-h"><b>${t}</b><span>${L.length}</span><small>${s}</small></div>
+      <div class="ch-col-b">${L.map((x) => cartao(x, k === "ok")).join("") || `<p class="ch-vazio">Nada aqui.</p>`}${extra || ""}</div></div>`;
+    $("ch-board").innerHTML = col("pend", "🆕 Novos", "sem anotação e sem ticket de reposição", novos.sort(asc), "")
+      + col("trat", "🛠 Em tratativa", "tem anotação ou ticket de reposição aberto", trat.sort(asc), "")
+      + col("ok", "✅ Verificados", "mais recentes", FO, feitos.length > 12 ? `<button type="button" class="ch-mais" data-ch-ok-todos>${verTodosOk ? "▲ menos" : `▼ ver todos (${feitos.length})`}</button>` : "");
+    $("ch-board").querySelector('[data-ch-col="ok"] .ch-col-h span').textContent = feitos.length;
   }
 
   const rotAcao = (h) => h.acao === "obs" ? h.texto : h.acao === "verificado" ? "✓ Marcou como verificado" : h.acao === "desfeito" ? "↩ Voltou para verificar" : h.acao;
   function obsCelula(x) { const id = String(x.id), hs = H.filter((h) => h.caso === id && h.acao === "obs");
     const ult = hs[0] ? `<div class="s" style="margin-bottom:4px"><b>${esc(hs[0].texto)}</b><br>${esc(quem(hs[0].por))} · ${esc(brH(hs[0].em))}</div>` : "";
     const mais = hs.length > 1 ? `<button type="button" class="link" data-ch-hist>histórico (${hs.length})</button><div hidden class="s">${hs.slice(1).map((h) => `<div>• ${esc(h.texto)} <i>(${esc(quem(h.por))} · ${esc(brH(h.em))})</i></div>`).join("")}</div>` : "";
-    return `${ult}${mais}<div style="display:flex;gap:4px;margin-top:4px"><input data-ch-obs="${esc(id)}" placeholder="O que foi feito…" maxlength="1000" style="flex:1;min-width:150px"><button type="button" class="btn mini contorno" data-ch-obs-ok="${esc(id)}">💾</button></div>`; }
+    return `${ult}${mais}<div style="display:flex;gap:4px;margin-top:4px"><input data-ch-obs="${esc(id)}" placeholder="O que foi feito…" maxlength="1000" style="flex:1;min-width:150px"><button type="button" class="ch-btn" data-ch-obs-ok="${esc(id)}">💾</button></div>`; }
   const histFiltrado = () => H.filter((h) => !hBusca || [h.nf, h.pedido, h.texto, h.transportadora, h.tipo, h.por].some((v) => String(v || "").toLowerCase().includes(hBusca)));
   function desenharHist() { const tb = $("ch-h-tab"); if (!tb) return;
     const L = histFiltrado();
