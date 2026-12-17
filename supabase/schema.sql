@@ -5866,3 +5866,29 @@ select cron.schedule('limpeza-base',        '0 6 * * *',  'vacuum full analyze p
 select cron.schedule('limpeza-fechados',    '10 6 * * *', 'vacuum full analyze public.intelipost_fechados');
 select cron.schedule('limpeza-conferencia', '20 6 * * *', 'vacuum full analyze public.conferencia_ssw');
 select jobname, schedule, command from cron.job where jobname like 'limpeza-%';
+
+-- =================================================================
+-- 132) Reposições: coluna "Descrição volume" da planilha detalhamento_reposicoes360 (Brenda 17/12)
+-- =================================================================
+alter table public.repo360 add column if not exists desc_volume text;
+create or replace function public.importar_repo360(linhas jsonb, limpar boolean, arquivo text, total integer)
+returns integer language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or public.e_sac() then raise exception 'Sem permissão.'; end if;
+  if limpar then
+    delete from public.repo360 where true;
+    insert into public.repo360_info (id, arquivo, linhas, enviado_por, enviado_em) values (1, arquivo, total, auth.jwt() ->> 'email', now())
+    on conflict (id) do update set arquivo = excluded.arquivo, linhas = excluded.linhas, enviado_por = excluded.enviado_por, enviado_em = now();
+  end if;
+  insert into public.repo360 (ticket, id_any, pedido, data_solic, motivo, nf_ticket, status, transp_ticket, tipo, volumes, fila, tipo_repo, analisado_por,
+                              transp_envio, pedido_promob, nf_promob, valor, transp_repo, transp_redesp, desc_volume)
+  select r.ticket, r.id_any, r.pedido, r.data_solic, r.motivo, r.nf_ticket, r.status, r.transp_ticket, r.tipo, r.volumes, r.fila, r.tipo_repo, r.analisado_por,
+         r.transp_envio, r.pedido_promob, r.nf_promob, r.valor, r.transp_repo, r.transp_redesp, r.desc_volume
+  from jsonb_to_recordset(linhas) as r(ticket text, id_any text, pedido text, data_solic date, motivo text, nf_ticket text, status text, transp_ticket text,
+       tipo text, volumes text, fila text, tipo_repo text, analisado_por text, transp_envio text, pedido_promob text, nf_promob text, valor numeric,
+       transp_repo text, transp_redesp text, desc_volume text)
+  where coalesce(r.ticket, '') <> '';
+  return (select count(*) from public.repo360);
+end $$;
+revoke all on function public.importar_repo360(jsonb, boolean, text, integer) from public, anon;
+grant execute on function public.importar_repo360(jsonb, boolean, text, integer) to authenticated;

@@ -119,6 +119,8 @@
       const porTk = new Map(); R.forEach((r) => { const t = porTk.get(r.ticket); const its = String(r.volumes || "").split(/[,;\s]+/).map((v) => v.trim().replace(/\.0$/, "")).filter(Boolean);
         if (!t) porTk.set(r.ticket, { ...r, _nfs: r.nf_promob ? [r.nf_promob] : [], _valor: Number(r.valor) || 0, _itens: [...new Set(its)] });
         else { its.forEach((v) => { if (!t._itens.includes(v)) t._itens.push(v); }); if (r.nf_promob && !t._nfs.includes(r.nf_promob)) { t._nfs.push(r.nf_promob); t._valor += Number(r.valor) || 0; } if (!t.nf_promob && r.nf_promob) t.nf_promob = r.nf_promob; } });
+      // Brenda 17/12: a planilha traz "Descrição volume" ao lado de cada volume → vale mais que a planilha de volumes
+      R.forEach((r) => { if (!r.desc_volume) return; const vs = String(r.volumes || "").split(/[,;\s]+/).map((v) => v.trim().replace(/\.0$/, "")).filter(Boolean); if (vs.length === 1) DESC.set(vs[0], r.desc_volume); });
       T = [...porTk.values()]; carregou = true; await descricoes();
     } catch (e) { ok = !/repo360|relation|schema cache|does not exist/i.test(e.message || ""); T = []; R = []; if (ok) toast("Reposição: " + e.message, true); }
     carregando = false; desenhar();
@@ -353,7 +355,7 @@
   // ---------- envio da planilha ----------
   const COLS = { ticket: "ID TICKET", id_any: "ID ANY", pedido: "ID DO PEDIDO", data_solic: "DATA SOLICITACAO", motivo: "MOTIVO REPOSICAO", nf_ticket: "NOTA TICKET", status: "STATUS DO TICKET",
     transp_ticket: "TRANSPORTADOR NOTA TICKET", tipo: "TIPO DE TICKET", volumes: "VOLUMES REPOSICAO", fila: "FILA ATUAL DO TICKET", tipo_repo: "TIPO DE REPOSICAO", analisado_por: "REPOSICAO ANALISADA POR",
-    transp_envio: "TRANSPORTADOR DEFINIDO PARA ENVIO", pedido_promob: "PEDIDO PROMOB", nf_promob: "NF EMITIDA PROMOB", valor: "VALOR NF REPOSICAO", transp_repo: "TRANSP NOTA REPOSICAO PROMOB", transp_redesp: "TRANSP REDESPACHO NOTA REPOSICAO PROMOB" };
+    transp_envio: "TRANSPORTADOR DEFINIDO PARA ENVIO", pedido_promob: "PEDIDO PROMOB", nf_promob: "NF EMITIDA PROMOB", valor: "VALOR NF REPOSICAO", transp_repo: "TRANSP NOTA REPOSICAO PROMOB", transp_redesp: "TRANSP REDESPACHO NOTA REPOSICAO PROMOB", desc_volume: "DESCRICAO VOLUME" };   // Brenda 17/12: descrição do volume na própria planilha
   const p2 = (n) => String(n).padStart(2, "0");
   const dataISO = (v) => {
     if (v == null || v === "") return null;
