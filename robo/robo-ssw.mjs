@@ -906,6 +906,15 @@ if (MODO === "diag-bento2") {   // NFs da Bento (por hash da NF-série no input 
   }
   process.exit(0);
 }
+if (MODO === "diag-anymkt") {   // base_pedidos: quantos entregues, com data de entrega, ID Anymarket e chave (só contagens)
+  await entrarSupabase();
+  const B = []; let ult = ""; for (;;) { const x = await chamar(`base_pedidos?select=pedido,status_intelipost,data_entrega,id_any:extra->>id_any,chave:extra->>chave&status_intelipost=ilike.entreg*&order=pedido&limit=1000${ult ? "&pedido=gt." + encodeURIComponent(ult) : ""}`); B.push(...x); if (x.length < 1000) break; ult = x[x.length - 1].pedido; }
+  const m = {}; B.forEach((b) => { const k = String(b.data_entrega || "sem").slice(0, 7); m[k] = (m[k] || 0) + 1; });
+  log("entregues na base:", B.length, "· com data:", B.filter((b) => b.data_entrega).length, "· com id_any:", B.filter((b) => b.id_any).length, "· com chave:", B.filter((b) => b.chave).length, "· por mês de entrega:", JSON.stringify(m));
+  const T = await chamar("base_pedidos?select=status_intelipost&limit=1&order=pedido").catch(() => []); const n = await chamar("intelipost_fechados?select=status&status=eq.Entregue&limit=1").catch(() => []);
+  log("ok", T.length, n.length);
+  process.exit(0);
+}
 if (MODO === "diag-chamados") {   // contagens de extravio/avaria/falta no rastreio (conferencia_ssw) e na Intelipost (base) — só contagens e textos de status
   await entrarSupabase();
   const RE = /EXTRAVI|AVARI|FALTA|SINISTR|ROUB|DANIFIC|VOLUME/i, cnt = (L, f) => { const m = {}; L.forEach((x) => { const k = String(f(x) || "").replace(/\d+/g, "#").toUpperCase().slice(0, 60); if (RE.test(k)) m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 25); };
