@@ -2299,7 +2299,7 @@ body.rep-claro #rp-chamados .ch-bi { --ch-bg: #f3f4f7; --ch-pn: #fff; --ch-pn2: 
 #rp-chamados .ch-c-saiu { font-size: 11px; color: var(--ch-mu); background: rgba(255,200,60,.1); border: 1px dashed rgba(255,200,60,.4); border-radius: 6px; padding: 3px 6px; margin: 4px 0; }
 /* Radar 17/12: Em tratativa + Verificados em cima, Novos por transportadora embaixo */
 #rp-chamados .ch-board { display: grid; grid-template-columns: 1fr; gap: 10px; }
-#rp-chamados .ch-board-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+#rp-chamados .ch-board-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 900px) { #rp-chamados .ch-board-top { grid-template-columns: 1fr; } }
 #rp-chamados .ch-novos { padding-bottom: 8px; }
 #rp-chamados .ch-grp { margin: 8px 8px 0; border: 1px solid var(--ch-bd); border-radius: 10px; }

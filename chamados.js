@@ -11,7 +11,9 @@
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   // Brenda 17/12: observação do caso + histórico compartilhado (tabela chamados_hist, parte 133); "Verificado" também vale para todos
   let H = [], hBusca = "", semTabela = false;
-  const ultVer = () => { const m = new Map(); [...H].reverse().forEach((h) => { if (h.acao === "verificado") m.set(h.caso, true); else if (h.acao === "desfeito") m.set(h.caso, false); }); return m; };
+  const ultVer = () => { const m = new Map(); [...H].reverse().forEach((h) => { if (h.acao === "verificado" || h.acao === "finalizado") m.set(h.caso, true); else if (h.acao === "desfeito") m.set(h.caso, false); }); return m; };
+  // Brenda 17/12: Finalizado é um passo depois de Verificado (os dois saem dos pendentes)
+  const finais = () => { const m = new Map(); [...H].reverse().forEach((h) => { if (["verificado", "finalizado", "desfeito"].includes(h.acao)) m.set(h.caso, h.acao === "finalizado"); }); return new Set([...m].filter((e) => e[1]).map((e) => e[0])); };
   const vistos = () => { const s = new Set(lsGet(K_VISTO, []).map(String)); ultVer().forEach((v, k) => (v ? s.add(k) : s.delete(k))); return s; };
   async function lerHist() { const sb = window.__sb; if (!sb) return;
     const { data, error } = await sb.from("chamados_hist").select("*").order("em", { ascending: false }).limit(5000);
@@ -59,7 +61,7 @@
       <section class="ch-pn" id="ch-lista-box"><div class="tabela-wrap"><table class="tabela-pedidos ch-tab" id="ch-tab"><thead><tr><th>Quando</th><th>Idade</th><th>Fonte</th><th>Tipo</th><th>Transportadora</th><th>NF</th><th>Pedido</th><th>SKU</th><th>Observação da transportadora</th><th>Ticket de reposição</th><th>Situação</th><th style="min-width:260px">O que eu fiz (fica no histórico)</th></tr></thead><tbody></tbody></table></div></section>
       <p id="ch-vazio" class="ch-vazio" hidden></p>
       <section class="ch-pn"><div class="ch-pn-h"><h3>🗂 Histórico de tratativas</h3><div class="ch-ctl"><input id="ch-h-busca" type="search" placeholder="NF, pedido ou texto" aria-label="Buscar no histórico"> <button id="ch-h-xl" class="ch-ic" type="button" title="Baixar Excel">⬇ Excel</button></div></div>
-        <div class="tabela-wrap" style="max-height:380px"><table class="tabela-pedidos ch-tab" id="ch-h-tab"><thead><tr><th>Quando</th><th>Quem</th><th>NF</th><th>Pedido</th><th>Tipo</th><th>Transportadora</th><th>O que foi feito</th></tr></thead><tbody></tbody></table></div>
+        <div class="tabela-wrap" style="max-height:380px"><table class="tabela-pedidos ch-tab" id="ch-h-tab"><thead><tr><th>Quando</th><th>Quem</th><th>NF</th><th>Pedido</th><th>Tipo</th><th>Transportadora</th><th>O que foi feito</th><th>Mover caso</th></tr></thead><tbody></tbody></table></div>
         <p id="ch-h-vazio" class="ch-vazio" hidden></p></section></div>`;
     $("ch-dias").addEventListener("change", (e) => { dias = +e.target.value; fDia = ""; buscar(); });
     $("ch-tp").addEventListener("change", (e) => { tp = e.target.value; desenhar(); });
@@ -90,6 +92,13 @@
         const id = String(vt.dataset.chTrat), x = itens.find((i) => String(i.id) === id); if (!x) return;
         const loc = new Set(lsGet(K_VISTO, []).map(String)); loc.delete(id); lsSet(K_VISTO, [...loc].slice(-800)); vt.disabled = true;
         gravarHist(x, "desfeito").then((ok) => ok ? gravarHist(x, "trat") : false).then(() => { badge(); desenhar(); }); return; }
+      // Brenda 17/12: botões do Histórico e dos Novos → mandar para Em tratativa ou Finalizado
+      const mv = e.target.closest("[data-ch-mv]"); if (mv) {
+        const id = String(mv.dataset.caso), h = H.find((r) => r.caso === id), x = itens.find((i) => String(i.id) === id) || (h && { id, pedido: h.pedido, nf: h.nf, tipo: h.tipo, transportadora: h.transportadora, fonte: h.fonte });
+        if (!x) return; mv.disabled = true; const loc = new Set(lsGet(K_VISTO, []).map(String)), era = vistos().has(id);
+        const alvo = mv.dataset.chMv, eraFim = finais().has(id); alvo !== "trat" ? loc.add(id) : loc.delete(id); lsSet(K_VISTO, [...loc].slice(-800));
+        const passos = alvo === "fim" ? (eraFim ? [] : ["finalizado"]) : alvo === "ver" ? (era && !eraFim ? [] : ["verificado"]) : [...(era ? ["desfeito"] : []), "trat"];
+        passos.reduce((p, a) => p.then((ok) => ok !== false && gravarHist(x, a)), Promise.resolve(true)).then(() => { const dentro = itens.some((i) => String(i.id) === id); badge(); dentro ? desenhar() : buscar(); }); return; }
       const vn = e.target.closest("[data-ch-novo]"); if (vn) {
         const x = itens.find((i) => String(i.id) === String(vn.dataset.chNovo)); if (!x) return; vn.disabled = true;
         gravarHist(x, "novo").then(() => desenhar()); return; }
@@ -272,7 +281,7 @@
     ${idAny(x) ? `<a href="https://appv2.360multi.com/pedidos/hub/${encodeURIComponent(idAny(x))}" target="_blank" rel="noopener" title="Pedido no 360">Pedido 360 ↗</a>` : ""}
     ${x.linkIP ? `<a href="${esc(x.linkIP)}" target="_blank" rel="noopener noreferrer" title="Rastreio da Intelipost">Rastreio Intelipost ↗</a>` : ""}
     ${x.nf ? `<button type="button" data-ch-ssw="${esc(x.nf)}" data-transp="${esc(x.transportadora || "")}" data-pedido="${esc(x.pedido || "")}">Rastreio SSW ↗</button>` : ""}</div>`;
-  function cartao(x, ok) { const d = idade(x), hs = obsDe(x), tr = !ok && emTrat(x), hv = ok ? evDe(x, ["verificado"])[0] : null;
+  function cartao(x, ok) { const d = idade(x), hs = obsDe(x), tr = !ok && emTrat(x), hv = ok ? evDe(x, ["verificado", "finalizado"])[0] : null, X = esc(String(x.id));
     return `<article class="ch-card${ok ? " feito" : ""}" style="--c:${COR[x.tipo]}">
       <div class="ch-c-h"><span class="ch-tag">${ICO[x.tipo]} ${esc(x.tipo)}</span><span class="ch-src">${esc(x.fonte || "Link")}</span><span class="ch-age ${corIdade(d)}" title="${esc(quando(x.em))}">${d}d</span></div>
       <div class="ch-c-t">${esc(x.transportadora || "—")}</div>
@@ -282,29 +291,31 @@
       ${links(x)}
       ${tkChip(x)}
       ${hs[0] ? `<div class="ch-c-tr"><b>📝 ${esc(hs[0].texto)}</b><small>${esc(quem(hs[0].por))} · ${esc(brH(hs[0].em))}${hs.length > 1 ? ` · +${hs.length - 1}` : ""}</small></div>` : ""}
-      ${hv ? `<div class="ch-c-saiu" style="border-color:rgba(52,199,123,.5);background:rgba(52,199,123,.1)">✓ Verificado ${esc(brH(hv.em))}${hv.por ? " · " + esc(quem(hv.por)) : ""}</div>` : ""}
-      ${ok ? `<div class="ch-c-f"><button type="button" class="ch-btn" data-ch-trat="${esc(x.id)}" title="Volta para a coluna Em tratativa">🛠 Voltar para em tratativa</button><button type="button" class="ch-btn" data-ch-ver="${esc(x.id)}" title="Volta para Novos / Para verificar">↩ Novos</button></div>`
-        : `<div class="ch-c-f"><input data-ch-obs="${esc(String(x.id))}" placeholder="O que foi feito…" maxlength="1000"><button type="button" class="ch-btn" data-ch-obs-ok="${esc(String(x.id))}" title="Salvar no histórico">💾</button>${tr ? `<button type="button" class="ch-btn" data-ch-novo="${esc(String(x.id))}" title="Rastreio não mudou: volta para Novos e mantém as anotações">↩ Novos</button>` : ""}<button type="button" class="ch-btn ok" data-ch-ver="${esc(x.id)}" title="Marcar como verificado">✓</button></div>`}
+      ${hv ? `<div class="ch-c-saiu" style="border-color:rgba(52,199,123,.5);background:rgba(52,199,123,.1)">${hv.acao === "finalizado" ? "🏁 Finalizado" : "✓ Verificado"} ${esc(brH(hv.em))}${hv.por ? " · " + esc(quem(hv.por)) : ""}</div>` : ""}
+      ${ok ? `<div class="ch-c-f"><button type="button" class="ch-btn" data-ch-mv="trat" data-caso="${X}" title="Enviar para Em tratativa">🛠 Em tratativa</button>${hv && hv.acao === "finalizado" ? `<button type="button" class="ch-btn" data-ch-mv="ver" data-caso="${X}">✓ Verificado</button>` : `<button type="button" class="ch-btn" data-ch-mv="fim" data-caso="${X}">🏁 Finalizar</button>`}<button type="button" class="ch-btn" data-ch-ver="${X}" title="Volta para Novos">↩ Novos</button></div>`
+        : `<div class="ch-c-f"><input data-ch-obs="${esc(String(x.id))}" placeholder="O que foi feito…" maxlength="1000"><button type="button" class="ch-btn" data-ch-obs-ok="${esc(String(x.id))}" title="Salvar no histórico">💾</button>${tr ? `<button type="button" class="ch-btn" data-ch-novo="${esc(String(x.id))}" title="Rastreio não mudou: volta para Novos e mantém as anotações">↩ Novos</button>` : `<button type="button" class="ch-btn" data-ch-mv="trat" data-caso="${esc(String(x.id))}" title="Enviar para Em tratativa">🛠</button>`}<button type="button" class="ch-btn ok" data-ch-ver="${esc(x.id)}" title="Marcar como verificado">✓</button><button type="button" class="ch-btn" data-ch-mv="fim" data-caso="${X}" title="Finalizar o caso">🏁</button></div>`}
     </article>`; }
   function desenharBoard(novos, trat, feitos) {
     // Brenda 17/12: em cima Em tratativa + Verificados; embaixo os Novos separados por transportadora
     // Brenda 17/12: Verificados na ordem em que foram marcados (o último ✓ fica em cima)
-    const verEm = (x) => { const h = evDe(x, ["verificado"])[0]; return h ? h.em : ""; };
-    feitos = [...feitos].sort((a, b) => verEm(b).localeCompare(verEm(a)));
-    const asc = (a, b) => new Date(a.em) - new Date(b.em), FO = verTodosOk ? feitos : feitos.slice(0, 12);
-    const col = (k, t, s, L, extra) => `<div class="ch-col${card === k || (card === "pend" && k !== "ok") ? " foco" : ""}" data-ch-col="${k}"><div class="ch-col-h"><b>${t}</b><span>${k === "ok" ? feitos.length : L.length}</span><small>${s}</small></div>
-      <div class="ch-col-b">${L.map((x) => cartao(x, k === "ok")).join("") || `<p class="ch-vazio">Nada aqui.</p>`}${extra || ""}</div></div>`;
+    const verEm = (x) => { const h = evDe(x, ["verificado", "finalizado"])[0]; return h ? h.em : ""; };
+    const fs = finais(), ord = [...feitos].sort((a, b) => verEm(b).localeCompare(verEm(a)));
+    feitos = ord.filter((x) => !fs.has(String(x.id))); const fins = ord.filter((x) => fs.has(String(x.id)));
+    const asc = (a, b) => new Date(a.em) - new Date(b.em), FO = verTodosOk ? feitos : feitos.slice(0, 12), FF = verTodosOk ? fins : fins.slice(0, 12);
+    const col = (k, t, s, L, extra) => `<div class="ch-col${card === k || (card === "pend" && k !== "ok") ? " foco" : ""}" data-ch-col="${k}"><div class="ch-col-h"><b>${t}</b><span>${k === "ok" ? feitos.length : k === "fim" ? fins.length : L.length}</span><small>${s}</small></div>
+      <div class="ch-col-b">${L.map((x) => cartao(x, k === "ok" || k === "fim")).join("") || `<p class="ch-vazio">Nada aqui.</p>`}${extra || ""}</div></div>`;
     const G = new Map(); novos.sort(asc).forEach((x) => { const t = x.transportadora || "—"; if (!G.has(t)) G.set(t, []); G.get(t).push(x); });
     const grupos = [...G].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
     $("ch-board").innerHTML = `<div class="ch-board-top">`
       + col("trat", "🛠 Em tratativa", "tem anotação ou ticket de reposição · ↩ Novos quando o rastreio não mudou", trat.sort(asc), "")
       + col("ok", "✅ Verificados", "o último marcado fica em cima", FO, feitos.length > 12 ? `<button type="button" class="ch-mais" data-ch-ok-todos>${verTodosOk ? "▲ menos" : `▼ ver todos (${feitos.length})`}</button>` : "")
+      + col("fim", "🏁 Finalizados", "o último finalizado fica em cima", FF, fins.length > 12 ? `<button type="button" class="ch-mais" data-ch-ok-todos>${verTodosOk ? "▲ menos" : `▼ ver todos (${fins.length})`}</button>` : "")
       + `</div><div class="ch-col ch-novos${card === "pend" || card === "novos" ? " foco" : ""}" data-ch-col="pend"><div class="ch-col-h"><b>🆕 Novos por transportadora</b><span>${novos.length}</span><small>sem anotação nova · as anotações antigas continuam no cartão</small></div>
       ${grupos.map(([t, L]) => `<div class="ch-grp"><div class="ch-grp-h"><b>🚚 ${esc(t)}</b><span>${L.length}</span></div><div class="ch-grp-b">${L.map((x) => cartao(x, false)).join("")}</div></div>`).join("") || `<p class="ch-vazio">Nada aqui.</p>`}</div>`;
   }
 
 
-  const rotAcao = (h) => h.acao === "obs" ? h.texto : h.acao === "verificado" ? "✓ Marcou como verificado" : h.acao === "desfeito" ? "↩ Tirou o verificado" : h.acao === "trat" ? "🛠 Voltou para em tratativa" : h.acao === "novo" ? "↩ Voltou para Novos (rastreio não mudou)" : h.acao;
+  const rotAcao = (h) => h.acao === "obs" ? h.texto : h.acao === "verificado" ? "✓ Marcou como verificado" : h.acao === "finalizado" ? "🏁 Finalizou o caso" : h.acao === "desfeito" ? "↩ Tirou o verificado" : h.acao === "trat" ? "🛠 Voltou para em tratativa" : h.acao === "novo" ? "↩ Voltou para Novos (rastreio não mudou)" : h.acao;
   function obsCelula(x) { const id = String(x.id), hs = obsDe(x);
     const ult = hs[0] ? `<div class="s" style="margin-bottom:4px"><b>${esc(hs[0].texto)}</b><br>${esc(quem(hs[0].por))} · ${esc(brH(hs[0].em))}</div>` : "";
     const mais = hs.length > 1 ? `<button type="button" class="link" data-ch-hist>histórico (${hs.length})</button><div hidden class="s">${hs.slice(1).map((h) => `<div>• ${esc(h.texto)} <i>(${esc(quem(h.por))} · ${esc(brH(h.em))})</i></div>`).join("")}</div>` : "";
@@ -312,7 +323,11 @@
   const histFiltrado = () => H.filter((h) => !hBusca || [h.nf, h.pedido, h.texto, h.transportadora, h.tipo, h.por].some((v) => String(v || "").toLowerCase().includes(hBusca)));
   function desenharHist() { const tb = $("ch-h-tab"); if (!tb) return;
     const L = histFiltrado();
-    tb.querySelector("tbody").innerHTML = L.slice(0, 500).map((h) => `<tr><td>${esc(brH(h.em))}</td><td>${esc(quem(h.por))}</td><td>${esc(h.nf || "—")}</td><td>${esc(h.pedido || "—")}</td><td>${esc(h.tipo || "")}</td><td>${esc(h.transportadora || "")}</td><td style="white-space:pre-wrap;max-width:460px">${esc(rotAcao(h))}</td></tr>`).join("");
+    const v = vistos(), fs = finais(), visto1 = new Set();
+    const mover = (h) => { if (visto1.has(h.caso)) return ""; visto1.add(h.caso); const c = esc(h.caso), it = itens.find((i) => String(i.id) === h.caso), fin = fs.has(h.caso), ver = v.has(h.caso) && !fin, tr = !v.has(h.caso) && it && emTrat(it);
+      const bt = (a, t, on) => `<button type="button" class="ch-btn${on ? " ok" : ""}" data-ch-mv="${a}" data-caso="${c}"${on ? " disabled" : ""}>${t}</button>`;
+      return `<span style="display:inline-flex;gap:4px;white-space:nowrap">${bt("trat", "🛠 Em tratativa", tr)}${bt("ver", "✓ Verificado", ver)}${bt("fim", "🏁 Finalizado", fin)}</span>`; };
+    tb.querySelector("tbody").innerHTML = L.slice(0, 500).map((h) => `<tr><td>${esc(brH(h.em))}</td><td>${esc(quem(h.por))}</td><td>${esc(h.nf || "—")}</td><td>${esc(h.pedido || "—")}</td><td>${esc(h.tipo || "")}</td><td>${esc(h.transportadora || "")}</td><td style="white-space:pre-wrap;max-width:460px">${esc(rotAcao(h))}</td><td>${mover(h)}</td></tr>`).join("");
     $("ch-h-vazio").hidden = L.length > 0; $("ch-h-vazio").textContent = semTabela ? "Falta rodar a parte 133 no Supabase para guardar o histórico." : "Nada anotado ainda."; }
   window.__chamadosAbrir = () => { montar(); buscar(); };
   (async function iniciar() { const sb = window.__sb; if (!sb) return setTimeout(iniciar, 1500);
