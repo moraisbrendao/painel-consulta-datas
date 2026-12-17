@@ -127,8 +127,9 @@
       // Brenda 17/12: a planilha traz "Descrição volume" ao lado de cada volume → vale mais que a planilha de volumes
       R.forEach((r) => { if (!r.desc_volume) return; const vs = String(r.volumes || "").split(/[,;\s]+/).map((v) => v.trim().replace(/\.0$/, "")).filter(Boolean); if (vs.length === 1) DESC.set(vs[0], r.desc_volume); });
       // Brenda 17/12: detalhe de cada NF de reposição (série, razão social, CT-e), uma vez por NF; CT-e uma vez por chave
-      R.forEach((r) => { const t = porTk.get(r.ticket); if (!t || !r.nf_promob) return; t._nfd = t._nfd || new Map();
-        let d = t._nfd.get(r.nf_promob); if (!d) { d = { nf: r.nf_promob, serie: serieNF(r.nf_promob, r.chave_nf), cli: r.cliente_nf || "", valor: Number(r.valor) || 0, cte: new Map() }; t._nfd.set(r.nf_promob, d); }
+      // linha com valor/razão social mas sem nº da NF ainda conta (chave = pedido Promob), para o total bater com o cartão Tickets
+      R.forEach((r) => { const t = porTk.get(r.ticket), kn = nfKey(r); if (!t || !kn) return; t._nfd = t._nfd || new Map();
+        let d = t._nfd.get(kn); if (!d) { d = { k: kn, nf: r.nf_promob || `sem nº (Promob ${r.pedido_promob || "?"})`, serie: serieNF(r.nf_promob, r.chave_nf), cli: r.cliente_nf || "", valor: Number(r.valor) || 0, cte: new Map() }; t._nfd.set(kn, d); }
         if (!d.cli && r.cliente_nf) d.cli = r.cliente_nf;
         if (r.chave_cte || r.valor_cte != null) d.cte.set(r.chave_cte || "sem chave", Number(r.valor_cte) || 0); });
       porTk.forEach((t) => { (t._nfd || new Map()).forEach((d) => { const c = emNome(d.cli, t); d.quem = c[0]; d.transp = c[1]; d.vcte = [...d.cte.values()].reduce((a, b) => a + b, 0); }); });
@@ -182,6 +183,7 @@
 
   // ---------- Em nome de quem saiu a NF de reposição (Brenda 17/12) ----------
   const brl2 = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const nfKey = (r) => r.nf_promob || (r.valor != null || r.cliente_nf ? "P:" + (r.pedido_promob || "") : "");
   function serieNF(nf, chave) { const m = String(nf || "").match(/-\s*(\d+)\s*$/); if (m) return String(+m[1]);
     const c = String(chave || "").replace(/\D/g, ""); return c.length === 44 ? String(+c.slice(22, 25)) : ""; }
   // transportadoras conhecidas: junta filiais e variações num nome só (ex.: Dominalog SP / Dominalog Sul → Dominalog)
@@ -211,7 +213,7 @@
     if (!temCol) { box.innerHTML = `<p class="r3-cte-vazio">As colunas <b>Cliente NF emitida</b>, <b>Chave CTE</b> e <b>Valor CTE</b> ainda não estão no banco. Rode a <b>parte 134</b> no Supabase e suba a planilha de novo.</p>`; return; }
     const L = N.filter((x) => naAba(x, cteAba)), cli = L.filter((x) => x.d.quem === "cliente"), tr = L.filter((x) => x.d.quem === "transp"), sem = L.filter((x) => !x.d.quem);
     const comCte = L.filter((x) => x.d.vcte > 0), al = tr.filter((x) => x.d.vcte > 0), soma = (A, f) => A.reduce((a, x) => a + f(x), 0);
-    CTE_L.clear(); const guarda = (k, A, tit) => { CTE_L.set(k, { tks: [...new Set(A.map((x) => x.t))], nfs: new Set(A.map((x) => x.t.ticket + "|" + x.d.nf)), tit }); return k; };
+    CTE_L.clear(); const guarda = (k, A, tit) => { CTE_L.set(k, { tks: [...new Set(A.map((x) => x.t))], nfs: new Set(A.map((x) => x.t.ticket + "|" + x.d.k)), tit }); return k; };
     const num = (A, k, tit, cls) => A.length ? `<a href="#" class="r3-ir ${cls || ""}" data-r3cten="${guarda(k, A, tit)}">${fmt(A.length)}</a>` : `<span class="r3-zero">–</span>`;
     const rotA = sers.find((x) => x[0] === cteAba)[1];
     // Brenda 17/12: visão "tudo em nome do cliente × tudo em nome da transportadora", com valor das NFs, CT-e emitidos e valor total final (NF + CT-e)
@@ -222,7 +224,7 @@
       <div class="r3-cte-gp-l tot"><span>Valor total final <small>(NF + CT-e)</small></span><b>${brl2(vNF(A) + vCT(A))}</b></div>${extra || ""}</div>`;
     let h = `<div class="r3-cte-gps">${grupo("cli", "👤", "Em nome do cliente", cli, "cli")}
       ${grupo("tr", "🚚", "Em nome da transportadora", tr, "tr", `<div class="r3-cte-gp-l al${al.length ? " on" : ""}"><span>⚠ Com CT-e (não pode)</span><b>${al.length ? `${num(al, "al", rotA + " · ⚠ em nome da transportadora com CT-e", "r3-vm")} <small>· ${brl2(vCT(al))}</small>` : "nenhum 👍"}</b></div>`)}
-      <div class="r3-cte-gp tot r3-cte-clic" data-r3cten="${guarda("all", L, rotA)}" title="Clique para ver e exportar os casos"><div class="r3-cte-gp-h"><span>Σ Total</span><b>${num(L, "all", rotA)}</b><small>NFs de reposição${sem.length ? ` · ${num(sem, "sem", rotA + " · sem razão social")} sem razão social` : ""}</small></div>
+      <div class="r3-cte-gp tot r3-cte-clic" data-r3cten="${guarda("all", L, rotA)}" title="Clique para ver e exportar os casos"><div class="r3-cte-gp-h"><span>Σ Total</span><b>${num(L, "all", rotA)}</b><small>NFs de reposição · de ${fmt(F.length)} tickets (${fmt(F.filter((t) => !t._nfd || !t._nfd.size).length)} sem NF ainda)${sem.length ? ` · ${num(sem, "sem", rotA + " · sem razão social")} sem razão social` : ""}</small></div>
         <div class="r3-cte-gp-l"><span>Valor das NFs</span><b>${brl2(vNF(L))}</b></div><div class="r3-cte-gp-l"><span>CT-e emitidos</span><b>${num(comCte, "cte", rotA + " · com CT-e")} <small>· ${brl2(vCT(L))}</small></b></div>
         <div class="r3-cte-gp-l tot"><span>Valor total final</span><b>${brl2(vNF(L) + vCT(L))}</b></div></div></div>`;
     h += `<div class="r3-cte-barra" title="Cliente × transportadora"><span class="c" style="width:${L.length ? cli.length * 100 / L.length : 0}%">${cli.length ? "Cliente " + pct(cli.length, L.length) : ""}</span><span class="t" style="width:${L.length ? tr.length * 100 / L.length : 0}%">${tr.length ? "Transportadora " + pct(tr.length, L.length) : ""}</span></div>`;
@@ -402,13 +404,13 @@
     "Fila atual do ticket", "Tipo de reposição", "Reposição Analisada Por", "Transportador definido para envio", "pedido_promob", "NF emitida Promob", "Série NF reposição", "Chave acesso NF Promob", "Cliente NF emitida",
     "Em nome de", "Transportadora (filiais juntas)", "Valor NF Reposição", "Transp. nota reposição (Promob)", "Transp. redespacho nota reposição (Promob)", "Chave CTE", "Valor CTE", "Alerta (transportadora com CT-e)"];
   function abaCompleta(L, nfs) { const tk = new Set(L.map((t) => t.ticket)), porTk = new Map(L.map((t) => [t.ticket, t]));
-    return R.filter((r) => tk.has(r.ticket) && (!nfs || nfs.has(r.ticket + "|" + r.nf_promob))).sort((a, b) => String(b.data_solic || "").localeCompare(String(a.data_solic || "")) || pt(b.ticket, a.ticket))
-      .map((r) => { const t = porTk.get(r.ticket), d = r.nf_promob && t._nfd ? t._nfd.get(r.nf_promob) : null;
+    return R.filter((r) => tk.has(r.ticket) && (!nfs || nfs.has(r.ticket + "|" + nfKey(r)))).sort((a, b) => String(b.data_solic || "").localeCompare(String(a.data_solic || "")) || pt(b.ticket, a.ticket))
+      .map((r) => { const t = porTk.get(r.ticket), d = nfKey(r) && t._nfd ? t._nfd.get(nfKey(r)) : null;
         return [r.ticket, r.id_any, r.pedido, brD(r.data_solic), rotMes(mes(r)), r.motivo, r.nf_ticket, r.status, r.transp_ticket, r.tipo, r.volumes, r.desc_volume, r.fila, r.tipo_repo, r.analisado_por, r.transp_envio, r.pedido_promob,
           r.nf_promob, d ? d.serie : "", r.chave_nf, r.cliente_nf, d ? (d.quem === "transp" ? "Transportadora" : d.quem === "cliente" ? "Cliente" : "") : "", d && d.quem === "transp" ? d.transp : "",
           r.valor != null ? Number(r.valor) : null, r.transp_repo, r.transp_redesp, r.chave_cte, r.valor_cte != null ? Number(r.valor_cte) : null, d && d.quem === "transp" && d.vcte > 0 ? "SIM" : ""]; }); }
   function abaNF(L, nfs) { const out = [];
-    L.forEach((t) => (t._nfd || new Map()).forEach((d) => { if (nfs && !nfs.has(t.ticket + "|" + d.nf)) return;
+    L.forEach((t) => (t._nfd || new Map()).forEach((d) => { if (nfs && !nfs.has(t.ticket + "|" + d.k)) return;
       out.push([t.ticket, brD(t.data_solic), rotMes(mes(t)), t.tipo, t.motivo, t.nf_ticket, t.transp_ticket, t.status, t.fila, t.tipo_repo, d.nf, d.serie, d.cli, d.quem === "transp" ? "Transportadora" : d.quem === "cliente" ? "Cliente" : "", d.quem === "transp" ? d.transp : "",
         d.valor || 0, [...d.cte.keys()].filter((k) => k !== "sem chave").join(", "), d.vcte || 0, (d.valor || 0) + (d.vcte || 0), d.quem === "transp" && d.vcte > 0 ? "SIM" : ""]); }));
     return out; }
