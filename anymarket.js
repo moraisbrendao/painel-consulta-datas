@@ -59,25 +59,28 @@
     const L = window.__buscarComCache ? await window.__buscarComCache("base_pedidos", "pedido", "pedido,nf,canal,transportadora,status_intelipost,data_entrega,id_any:extra->>id_any,chave:extra->>chave", versao)
       : await (async () => { const out = []; let ult = ""; for (;;) { let q = sb().from("base_pedidos").select("pedido,nf,canal,transportadora,status_intelipost,data_entrega,id_any:extra->>id_any,chave:extra->>chave").order("pedido").limit(1000); if (ult) q = q.gt("pedido", ult);
           const { data, error } = await q; if (error) throw error; out.push(...data); if (data.length < 1000) break; ult = data[data.length - 1].pedido; } return out; })();
-    return L.filter((b) => /^ENTREG/.test(norm(b.status_intelipost)));
+    return L;
   }
   async function comparar() {
-    const E = await lerEntregues();
+    const TODA = await lerEntregues(), E = TODA.filter((b) => /^ENTREG/.test(norm(b.status_intelipost)));
     const porId = new Map(), porCh = new Map(), porSuf = new Map(), porPed = new Map();
-    E.forEach((b) => { const id = String(b.id_any || "").replace(/\.0+$/, ""); if (id) porId.set(id, b); const ch = String(b.chave || "").replace(/\D/g, ""); if (ch.length === 44) porCh.set(ch, b);
+    TODA.forEach((b) => { const id = String(b.id_any || "").replace(/\.0+$/, ""); if (id) porId.set(id, b); const ch = String(b.chave || "").replace(/\D/g, ""); if (ch.length === 44) porCh.set(ch, b);
       porPed.set(norm(b.pedido), b); const s = sufixo(b.pedido); if (s && s.length >= 6) porSuf.set(s, b); });
     res = []; semPar = [];
+    // conferência da ligação: quantos pedidos do arquivo foram achados na base (qualquer status)
+    let achou = 0, ambos = 0; const viaN = {};
+    const acha = (l) => { const [id, cod, , , , chave] = l; let b = porId.get(id), via = "ID Anymarket";
+      if (!b && chave.length === 44) { b = porCh.get(chave); via = "Chave da NF"; }
+      if (!b && cod) { b = porPed.get(norm(cod)) || porSuf.get(norm(cod)); via = "Código do pedido"; } return b ? [b, via] : null; };
+    A.linhas.forEach((l) => { const r = acha(l); if (!r) return; achou++; viaN[r[1]] = (viaN[r[1]] || 0) + 1; if (/^ENTREG/.test(norm(r[0].status_intelipost)) && /ENTREGUE|CONCLUID/.test(norm(l[3]))) ambos++; });
     const abertos = A.linhas.filter((l) => !/ENTREGUE|CONCLUID|CANCELAD/.test(norm(l[3])));
     abertos.forEach((l) => {
       const [id, cod, mk, st, dped, chave, trA, dentA] = l;
-      let b = porId.get(id), via = "ID Anymarket";
-      if (!b && chave.length === 44) { b = porCh.get(chave); via = "Chave da NF"; }
-      if (!b && cod) { b = porPed.get(norm(cod)) || porSuf.get(norm(cod)); via = "Código do pedido"; }
-      if (!b) return;
+      const r = acha(l); if (!r) return; const [b, via] = r; if (!/^ENTREG/.test(norm(b.status_intelipost))) return;
       const de = iso(b.data_entrega), d = diasDesde(de);
       res.push({ id, cod, mk, st, dped: iso(dped), b, de, d, via });
     });
-    $("am-info").textContent = `Arquivo ${arqNome}: ${fmt(A.total)} pedidos (${Object.entries(A.porSt).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k || "sem status"} ${fmt(v)}`).join(" · ")}). Intelipost: ${fmt(E.length)} entregues na base. Comparado em ${new Date().toLocaleString("pt-BR")}.`;
+    $("am-info").textContent = `Arquivo ${arqNome}: ${fmt(A.total)} pedidos (${Object.entries(A.porSt).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k || "sem status"} ${fmt(v)}`).join(" · ")}). Intelipost: ${fmt(TODA.length)} pedidos na base, ${fmt(E.length)} entregues. Achados na base: ${fmt(achou)} do arquivo (${Object.entries(viaN).map(([k, v]) => `${fmt(v)} por ${k}`).join(", ") || "nenhum"}); ${fmt(ambos)} entregues nos dois. Comparado em ${new Date().toLocaleString("pt-BR")}.`;
     $("am-xl").disabled = false; $("am-res").hidden = false; card = "atraso"; pag = 1; desenhar();
   }
 
