@@ -116,7 +116,7 @@
       for (let i = 0; i < peds.length; i += 300) {
         const parte = peds.slice(i, i + 300);
         const [f, b] = await Promise.all([sb.from("intelipost_fechados").select("pedido").in("pedido", parte), sb.from("base_pedidos").select("pedido,status_intelipost").in("pedido", parte)]);
-        (f.data || []).forEach((r) => fech.add(r.pedido)); (b.data || []).forEach((r) => { if (/entreg|cancel/i.test(r.status_intelipost || "")) fech.add(r.pedido); });
+        (f.data || []).forEach((r) => fech.add(r.pedido)); (b.data || []).forEach((r) => { if (/\bentregue\b|cancelad/i.test(r.status_intelipost || "")) fech.add(r.pedido); });
       }
       itens = I.filter((x) => !fech.has(x.pedido)).map((x) => ({ ...x, tipo: tipo(x) }));
       await cruzarRepo(sb);
