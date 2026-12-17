@@ -5892,3 +5892,29 @@ begin
 end $$;
 revoke all on function public.importar_repo360(jsonb, boolean, text, integer) from public, anon;
 grant execute on function public.importar_repo360(jsonb, boolean, text, integer) to authenticated;
+
+-- =================================================================
+-- 133) Chamados de rastreio: observação do caso + histórico (Brenda 17/12). Nada é apagado.
+-- =================================================================
+create table if not exists public.chamados_hist (
+  id             bigserial primary key,
+  caso           text not null,          -- id do chamado (resposta do link, rastreio ou Intelipost)
+  pedido         text,
+  nf             text,
+  tipo           text,                   -- Extravio / Avaria / Falta de volumes
+  transportadora text,
+  fonte          text,                   -- Link / Rastreio / Intelipost
+  acao           text not null,          -- obs / verificado / desfeito
+  texto          text,
+  por            text default (auth.jwt() ->> 'email'),
+  em             timestamptz not null default now()
+);
+create index if not exists chamados_hist_caso on public.chamados_hist (caso, em desc);
+alter table public.chamados_hist enable row level security;
+revoke all on public.chamados_hist from anon;
+grant select, insert on public.chamados_hist to authenticated;
+grant usage, select on sequence public.chamados_hist_id_seq to authenticated;
+drop policy if exists "logistica le" on public.chamados_hist;
+drop policy if exists "logistica anota" on public.chamados_hist;
+create policy "logistica le" on public.chamados_hist for select to authenticated using ((select not public.e_sac()));
+create policy "logistica anota" on public.chamados_hist for insert to authenticated with check ((select not public.e_sac()));
