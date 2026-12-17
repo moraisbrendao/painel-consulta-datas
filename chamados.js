@@ -11,18 +11,18 @@
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const vistos = () => new Set(lsGet(K_VISTO, []));
   const quando = (ts) => new Date(ts).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", "");
-  const tipo = (x) => MOT.includes(x.motivo) ? x.motivo : /extravi/i.test(x.obs || "") ? "Extravio" : /avari/i.test(x.obs || "") ? "Avaria" : "Falta de volumes";
+  const tipo = (x) => MOT.includes(x.motivo) ? x.motivo : /extravi|roubad/i.test(x.obs || "") ? "Extravio" : /avari/i.test(x.obs || "") ? "Avaria" : "Falta de volumes";
   let itens = [], dias = 30, card = "pend", tp = "", busca = "", carregando = false, montado = false;
 
   function montar() {
     const box = $("rp-chamados"); if (!box || montado) return; montado = true;
     box.innerHTML = `<div class="titulo-pagina com-acoes"><div><h1>🔔 Chamados de rastreio · verificar</h1>
-      <p class="sub">Retornos das transportadoras no link com <b>extravio, avaria ou falta de volume</b> (os mesmos do sininho). Pedido entregue ou cancelado sai sozinho.</p></div>
+      <p class="sub">Retornos das transportadoras no link com <b>extravio, avaria ou falta de volume</b> (nos links, no rastreio da transportadora e na Intelipost). Pedido entregue ou cancelado sai sozinho.</p></div>
       <div class="acoes-robo"><select id="ch-dias" aria-label="Período"><option value="3">Últimos 3 dias</option><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select>
       <select id="ch-tp" aria-label="Transportadora"><option value="">Todas as transportadoras</option></select>
       <input id="ch-busca" type="search" placeholder="NF ou pedido" aria-label="Buscar"> <button id="ch-atualizar" class="btn contorno" type="button">↻ Atualizar</button></div></div>
       <div class="kpis" id="ch-cards"></div>
-      <section class="cartao"><div class="tabela-wrap"><table class="tabela-pedidos" id="ch-tab"><thead><tr><th>Quando</th><th>Tipo</th><th>Transportadora</th><th>NF</th><th>Pedido</th><th>SKU</th><th>Observação da transportadora</th><th>Situação</th></tr></thead><tbody></tbody></table></div>
+      <section class="cartao"><div class="tabela-wrap"><table class="tabela-pedidos" id="ch-tab"><thead><tr><th>Quando</th><th>Fonte</th><th>Tipo</th><th>Transportadora</th><th>NF</th><th>Pedido</th><th>SKU</th><th>Observação da transportadora</th><th>Situação</th></tr></thead><tbody></tbody></table></div>
       <p id="ch-vazio" class="info-base" hidden></p></section>`;
     $("ch-dias").addEventListener("change", (e) => { dias = +e.target.value; buscar(); });
     $("ch-tp").addEventListener("change", (e) => { tp = e.target.value; desenhar(); });
@@ -31,7 +31,7 @@
     box.addEventListener("click", (e) => {
       const c = e.target.closest("[data-ch-card]"); if (c) { card = c.dataset.chCard; return desenhar(); }
       const v = e.target.closest("[data-ch-ver]"); if (v) {
-        const id = Number(v.dataset.chVer), s = vistos(); s.has(id) ? s.delete(id) : s.add(id); lsSet(K_VISTO, [...s].slice(-800));
+        const id = /^\d+$/.test(v.dataset.chVer) ? Number(v.dataset.chVer) : v.dataset.chVer, s = vistos(); s.has(id) ? s.delete(id) : s.add(id); lsSet(K_VISTO, [...s].slice(-800));
         if (window.__alertaRedesenhar) window.__alertaRedesenhar(); return desenhar(); }
     });
   }
@@ -45,7 +45,17 @@
         .gte("em", desde).or(`motivo.in.(${MOT.map((m) => `"${m}"`).join(",")}),obs.ilike.*extravi*,obs.ilike.*avari*,obs.ilike.*falta*vol*,obs.ilike.*faltando*vol*,obs.ilike.*faltou*vol*,obs.ilike.*volume*faltante*`)
         .order("em", { ascending: false }).limit(2000);
       if (error) throw error;
-      let I = (data || []).filter((x) => MOT.includes(x.motivo) || PAL.test(x.obs || ""));
+      let I = (data || []).filter((x) => MOT.includes(x.motivo) || PAL.test(x.obs || "")).map((x) => ({ ...x, fonte: "Link" }));
+      // Brenda 17/12: também o que aparece no rastreio da transportadora (Conferência SSW) e na Intelipost (micro status da base)
+      const dDia = desde.slice(0, 10);
+      const [rs, ip] = await Promise.all([
+        sb.from("conferencia_ssw").select("pedido,nf,transportadora,ultimo_evento,data_evento,consultado_em").neq("situacao", "entregue")
+          .or("ultimo_evento.ilike.*extravi*,ultimo_evento.ilike.*avari*,ultimo_evento.ilike.*roubad*,ultimo_evento.ilike.*falta de vol*,ultimo_evento.ilike.*falta c busca*,ultimo_evento.ilike.*diverg*volume*").limit(2000),
+        sb.from("base_aberta_bi").select("pedido,nf,transportadora,micro_status,ultima_atualizacao").or("micro_status.ilike.*extravi*,micro_status.ilike.*avari*,micro_status.ilike.*falta de merc*,micro_status.ilike.*falta de vol*").limit(2000)]);
+      (rs.data || []).filter((x) => !/VEICULO/i.test(x.ultimo_evento || "") && (!x.data_evento || x.data_evento >= dDia)).forEach((x) => I.push({ id: "r:" + x.pedido + ":" + (x.ultimo_evento || "").slice(0, 30), pedido: x.pedido, nf: x.nf,
+        transportadora: x.transportadora, obs: x.ultimo_evento + (x.data_evento ? " · " + x.data_evento.split("-").reverse().join("/") : ""), em: x.data_evento ? x.data_evento + "T12:00:00" : x.consultado_em, fonte: "Rastreio" }));
+      (ip.data || []).forEach((x) => I.push({ id: "i:" + x.pedido + ":" + (x.micro_status || "").slice(0, 30), pedido: x.pedido, nf: x.nf, transportadora: x.transportadora, obs: "Intelipost: " + x.micro_status,
+        em: x.ultima_atualizacao || new Date().toISOString(), fonte: "Intelipost" }));
       const peds = [...new Set(I.map((x) => x.pedido))], fech = new Set();
       for (let i = 0; i < peds.length; i += 300) {
         const parte = peds.slice(i, i + 300);
@@ -75,9 +85,9 @@
     $("ch-cards").innerHTML = C.map(([k, r, n, s, cor]) => `<button type="button" class="kpi ${cor}${card === k ? " ativo" : ""}" data-ch-card="${esc(k)}"><span class="kpi-rot">${r}</span><b class="kpi-num">${n}</b><small>${s}</small></button>`).join("");
     const L = card === "todos" ? base : card === "ok" ? base.filter((x) => v.has(x.id)) : card === "pend" ? pend : pend.filter((x) => x.tipo === card);
     $("ch-tab").querySelector("tbody").innerHTML = L.map((x) => { const ok = v.has(x.id);
-      return `<tr${ok ? ' style="opacity:.6"' : ""}><td>${esc(quando(x.em))}</td><td><b>${esc(x.tipo)}</b></td><td>${esc(x.transportadora || "—")}</td><td>${esc(x.nf || "—")}</td><td>${esc(x.pedido)}</td><td>${esc(x.sku || "")}</td>
+      return `<tr${ok ? ' style="opacity:.6"' : ""}><td>${esc(quando(x.em))}</td><td>${esc(x.fonte || "Link")}</td><td><b>${esc(x.tipo)}</b></td><td>${esc(x.transportadora || "—")}</td><td>${esc(x.nf || "—")}</td><td>${esc(x.pedido)}</td><td>${esc(x.sku || "")}</td>
         <td style="white-space:pre-wrap;max-width:420px">${esc(x.obs || "")}</td>
-        <td><button type="button" class="btn ${ok ? "contorno" : "amarelo"}" data-ch-ver="${x.id}">${ok ? "↩ Voltar para verificar" : "✓ Verificado"}</button></td></tr>`; }).join("");
+        <td><button type="button" class="btn ${ok ? "contorno" : "amarelo"}" data-ch-ver="${esc(x.id)}">${ok ? "↩ Voltar para verificar" : "✓ Verificado"}</button></td></tr>`; }).join("");
     $("ch-vazio").hidden = L.length > 0; $("ch-vazio").textContent = "Nenhum caso aqui.";
   }
 
