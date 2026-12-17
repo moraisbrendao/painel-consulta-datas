@@ -198,12 +198,12 @@
     if (PAL_TRANSP.test(n) || daTk.includes(n.split(" ")[0]))
       return ["transp", nomeC(String(cli).replace(/\b(TRANSPORTES?|TRANSPORTADORA|E LOGISTICA|LOGISTICA|INTEGRADA|DE CARGAS|RODOVIARIOS?|SOLUCOES)\b/gi, " ")) || nomeC(cli)];
     return ["cliente", ""]; }
-  let cteAba = "7", cteTodas = false; const CTE_L = new Map();
+  let cteAba = "todas", cteTodas = false; const CTE_L = new Map();
   function cteQuadro(F) {
     const box = $("r3-cte-corpo"); if (!box) return;
     const N = []; F.forEach((t) => (t._nfd || new Map()).forEach((d) => N.push({ t, d })));
     const temCol = N.some((x) => x.d.cli || x.d.cte.size);
-    const sers = [["7", "Série 7"], ["4", "Série 4"], ["outras", "Outras séries"], ["todas", "Todas"]];
+    const sers = [["todas", "Visão geral (todas as séries)"], ["4", "Série 4"], ["7", "Série 7"], ["outras", "Outras séries"]];
     const naAba = (x, a) => a === "todas" ? true : a === "outras" ? !["7", "4"].includes(x.d.serie) : x.d.serie === a;
     $("r3-cte-abas").innerHTML = sers.map(([k, r]) => { const L = N.filter((x) => naAba(x, k)), al = L.filter((x) => x.d.quem === "transp" && x.d.vcte > 0).length;
       return `<button type="button" class="r3-cte-aba${cteAba === k ? " on" : ""}" data-r3cte="${k}">${r} <b>${fmt(L.length)}</b>${al ? `<span class="r3-cte-al" title="Em nome da transportadora com CT-e">⚠ ${fmt(al)}</span>` : ""}</button>`; }).join("");
@@ -214,27 +214,34 @@
     CTE_L.clear(); const guarda = (k, A, tit) => { CTE_L.set(k, { tks: [...new Set(A.map((x) => x.t))], tit }); return k; };
     const num = (A, k, tit, cls) => A.length ? `<a href="#" class="r3-ir ${cls || ""}" data-r3cten="${guarda(k, A, tit)}">${fmt(A.length)}</a>` : `<span class="r3-zero">–</span>`;
     const rotA = sers.find((x) => x[0] === cteAba)[1];
-    const kp = (cls, rot, n, sub) => `<div class="r3-cte-k ${cls}"><span>${rot}</span><b>${n}</b><small>${sub}</small></div>`;
-    let h = `<div class="r3-cte-ks">${kp("", "NFs de reposição", num(L, "all", rotA), `${brl2(soma(L, (x) => x.d.valor))} em NFs`)}
-      ${kp("azul", "Em nome do cliente", num(cli, "cli", rotA + " · em nome do cliente"), pct(cli.length, L.length))}
-      ${kp("roxo", "Em nome da transportadora", num(tr, "tr", rotA + " · em nome da transportadora"), pct(tr.length, L.length))}
-      ${kp("", "CT-e cobrado", brl2(soma(comCte, (x) => x.d.vcte)), `${num(comCte, "cte", rotA + " · com CT-e")} NFs com CT-e`)}
-      ${kp("alerta" + (al.length ? " on" : ""), "⚠ Transportadora com CT-e", num(al, "al", rotA + " · ⚠ em nome da transportadora com CT-e", "r3-vm"), al.length ? brl2(soma(al, (x) => x.d.vcte)) + " cobrado indevido" : "nenhum caso 👍")}
-      ${sem.length ? kp("", "Sem razão social", num(sem, "sem", rotA + " · sem razão social"), "a planilha veio sem o nome") : ""}</div>`;
-    // barra cliente × transportadora
+    // Brenda 17/12: visão "tudo em nome do cliente × tudo em nome da transportadora", com valor das NFs, CT-e emitidos e valor total final (NF + CT-e)
+    const vNF = (A) => soma(A, (x) => x.d.valor), vCT = (A) => soma(A, (x) => x.d.vcte), cC = (A) => A.filter((x) => x.d.vcte > 0);
+    const grupo = (cls, ico, tit, A, k, extra) => `<div class="r3-cte-gp ${cls}"><div class="r3-cte-gp-h"><span>${ico} ${tit}</span><b>${num(A, k, `${rotA} · ${tit.toLowerCase()}`)}</b><small>NFs · ${pct(A.length, L.length)}</small></div>
+      <div class="r3-cte-gp-l"><span>Valor das NFs</span><b>${brl2(vNF(A))}</b></div>
+      <div class="r3-cte-gp-l"><span>CT-e emitidos</span><b>${num(cC(A), k + "c", `${rotA} · ${tit.toLowerCase()} · com CT-e`)} <small>· ${brl2(vCT(A))}</small></b></div>
+      <div class="r3-cte-gp-l tot"><span>Valor total final <small>(NF + CT-e)</small></span><b>${brl2(vNF(A) + vCT(A))}</b></div>${extra || ""}</div>`;
+    let h = `<div class="r3-cte-gps">${grupo("cli", "👤", "Em nome do cliente", cli, "cli")}
+      ${grupo("tr", "🚚", "Em nome da transportadora", tr, "tr", `<div class="r3-cte-gp-l al${al.length ? " on" : ""}"><span>⚠ Com CT-e (não pode)</span><b>${al.length ? `${num(al, "al", rotA + " · ⚠ em nome da transportadora com CT-e", "r3-vm")} <small>· ${brl2(vCT(al))}</small>` : "nenhum 👍"}</b></div>`)}
+      <div class="r3-cte-gp tot"><div class="r3-cte-gp-h"><span>Σ Total</span><b>${num(L, "all", rotA)}</b><small>NFs de reposição${sem.length ? ` · ${num(sem, "sem", rotA + " · sem razão social")} sem razão social` : ""}</small></div>
+        <div class="r3-cte-gp-l"><span>Valor das NFs</span><b>${brl2(vNF(L))}</b></div><div class="r3-cte-gp-l"><span>CT-e emitidos</span><b>${num(comCte, "cte", rotA + " · com CT-e")} <small>· ${brl2(vCT(L))}</small></b></div>
+        <div class="r3-cte-gp-l tot"><span>Valor total final</span><b>${brl2(vNF(L) + vCT(L))}</b></div></div></div>`;
     h += `<div class="r3-cte-barra" title="Cliente × transportadora"><span class="c" style="width:${L.length ? cli.length * 100 / L.length : 0}%">${cli.length ? "Cliente " + pct(cli.length, L.length) : ""}</span><span class="t" style="width:${L.length ? tr.length * 100 / L.length : 0}%">${tr.length ? "Transportadora " + pct(tr.length, L.length) : ""}</span></div>`;
     // por transportadora (em nome dela)
     const G = new Map(); tr.forEach((x) => { const g = G.get(x.d.transp) || []; g.push(x); G.set(x.d.transp, g); });
     const ord = [...G.entries()].sort((a, b) => b[1].length - a[1].length), mx = ord.length ? ord[0][1].length : 1;
     const linhas = (cteTodas ? ord : ord.slice(0, 12)).map(([k, A], i) => { const c = A.filter((x) => x.d.vcte > 0);
       return `<tr><td class="r3-tp-nome" title="${esc(k)}"><span class="r3-barra" style="width:${Math.round(A.length * 100 / mx)}%"></span><span>${esc(k)}</span></td><td class="num">${num(A, "g" + i, `${rotA} · em nome de ${k}`)}</td><td class="num">${brl2(soma(A, (x) => x.d.valor))}</td>
-        <td class="num">${num(c, "gc" + i, `${rotA} · ${k} com CT-e`, c.length ? "r3-vm" : "")}</td><td class="num ${c.length ? "r3-vm" : ""}">${c.length ? brl2(soma(c, (x) => x.d.vcte)) : "–"}</td></tr>`; }).join("");
+        <td class="num">${num(c, "gc" + i, `${rotA} · ${k} com CT-e`, c.length ? "r3-vm" : "")}</td><td class="num ${c.length ? "r3-vm" : ""}">${c.length ? brl2(soma(c, (x) => x.d.vcte)) : "–"}</td><td class="num"><b>${brl2(vNF(A) + vCT(A))}</b></td></tr>`; }).join("");
     // por mês
-    const M = new Map(); L.forEach((x) => { const m = mes(x.t) || ""; const o = M.get(m) || { c: [], t: [], v: 0, a: [] }; if (x.d.quem === "cliente") o.c.push(x); if (x.d.quem === "transp") o.t.push(x); o.v += x.d.vcte; if (x.d.quem === "transp" && x.d.vcte > 0) o.a.push(x); M.set(m, o); });
+    const M = new Map(); L.forEach((x) => { const m = mes(x.t) || ""; const o = M.get(m) || { c: [], t: [], a: [] }; if (x.d.quem === "cliente") o.c.push(x); if (x.d.quem === "transp") o.t.push(x); if (x.d.quem === "transp" && x.d.vcte > 0) o.a.push(x); M.set(m, o); });
     const ms = [...M.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12);
-    h += `<div class="r3-cte-g2"><div><h3>Em nome da transportadora · por transportadora <small>(filiais juntas)</small></h3><div class="tabela-wrap"><table class="tabela-pedidos rp-tab r3-tp"><thead><tr><th>Transportadora</th><th class="num">NFs</th><th class="num">Valor NF</th><th class="num">Com CT-e ⚠</th><th class="num">Valor CT-e</th></tr></thead><tbody>${linhas || `<tr><td colspan="5" class="vazio">Nenhuma NF em nome de transportadora.</td></tr>`}</tbody></table></div>
+    h += `<div class="r3-cte-g2"><div><h3>Em nome da transportadora · por transportadora <small>(filiais juntas)</small></h3><div class="tabela-wrap"><table class="tabela-pedidos rp-tab r3-tp"><thead><tr><th>Transportadora</th><th class="num">NFs</th><th class="num">Valor NF</th><th class="num">Com CT-e ⚠</th><th class="num">Valor CT-e</th><th class="num">Total final</th></tr></thead><tbody>${linhas || `<tr><td colspan="6" class="vazio">Nenhuma NF em nome de transportadora.</td></tr>`}</tbody></table></div>
         ${ord.length > 12 ? `<button type="button" class="link" data-r3cte-todas>${cteTodas ? "▲ só as 12 maiores" : `▼ ver todas (${ord.length})`}</button>` : ""}</div>
-      <div><h3>Por mês</h3><div class="tabela-wrap"><table class="tabela-pedidos rp-tab"><thead><tr><th>Mês</th><th class="num">Cliente</th><th class="num">Transportadora</th><th class="num">% transp.</th><th class="num">CT-e cobrado</th><th class="num">⚠</th></tr></thead><tbody>${ms.map(([m, o], i) => `<tr><td>${esc(rotMes(m))}</td><td class="num">${num(o.c, "mc" + i, `${rotA} · ${rotMes(m)} · cliente`)}</td><td class="num">${num(o.t, "mt" + i, `${rotA} · ${rotMes(m)} · transportadora`)}</td><td class="num">${pct(o.t.length, o.c.length + o.t.length)}</td><td class="num">${o.v ? brl2(o.v) : "–"}</td><td class="num">${num(o.a, "ma" + i, `${rotA} · ${rotMes(m)} · ⚠ transportadora com CT-e`, "r3-vm")}</td></tr>`).join("")}</tbody></table></div></div></div>`;
+      </div>
+      <div class="r3-cte-mes"><h3>Por mês · cliente × transportadora</h3><div class="tabela-wrap"><table class="tabela-pedidos rp-tab"><thead><tr><th rowspan="2">Mês</th><th colspan="4" class="r3-cte-thc">👤 Em nome do cliente</th><th colspan="5" class="r3-cte-tht">🚚 Em nome da transportadora</th></tr>
+        <tr><th class="num">NFs</th><th class="num">Valor NF</th><th class="num">CT-e</th><th class="num">Total final</th><th class="num">NFs</th><th class="num">Valor NF</th><th class="num">CT-e</th><th class="num">Total final</th><th class="num">⚠ c/ CT-e</th></tr></thead>
+        <tbody>${ms.map(([m, o], i) => `<tr><td>${esc(rotMes(m))}</td><td class="num">${num(o.c, "mc" + i, `${rotA} · ${rotMes(m)} · cliente`)}</td><td class="num">${brl2(vNF(o.c))}</td><td class="num">${vCT(o.c) ? brl2(vCT(o.c)) : "–"}</td><td class="num"><b>${brl2(vNF(o.c) + vCT(o.c))}</b></td>
+          <td class="num">${num(o.t, "mt" + i, `${rotA} · ${rotMes(m)} · transportadora`)}</td><td class="num">${brl2(vNF(o.t))}</td><td class="num ${vCT(o.t) ? "r3-vm" : ""}">${vCT(o.t) ? brl2(vCT(o.t)) : "–"}</td><td class="num"><b>${brl2(vNF(o.t) + vCT(o.t))}</b></td><td class="num">${num(o.a, "ma" + i, `${rotA} · ${rotMes(m)} · ⚠ transportadora com CT-e`, "r3-vm")}</td></tr>`).join("")}</tbody></table></div></div>`;
     // lista de alertas
     const AL = al.slice().sort((a, b) => b.d.vcte - a.d.vcte);
     h += `<div class="r3-cte-alerta"><div class="r3-cte-alerta-h"><h3>⚠ Alerta · NF em nome da transportadora com CT-e emitido (${fmt(AL.length)})</h3>${AL.length ? `<button type="button" class="btn mini amarelo" data-r3cte-xl>⬇ Excel dos alertas</button>` : ""}</div>

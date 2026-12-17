@@ -2268,3 +2268,17 @@ body.rep-claro #rp-chamados .ch-bi { --ch-bg: #f3f4f7; --ch-pn: #fff; --ch-pn2: 
 #rp-chamados .ch-links { display: flex; flex-wrap: wrap; gap: 5px; }
 #rp-chamados .ch-links a, #rp-chamados .ch-links button { background: var(--ch-pn2); color: var(--ch-blu); border: 1px solid var(--ch-bd); border-radius: 6px; padding: 2px 8px; font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; text-decoration: none; }
 #rp-chamados .ch-links a:hover, #rp-chamados .ch-links button:hover { border-color: var(--ch-blu); }
+#rp-r360 .r3-cte-g2 { grid-template-columns: 1fr; }
+#rp-r360 .r3-cte-mes { margin-top: 14px; }
+#rp-r360 .r3-cte-mes th.r3-cte-thc { color: var(--bi-blu); text-align: center; border-bottom: 2px solid var(--bi-blu); }
+#rp-r360 .r3-cte-mes th.r3-cte-tht { color: var(--bi-pur); text-align: center; border-bottom: 2px solid var(--bi-pur); }
+#rp-r360 .r3-cte-gps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 4px 0 12px; } @media (max-width: 1000px) { #rp-r360 .r3-cte-gps { grid-template-columns: 1fr; } }
+#rp-r360 .r3-cte-gp { background: var(--bi-pn2); border: 1px solid var(--bi-bd); border-top: 3px solid var(--bi-mu); border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; align-content: start; }
+#rp-r360 .r3-cte-gp.cli { border-top-color: var(--bi-blu); } #rp-r360 .r3-cte-gp.tr { border-top-color: var(--bi-pur); } #rp-r360 .r3-cte-gp.tot { border-top-color: var(--bi-yel); }
+#rp-r360 .r3-cte-gp-h { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 8px; padding-bottom: 6px; border-bottom: 1px solid var(--bi-bd); }
+#rp-r360 .r3-cte-gp-h span { font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--bi-mu); font-weight: 700; }
+#rp-r360 .r3-cte-gp-h b { font-size: 30px; grid-row: span 2; } #rp-r360 .r3-cte-gp-h b a { color: inherit; } #rp-r360 .r3-cte-gp-h small { color: var(--bi-mu); font-size: 12px; }
+#rp-r360 .r3-cte-gp.cli .r3-cte-gp-h b { color: var(--bi-blu); } #rp-r360 .r3-cte-gp.tr .r3-cte-gp-h b { color: var(--bi-pur); } #rp-r360 .r3-cte-gp.tot .r3-cte-gp-h b { color: var(--bi-yel); }
+#rp-r360 .r3-cte-gp-l { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--bi-mu); } #rp-r360 .r3-cte-gp-l b { color: var(--bi-tx); text-align: right; } #rp-r360 .r3-cte-gp-l b small { color: var(--bi-mu); font-weight: 600; }
+#rp-r360 .r3-cte-gp-l.tot { border-top: 1px dashed var(--bi-bd); padding-top: 6px; } #rp-r360 .r3-cte-gp-l.tot b { font-size: 17px; color: var(--bi-hi, var(--bi-tx)); }
+#rp-r360 .r3-cte-gp-l.al.on { color: var(--bi-redtx); } #rp-r360 .r3-cte-gp-l.al.on b { color: var(--bi-red); }
