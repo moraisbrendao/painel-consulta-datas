@@ -272,7 +272,7 @@
     ${idAny(x) ? `<a href="https://appv2.360multi.com/pedidos/hub/${encodeURIComponent(idAny(x))}" target="_blank" rel="noopener" title="Pedido no 360">Pedido 360 ↗</a>` : ""}
     ${x.linkIP ? `<a href="${esc(x.linkIP)}" target="_blank" rel="noopener noreferrer" title="Rastreio da Intelipost">Rastreio Intelipost ↗</a>` : ""}
     ${x.nf ? `<button type="button" data-ch-ssw="${esc(x.nf)}" data-transp="${esc(x.transportadora || "")}" data-pedido="${esc(x.pedido || "")}">Rastreio SSW ↗</button>` : ""}</div>`;
-  function cartao(x, ok) { const d = idade(x), hs = obsDe(x), tr = !ok && emTrat(x);
+  function cartao(x, ok) { const d = idade(x), hs = obsDe(x), tr = !ok && emTrat(x), hv = ok ? evDe(x, ["verificado"])[0] : null;
     return `<article class="ch-card${ok ? " feito" : ""}" style="--c:${COR[x.tipo]}">
       <div class="ch-c-h"><span class="ch-tag">${ICO[x.tipo]} ${esc(x.tipo)}</span><span class="ch-src">${esc(x.fonte || "Link")}</span><span class="ch-age ${corIdade(d)}" title="${esc(quando(x.em))}">${d}d</span></div>
       <div class="ch-c-t">${esc(x.transportadora || "—")}</div>
@@ -282,11 +282,15 @@
       ${links(x)}
       ${tkChip(x)}
       ${hs[0] ? `<div class="ch-c-tr"><b>📝 ${esc(hs[0].texto)}</b><small>${esc(quem(hs[0].por))} · ${esc(brH(hs[0].em))}${hs.length > 1 ? ` · +${hs.length - 1}` : ""}</small></div>` : ""}
+      ${hv ? `<div class="ch-c-saiu" style="border-color:rgba(52,199,123,.5);background:rgba(52,199,123,.1)">✓ Verificado ${esc(brH(hv.em))}${hv.por ? " · " + esc(quem(hv.por)) : ""}</div>` : ""}
       ${ok ? `<div class="ch-c-f"><button type="button" class="ch-btn" data-ch-trat="${esc(x.id)}" title="Volta para a coluna Em tratativa">🛠 Voltar para em tratativa</button><button type="button" class="ch-btn" data-ch-ver="${esc(x.id)}" title="Volta para Novos / Para verificar">↩ Novos</button></div>`
         : `<div class="ch-c-f"><input data-ch-obs="${esc(String(x.id))}" placeholder="O que foi feito…" maxlength="1000"><button type="button" class="ch-btn" data-ch-obs-ok="${esc(String(x.id))}" title="Salvar no histórico">💾</button>${tr ? `<button type="button" class="ch-btn" data-ch-novo="${esc(String(x.id))}" title="Rastreio não mudou: volta para Novos e mantém as anotações">↩ Novos</button>` : ""}<button type="button" class="ch-btn ok" data-ch-ver="${esc(x.id)}" title="Marcar como verificado">✓</button></div>`}
     </article>`; }
   function desenharBoard(novos, trat, feitos) {
     // Brenda 17/12: em cima Em tratativa + Verificados; embaixo os Novos separados por transportadora
+    // Brenda 17/12: Verificados na ordem em que foram marcados (o último ✓ fica em cima)
+    const verEm = (x) => { const h = evDe(x, ["verificado"])[0]; return h ? h.em : ""; };
+    feitos = [...feitos].sort((a, b) => verEm(b).localeCompare(verEm(a)));
     const asc = (a, b) => new Date(a.em) - new Date(b.em), FO = verTodosOk ? feitos : feitos.slice(0, 12);
     const col = (k, t, s, L, extra) => `<div class="ch-col${card === k || (card === "pend" && k !== "ok") ? " foco" : ""}" data-ch-col="${k}"><div class="ch-col-h"><b>${t}</b><span>${k === "ok" ? feitos.length : L.length}</span><small>${s}</small></div>
       <div class="ch-col-b">${L.map((x) => cartao(x, k === "ok")).join("") || `<p class="ch-vazio">Nada aqui.</p>`}${extra || ""}</div></div>`;
@@ -294,7 +298,7 @@
     const grupos = [...G].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
     $("ch-board").innerHTML = `<div class="ch-board-top">`
       + col("trat", "🛠 Em tratativa", "tem anotação ou ticket de reposição · ↩ Novos quando o rastreio não mudou", trat.sort(asc), "")
-      + col("ok", "✅ Verificados", "mais recentes", FO, feitos.length > 12 ? `<button type="button" class="ch-mais" data-ch-ok-todos>${verTodosOk ? "▲ menos" : `▼ ver todos (${feitos.length})`}</button>` : "")
+      + col("ok", "✅ Verificados", "o último marcado fica em cima", FO, feitos.length > 12 ? `<button type="button" class="ch-mais" data-ch-ok-todos>${verTodosOk ? "▲ menos" : `▼ ver todos (${feitos.length})`}</button>` : "")
       + `</div><div class="ch-col ch-novos${card === "pend" || card === "novos" ? " foco" : ""}" data-ch-col="pend"><div class="ch-col-h"><b>🆕 Novos por transportadora</b><span>${novos.length}</span><small>sem anotação nova · as anotações antigas continuam no cartão</small></div>
       ${grupos.map(([t, L]) => `<div class="ch-grp"><div class="ch-grp-h"><b>🚚 ${esc(t)}</b><span>${L.length}</span></div><div class="ch-grp-b">${L.map((x) => cartao(x, false)).join("")}</div></div>`).join("") || `<p class="ch-vazio">Nada aqui.</p>`}</div>`;
   }
