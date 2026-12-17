@@ -62,7 +62,13 @@
     return L;
   }
   async function comparar() {
-    const TODA = await lerEntregues(), E = TODA.filter((b) => /^ENTREG/.test(norm(b.status_intelipost)));
+    const TODA = await lerEntregues();
+    // arquivo de transações da Intelipost (botão Enviar Intelipost) é mais novo que a base: Entregue lá também vale
+    $("am-info").textContent = "Lendo os entregues do arquivo da Intelipost…";
+    const fi = await sb().from("fechados_info").select("enviado_em").limit(1); const fv = fi.data && fi.data[0] && fi.data[0].enviado_em;
+    const FE = new Set((window.__buscarComCache ? await window.__buscarComCache("intelipost_fechados", "pedido", "pedido,status", fv) : []).filter((x) => /^ENTREG/.test(norm(x.status))).map((x) => x.pedido));
+    const entIP = (b) => /^ENTREG/.test(norm(b.status_intelipost)) || FE.has(b.pedido);
+    const E = TODA.filter(entIP);
     const porId = new Map(), porCh = new Map(), porSuf = new Map(), porPed = new Map();
     TODA.forEach((b) => { const id = String(b.id_any || "").replace(/\.0+$/, ""); if (id) porId.set(id, b); const ch = String(b.chave || "").replace(/\D/g, ""); if (ch.length === 44) porCh.set(ch, b);
       porPed.set(norm(b.pedido), b); const s = sufixo(b.pedido); if (s && s.length >= 6) porSuf.set(s, b); });
@@ -72,15 +78,16 @@
     const acha = (l) => { const [id, cod, , , , chave] = l; let b = porId.get(id), via = "ID Anymarket";
       if (!b && chave.length === 44) { b = porCh.get(chave); via = "Chave da NF"; }
       if (!b && cod) { b = porPed.get(norm(cod)) || porSuf.get(norm(cod)); via = "Código do pedido"; } return b ? [b, via] : null; };
-    A.linhas.forEach((l) => { const r = acha(l); if (!r) return; achou++; viaN[r[1]] = (viaN[r[1]] || 0) + 1; if (/^ENTREG/.test(norm(r[0].status_intelipost)) && /ENTREGUE|CONCLUID/.test(norm(l[3]))) ambos++; });
+    A.linhas.forEach((l) => { const r = acha(l); if (!r) return; achou++; viaN[r[1]] = (viaN[r[1]] || 0) + 1; if (entIP(r[0]) && /ENTREGUE|CONCLUID/.test(norm(l[3]))) ambos++; });
+    const stAb = {};
     const abertos = A.linhas.filter((l) => !/ENTREGUE|CONCLUID|CANCELAD/.test(norm(l[3])));
     abertos.forEach((l) => {
       const [id, cod, mk, st, dped, chave, trA, dentA] = l;
-      const r = acha(l); if (!r) return; const [b, via] = r; if (!/^ENTREG/.test(norm(b.status_intelipost))) return;
+      const r = acha(l); if (!r) return; const [b, via] = r; const sk = entIP(b) ? "Entregue" : (b.status_intelipost || "sem status"); stAb[sk] = (stAb[sk] || 0) + 1; if (!entIP(b)) return;
       const de = iso(b.data_entrega), d = diasDesde(de);
-      res.push({ id, cod, mk, st, dped: iso(dped), b, de, d, via });
+      res.push({ id, cod, mk, st, dped: iso(dped), b: { ...b, status_intelipost: /^ENTREG/.test(norm(b.status_intelipost)) ? b.status_intelipost : "Entregue (arquivo Intelipost)" }, de, d, via });
     });
-    $("am-info").textContent = `Arquivo ${arqNome}: ${fmt(A.total)} pedidos (${Object.entries(A.porSt).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k || "sem status"} ${fmt(v)}`).join(" · ")}). Intelipost: ${fmt(TODA.length)} pedidos na base, ${fmt(E.length)} entregues. Achados na base: ${fmt(achou)} do arquivo (${Object.entries(viaN).map(([k, v]) => `${fmt(v)} por ${k}`).join(", ") || "nenhum"}); ${fmt(ambos)} entregues nos dois. Comparado em ${new Date().toLocaleString("pt-BR")}.`;
+    $("am-info").textContent = `Arquivo ${arqNome}: ${fmt(A.total)} pedidos (${Object.entries(A.porSt).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k || "sem status"} ${fmt(v)}`).join(" · ")}). Intelipost: ${fmt(TODA.length)} pedidos na base, ${fmt(E.length)} entregues. Achados na base: ${fmt(achou)} do arquivo (${Object.entries(viaN).map(([k, v]) => `${fmt(v)} por ${k}`).join(", ") || "nenhum"}); ${fmt(ambos)} entregues nos dois. Abertos no Anymarket achados na base, pelo status da Intelipost: ${Object.entries(stAb).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} ${fmt(v)}`).join(" · ") || "nenhum"}. Comparado em ${new Date().toLocaleString("pt-BR")}.`;
     $("am-xl").disabled = false; $("am-res").hidden = false; card = "atraso"; pag = 1; desenhar();
   }
 
