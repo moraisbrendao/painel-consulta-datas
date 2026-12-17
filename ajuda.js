@@ -77,6 +77,12 @@
     ], "A nova data passa a valer como vencimento do pedido. \"🤖 data do SSW\" quer dizer que o robô preencheu pela previsão do SSW; se você mudar à mão, ele não mexe mais."],
 
 
+    ["anymkt", "Entregue × Anymarket", "Menu 🔄 Entregue × Anymarket: compara o export de pedidos do Anymarket com a Intelipost e mostra o que já foi entregue na Intelipost e não refletiu no Anymarket.", "Uma vez por dia (ou quando o Anymarket pedir conferência de status).", [
+      "No Anymarket, exporte os pedidos (o arquivo vem em .zip). Abra o .zip e suba o <b>result_exportation.xlsx</b> no botão <b>⇪ Subir export do Anymarket</b>.",
+      "Card <b>Entregue há +1 dia e não no Anymarket</b> = Intelipost com status Entregue (data de entrega de anteontem para trás) e Anymarket ainda Enviado/Faturado/Pago.",
+      "Os quadros por marketplace, transportadora e dias filtram a lista; o ID Anymarket abre o pedido no 360. <b>⬇ Baixar Excel</b> traz a lista filtrada.",
+      "A ligação entre os arquivos é pelo ID Anymarket da base; se faltar, pela chave da NF ou pelo código do pedido no marketplace."
+    ], "O arquivo não é gravado no banco e os dados do cliente (nome, CPF, endereço) não são lidos. A Intelipost vem da base do E-loggia: suba a base do dia antes de comparar."],
     ["linksrast", "Links de rastreio", "Menu 🔐 Links de rastreio (Logística e SAC): um quadradinho por transportadora com link, domínio, CPF/CNPJ, login, senha e observação.", "Sempre que precisar rastrear no site da transportadora.", [
       "Cards <b>Entregas</b>, <b>Retirada no cliente</b> e <b>Todas</b> filtram os quadradinhos; a busca acha pelo nome, domínio, link ou observação.",
       "<b>Abrir ↗</b> abre o site; <b>⧉</b> copia o campo; a senha fica escondida até clicar em <b>👁</b>.",
@@ -153,7 +159,7 @@
       "Para alguém ver só a Consulta SAC, adicione o e-mail em <b>Logins do SAC</b>.",
     ], ""],
   ];
-  const ICONE = { rotina: "★", gerencial: "▦", entregas: "✓", transp: "🚚", uf: "⌖", canais: "◎", preventivo: "◷", retlink: "🔗", linksrast: "🔐", responsaveis: "👤", reposicao: "↻", alterar: "✎", conferencia: "☑", documentos: "🗎", barrar: "⛔", sac: "☎", logins: "🔑" };
+  const ICONE = { rotina: "★", gerencial: "▦", entregas: "✓", transp: "🚚", uf: "⌖", canais: "◎", preventivo: "◷", retlink: "🔗", linksrast: "🔐", anymkt: "🔄", responsaveis: "👤", reposicao: "↻", alterar: "✎", conferencia: "☑", documentos: "🗎", barrar: "⛔", sac: "☎", logins: "🔑" };
   const sec = ([id, tit, serve, quando, passos, atencao]) => `
     <details class="cartao aj-sec" data-aj="${id}"${id === "rotina" ? " open" : ""}>
       <summary><span class="aj-ic">${ICONE[id] || "•"}</span><b>${tit}</b><span class="sub"> · ${serve}</span></summary>

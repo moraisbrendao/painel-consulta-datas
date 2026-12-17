@@ -140,7 +140,7 @@
   // abas liberadas para o login (null = todas). Passo a passo é de todos; Logins segue a regra de administrador.
   let acessoPag = null;
   const LIVRES = ["ajuda", "logins", "linksrast"];
-  const podePag = (p) => !acessoPag || LIVRES.includes(p) || acessoPag.has(p) || (p === "at" && acessoPag.has("reposicao")) || (p === "a10" && acessoPag.has("preventivo")) || (p === "debitos" && acessoPag.has("reposicao")) || (p === "retlink" && acessoPag.has("preventivo")) || (p === "barrar" && acessoPag.has("alterar")) || (p === "ocorrencias" && (acessoPag.has("alterar") || acessoPag.has("preventivo")));   // AT nasceu dentro de Reposição: quem vê Reposição vê AT
+  const podePag = (p) => !acessoPag || LIVRES.includes(p) || acessoPag.has(p) || (p === "at" && acessoPag.has("reposicao")) || (p === "a10" && acessoPag.has("preventivo")) || (p === "debitos" && acessoPag.has("reposicao")) || (p === "retlink" && acessoPag.has("preventivo")) || (p === "anymkt" && (acessoPag.has("conferencia") || acessoPag.has("preventivo"))) || (p === "barrar" && acessoPag.has("alterar")) || (p === "ocorrencias" && (acessoPag.has("alterar") || acessoPag.has("preventivo")));   // AT nasceu dentro de Reposição: quem vê Reposição vê AT
   const primeiraPag = () => { const b = [...document.querySelectorAll(".menu-lateral .menu-item")].find((x) => x.dataset.pagina && !x.classList.contains("sem-acesso") && x.dataset.pagina !== "logins" && getComputedStyle(x).display !== "none"); return b ? b.dataset.pagina : "ajuda"; };
   function aplicarAcesso() {
     document.querySelectorAll(".menu-lateral .menu-item[data-pagina]").forEach((b) => b.classList.toggle("sem-acesso", !podePag(b.dataset.pagina)));
@@ -475,6 +475,7 @@
     const cs = colunas.split(",").map((c) => c.trim()).filter(Boolean).map((c) => { const m = c.match(/^(\w+):(\w+)->>(\w+)$/); return m ? [m[1], m[2], m[3]] : [c]; });
     return linhas.map((b) => { const o = {}; for (const c of cs) o[c[0]] = c.length === 3 ? (b[c[1]] && b[c[1]][c[2]] != null ? String(b[c[1]][c[2]]) : null) : (b[c[0]] ?? null); return o; });
   }
+  window.__buscarComCache = (...a) => buscarComCache(...a);   // anymarket.js (Brenda 17/12): base completa com ID Anymarket e chave, com a mesma cópia em cache
   async function buscarComCache(tabela, ordem, colunas, versao) {
     const chave = `${tabela}|${colunas || "*"}`;
     if (versao) { const c = await cacheLer(chave); if (c && c.versao === versao && Array.isArray(c.dados)) return c.dados; }
@@ -4584,7 +4585,7 @@ ${extra}
     if (perfil !== "sac" && !podePag(pag)) { toast("Você não tem acesso a essa aba. Fale com a administradora do painel.", true); pag = primeiraPag(); }
     paginaAtual = pag;
     try { localStorage.setItem("painel.pagina", soBarrar ? "barrar" : pag); } catch (_) {}
-    $("topo-pagina").textContent = { gerencial: "Visão Gerencial", entregas: "Entregas e SLA", uf: "Atrasos por UF", canais: "Análise de canais", drop: "Dropshipping", a10: "Atrasos +10 dias", reclame: "Reclame Aqui", debitos: "Débitos", retlink: "Retornos dos links", linksrast: "Links de rastreio", integracoes: "Integrações", cobmassa: "Cobrança em massa", transp: "Transportadoras", divtp: "Transportadora divergente", alterar: "Severino", preventivo: "Preventivo", ocorrencias: "Ocorrências", responsaveis: "Responsáveis", reposicao: "Reposição", at: "Assistência Técnica", conferencia: "Conferência SSW", documentos: "Gerar XML", barrar: "Barrar entrega", retornos: "Cobrança do dia", ajuda: "Passo a passo", sac: "Consulta SAC", logins: "Logins" }[pag] || "";
+    $("topo-pagina").textContent = { gerencial: "Visão Gerencial", entregas: "Entregas e SLA", uf: "Atrasos por UF", canais: "Análise de canais", drop: "Dropshipping", a10: "Atrasos +10 dias", reclame: "Reclame Aqui", debitos: "Débitos", retlink: "Retornos dos links", linksrast: "Links de rastreio", anymkt: "Entregue × Anymarket", integracoes: "Integrações", cobmassa: "Cobrança em massa", transp: "Transportadoras", divtp: "Transportadora divergente", alterar: "Severino", preventivo: "Preventivo", ocorrencias: "Ocorrências", responsaveis: "Responsáveis", reposicao: "Reposição", at: "Assistência Técnica", conferencia: "Conferência SSW", documentos: "Gerar XML", barrar: "Barrar entrega", retornos: "Cobrança do dia", ajuda: "Passo a passo", sac: "Consulta SAC", logins: "Logins" }[pag] || "";
     document.querySelectorAll(".menu-item").forEach((x) => x.classList.toggle("ativo", x.dataset.pagina === (soBarrar ? "barrar" : pag)));
     document.querySelectorAll("main.conteudo").forEach((m) => (m.hidden = m.id !== "pagina-" + pag));
     let repClaro = false; try { repClaro = localStorage.getItem("painel.rep.tema") === "claro"; } catch (_) {}

@@ -2289,3 +2289,10 @@ body.rep-claro #rp-chamados .ch-bi { --ch-bg: #f3f4f7; --ch-pn: #fff; --ch-pn2: 
 #rp-r360 .r3-cte-fx span { font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--bi-mu); } #rp-r360 .r3-cte-fx b { font-size: 24px; } #rp-r360 .r3-cte-fx small { color: var(--bi-mu); font-size: 11.5px; }
 #rp-r360 .r3-cte-fx.tot { border-left-color: var(--bi-hi, #fff); } #rp-r360 .r3-cte-fx.ok { border-left-color: var(--bi-grn); } #rp-r360 .r3-cte-fx.ok b { color: var(--bi-grn); }
 #rp-r360 .r3-cte-fx.am { border-left-color: var(--bi-yel); } #rp-r360 .r3-cte-fx.am b { color: var(--bi-yel); } #rp-r360 .r3-cte-fx.ci b { color: var(--bi-mu); }
+/* Entregue × Anymarket (17/12) */
+#pagina-anymkt .am-quadros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; } @media (max-width: 1100px) { #pagina-anymkt .am-quadros { grid-template-columns: 1fr; } }
+#pagina-anymkt h3 { margin: 4px 0 8px; font-size: 14px; } #pagina-anymkt .am-quadros .tabela-wrap { max-height: 320px; }
+#pagina-anymkt .am-lista-topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0 8px; } #pagina-anymkt .am-lista-topo input { padding: 6px 8px; min-width: 220px; }
+#pagina-anymkt tr.am-sel td { background: #fff7d6; } #pagina-anymkt .am-vm { color: #dc2626; }
+#pagina-anymkt .am-d { display: inline-block; min-width: 28px; text-align: center; border-radius: 999px; padding: 1px 7px; font-weight: 700; font-size: 12px; }
+#pagina-anymkt .am-d.r { background: #fee2e2; color: #b91c1c; } #pagina-anymkt .am-d.a { background: #fef3c7; color: #92400e; } #pagina-anymkt .am-d.v { background: #dcfce7; color: #166534; }
