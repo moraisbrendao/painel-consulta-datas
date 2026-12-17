@@ -269,6 +269,8 @@
     set: (o) => { vis = o.vis; porO = o.porO; modoDias = o.modoDias; sel = o.sel; Object.keys(filtros).forEach((k) => (filtros[k] = new Set(o.f[k] || []))); if (carregou) desenhar(); },
   };
 
+  // Brenda 17/12: Filas e Ocorrências viraram abas separadas em Reposições (botões data-ra filasoc / ocorr)
+  window.__foVis = (v) => { if (v === vis) return; vis = v; ls("painel.fo.vis", vis); sel = null; if (vis === "oc") ticketsPorNF().then(desenharCasos); desenhar(); };
   // ---------- eventos ----------
   $("rp-filas").addEventListener("click", async (e) => {
     const v = e.target.closest("#fo-vis [data-vis]");

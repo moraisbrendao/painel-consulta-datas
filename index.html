@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=644">
+  <link rel="stylesheet" href="styles.css?v=645">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -1178,7 +1178,8 @@
 
       <div class="acoes-titulo rp-abas" id="rep-abas">
         <button class="btn amarelo" data-ra="r360">▦ Reposições</button>
-        <button class="btn contorno" data-ra="filasoc">🗂 Filas atualizadas e ocorrências</button>
+        <button class="btn contorno" data-ra="filasoc">🗂 Filas</button>
+        <button class="btn contorno" data-ra="ocorr">⚑ Ocorrências</button>
         <button class="btn contorno" data-ra="barrar" style="display:none">⛔ Barrar entrega</button>
         <button class="btn contorno ch-tab-btn" data-ra="chamados"><span class="ch-radar mini" aria-hidden="true"><i></i></span> Radar de chamados <span id="ch-badge" class="menu-cont" hidden></span></button>
         <!-- Brenda 11/12: BI antigo e telas de robô fora (código mantido) -->
@@ -1437,7 +1438,7 @@
             <button class="btn contorno btn-lua" type="button" data-rep-lua title="Fundo preto ou branco">☾</button>
           </div>
         </div>
-        <div class="acoes-titulo rp-abas" id="fo-vis">
+        <div class="acoes-titulo rp-abas" id="fo-vis" hidden>
           <button class="btn amarelo" type="button" data-vis="filas">Filas</button>
           <button class="btn contorno" type="button" data-vis="oc">Ocorrências</button>
         </div>
@@ -2110,40 +2111,40 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=644"></script>
-  <script src="mapa-brasil.js?v=644"></script>
-  <script src="cidades-br.js?v=644"></script>
-  <script src="transp-analises.js?v=644"></script>
-  <script src="vence-hoje.js?v=644"></script>
-  <script src="colunas.js?v=644"></script>
-  <script src="reclame.js?v=644"></script>
-  <script src="debitos.js?v=644"></script>
-  <script src="atraso10.js?v=644"></script>
-  <script src="troca-notas.js?v=644"></script>
-  <script src="app.js?v=644"></script>
-  <script src="ordenar.js?v=644"></script>
-  <script src="menu.js?v=644"></script>
-  <script src="ajuda.js?v=644"></script>
-  <script src="documentos.js?v=644"></script>
-  <script src="barrar.js?v=644"></script>
-  <script src="naoloc.js?v=644"></script>
-  <script src="faltas.js?v=644"></script>
-  <script src="repopre.js?v=644"></script>
-  <script src="at.js?v=644"></script>
-  <script src="motor.js?v=644"></script>
-  <script src="retornos-semana.js?v=644"></script>
-  <script src="links.js?v=644"></script>
-  <script src="retlink.js?v=644"></script>
-  <script src="linksrast.js?v=644"></script>
-  <script src="integracoes.js?v=644"></script>
-  <script src="cobranca-massa.js?v=644"></script>
-  <script src="gargalos.js?v=644"></script>
-  <script src="filas.js?v=644"></script>
-  <script src="repo360.js?v=644"></script>
-  <script src="filtros.js?v=644"></script>
-  <script src="alerta-link.js?v=644"></script>
-  <script src="chamados.js?v=644"></script>
-  <script src="comprovante.js?v=644"></script>
-  <script src="fechados.js?v=644"></script>
+  <script src="config.js?v=645"></script>
+  <script src="mapa-brasil.js?v=645"></script>
+  <script src="cidades-br.js?v=645"></script>
+  <script src="transp-analises.js?v=645"></script>
+  <script src="vence-hoje.js?v=645"></script>
+  <script src="colunas.js?v=645"></script>
+  <script src="reclame.js?v=645"></script>
+  <script src="debitos.js?v=645"></script>
+  <script src="atraso10.js?v=645"></script>
+  <script src="troca-notas.js?v=645"></script>
+  <script src="app.js?v=645"></script>
+  <script src="ordenar.js?v=645"></script>
+  <script src="menu.js?v=645"></script>
+  <script src="ajuda.js?v=645"></script>
+  <script src="documentos.js?v=645"></script>
+  <script src="barrar.js?v=645"></script>
+  <script src="naoloc.js?v=645"></script>
+  <script src="faltas.js?v=645"></script>
+  <script src="repopre.js?v=645"></script>
+  <script src="at.js?v=645"></script>
+  <script src="motor.js?v=645"></script>
+  <script src="retornos-semana.js?v=645"></script>
+  <script src="links.js?v=645"></script>
+  <script src="retlink.js?v=645"></script>
+  <script src="linksrast.js?v=645"></script>
+  <script src="integracoes.js?v=645"></script>
+  <script src="cobranca-massa.js?v=645"></script>
+  <script src="gargalos.js?v=645"></script>
+  <script src="filas.js?v=645"></script>
+  <script src="repo360.js?v=645"></script>
+  <script src="filtros.js?v=645"></script>
+  <script src="alerta-link.js?v=645"></script>
+  <script src="chamados.js?v=645"></script>
+  <script src="comprovante.js?v=645"></script>
+  <script src="fechados.js?v=645"></script>
 </body>
 </html>

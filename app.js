@@ -5245,7 +5245,7 @@ ${extra}
     $("rp-geral").hidden = repAba !== "geral"; $("rp-fluxo").hidden = !["pre", "pos"].includes(repAba); $("rp-det").hidden = repAba !== "det";
     // aba Falta de volumes (faltas.js) tem filtros e lista próprios: esconde os filtros e o título da Reposição
     if ($("rp-faltas")) $("rp-faltas").hidden = repAba !== "faltas";
-    if ($("rp-filas")) $("rp-filas").hidden = repAba !== "filasoc";
+    if ($("rp-filas")) { $("rp-filas").hidden = repAba !== "filasoc" && repAba !== "ocorr"; if (!$("rp-filas").hidden && window.__foVis) window.__foVis(repAba === "ocorr" ? "oc" : "filas"); }
     if ($("rp-r360")) $("rp-r360").hidden = repAba !== "r360";
     if ($("rp-barrar")) { $("rp-barrar").hidden = repAba !== "barrar";   // Brenda 14/12: Barrar entrega como aba de Reposições (a tela é movida para cá)
       const pb = $("pagina-barrar"); if (repAba === "barrar" && pb) { if (pb.parentElement !== $("rp-barrar")) $("rp-barrar").appendChild(pb); pb.hidden = false; } }
@@ -5253,15 +5253,15 @@ ${extra}
     if ($("rp-chamados")) { $("rp-chamados").hidden = repAba !== "chamados"; if (repAba === "chamados" && window.__chamadosAbrir) window.__chamadosAbrir(); }   // Brenda 14/12: visão do sininho
     if (repAba === "sla") { repAba = "geral"; gargAberto = true; }   // a aba virou parte do card Gargalos por fila (Brenda 24/11)
     if ($("rp-sla")) $("rp-sla").hidden = !(repAba === "geral" && gargAberto);
-    document.querySelectorAll("#pagina-reposicao > .filtros-rep, #pagina-reposicao > .titulo-pagina").forEach((el) => (el.hidden = repAba === "faltas" || repAba === "filasoc" || repAba === "barrar" || repAba === "chamados" || repAba === "repopre" || repAba === "at" || repAba === "r360"));
-    if (repAba === "r360" || repAba === "filasoc" || repAba === "barrar" || repAba === "chamados") { $("rep-vazio").hidden = true; return; }   // Brenda 11/12: Reposição nova (repo360.js) e Filas não usam o BI antigo
+    document.querySelectorAll("#pagina-reposicao > .filtros-rep, #pagina-reposicao > .titulo-pagina").forEach((el) => (el.hidden = repAba === "faltas" || repAba === "filasoc" || repAba === "ocorr" || repAba === "barrar" || repAba === "chamados" || repAba === "repopre" || repAba === "at" || repAba === "r360"));
+    if (repAba === "r360" || repAba === "filasoc" || repAba === "ocorr" || repAba === "barrar" || repAba === "chamados") { $("rep-vazio").hidden = true; return; }   // Brenda 11/12: Reposição nova (repo360.js) e Filas não usam o BI antigo
     const fl = repAba === "pre" || repAba === "pos";
     repFiltradas = filtroRep(fl ? ["rep-tipo"] : []).filter((r) => !fl || r._t === repAba);
     if (repAba === "det" && repCard) repFiltradas = repFiltradas.filter(casaCard);
     if (repAba === "det" && pvDet) repFiltradas = repFiltradas.filter((r) => casaPv(r, pvDet));
     if (repAba === "det" && repFaixa >= 0) repFiltradas = repFiltradas.filter((r) => abertoRep(r) && faixaFila(diasFila(r)) === repFaixa);
     if (repAba === "det" && pvDet && pvDet.slaFx != null) repFiltradas = repFiltradas.filter((r) => abertoRep(r) && (pvDet.slaFx === -9 ? slaFx(r) >= 0 : slaFx(r) === pvDet.slaFx));
-    $("rep-vazio").hidden = repFiltradas.length > 0 || ["det", "faltas", "filasoc", "sla", "repopre", "at"].includes(repAba);
+    $("rep-vazio").hidden = repFiltradas.length > 0 || ["det", "faltas", "filasoc", "ocorr", "sla", "repopre", "at"].includes(repAba);
     if (repAba === "geral") desenharRepGeral(); else if (fl) desenharRepFluxo(repAba); else desenharRepDet();
   }
 
@@ -5929,7 +5929,7 @@ ${extra}
   });
   $("pagina-reposicao").addEventListener("change", (e) => { const s = e.target.closest(".pv-sel"); if (!s) return; pv[s.dataset.pv] = s.value; filtrarRep(); });
   $("rep-abas").addEventListener("click", (e) => { const b = e.target.closest("[data-ra]"); if (!b) return; repAba = b.dataset.ra; if (repAba !== "det") { repCard = ""; repFaixa = -1; pvDet = null; pvAberto = false; gargAberto = false; volAberto = false; } try { localStorage.setItem("painel.rep", repAba); } catch (_) {} filtrarRep(); });
-  try { const s = localStorage.getItem("painel.rep"); if (["r360", "filasoc", "chamados"].includes(s)) repAba = s; } catch (_) {}   /* Brenda 14/12: Barrar voltou para o Severino */   // Brenda 11/12: só Reposições (nova) e Filas
+  try { const s = localStorage.getItem("painel.rep"); if (["r360", "filasoc", "ocorr", "chamados"].includes(s)) repAba = s; } catch (_) {}   /* Brenda 14/12: Barrar voltou para o Severino */   // Brenda 11/12: só Reposições (nova) e Filas
   const FILTROS_REP = ["rep-ano", "rep-mes", "rep-de", "rep-ate", "rep-tipo", "rep-transp", "rep-motivo", "rep-filial", "rep-status", "rep-resp", "rep-serie"];
   FILTROS_REP.forEach((id) => $(id).addEventListener("change", () => { rpdPag = 1; filtrarRep(); }));
   // ---------------- "↶ Voltar" / Ctrl+Z em todas as abas ----------------
