@@ -910,7 +910,8 @@ if (MODO === "diag-anymkt") {   // base_pedidos: quantos entregues, com data de 
   await entrarSupabase();
   const B = []; let ult = ""; for (;;) { const x = await chamar(`base_pedidos?select=pedido,status_intelipost,data_entrega,id_any:extra->>id_any,chave:extra->>chave&order=pedido&limit=1000${ult ? "&pedido=gt." + encodeURIComponent(ult) : ""}`); B.push(...x); if (x.length < 1000) break; ult = x[x.length - 1].pedido; }
   const m = {}; B.forEach((b) => { const k = String(b.data_entrega || "sem").slice(0, 7); m[k] = (m[k] || 0) + 1; });
-  const B0 = B.length; B.splice(0, B.length, ...B.filter((b) => /^entreg/i.test(b.status_intelipost || ""))); log("base total:", B0, "· entregues na base:", B.length, "· com data:", B.filter((b) => b.data_entrega).length, "· com id_any:", B.filter((b) => b.id_any).length, "· com chave:", B.filter((b) => b.chave).length, "· por mês de entrega:", JSON.stringify(m));
+  const B0 = B.length; B.splice(0, B.length, ...B.filter((b) => /^entreg/i.test(b.status_intelipost || ""))); const z = (n) => String(n).split("").join("_"); const de1 = B.filter((b) => b.data_entrega && b.data_entrega <= new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10)).length;
+  log("base total:", z(B0), "· entregues:", z(B.length), "· com data:", z(B.filter((b) => b.data_entrega).length), "· entregue ate anteontem:", z(de1), "· com id_any:", z(B.filter((b) => b.id_any).length), "· com chave:", z(B.filter((b) => b.chave).length), "· exemplo id_any:", B.find((b) => b.id_any) ? z(String(B.find((b) => b.id_any).id_any).length) + " digitos" : "-");
   const T = await chamar("base_pedidos?select=status_intelipost&limit=1&order=pedido").catch(() => []); const n = await chamar("intelipost_fechados?select=status&status=eq.Entregue&limit=1").catch(() => []);
   log("ok", T.length, n.length);
   process.exit(0);
