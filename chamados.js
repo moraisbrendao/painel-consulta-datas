@@ -113,13 +113,13 @@
         transportadora: x.transportadora, obs: x.ultimo_evento + (x.data_evento ? " · " + x.data_evento.split("-").reverse().join("/") : ""), em: x.data_evento ? x.data_evento + "T12:00:00" : x.consultado_em, fonte: "Rastreio" }));
       (ip.data || []).forEach((x) => I.push({ id: "i:" + x.pedido + ":" + (x.micro_status || "").slice(0, 30), pedido: x.pedido, nf: x.nf, transportadora: x.transportadora, obs: "Intelipost: " + x.micro_status,
         em: x.ultima_atualizacao || new Date().toISOString(), fonte: "Intelipost" }));
-      const peds = [...new Set(I.map((x) => x.pedido))], fech = new Set();
+      const peds = [...new Set(I.map((x) => x.pedido))], fech = new Set(), linkIP = new Map();
       for (let i = 0; i < peds.length; i += 300) {
         const parte = peds.slice(i, i + 300);
-        const [f, b] = await Promise.all([sb.from("intelipost_fechados").select("pedido").in("pedido", parte), sb.from("base_pedidos").select("pedido,status_intelipost").in("pedido", parte)]);
-        (f.data || []).forEach((r) => fech.add(r.pedido)); (b.data || []).forEach((r) => { if (/\bentregue\b|cancelad/i.test(r.status_intelipost || "")) fech.add(r.pedido); });
+        const [f, b] = await Promise.all([sb.from("intelipost_fechados").select("pedido").in("pedido", parte), sb.from("base_pedidos").select("pedido,status_intelipost,link_rastreio").in("pedido", parte)]);
+        (f.data || []).forEach((r) => fech.add(r.pedido)); (b.data || []).forEach((r) => { if (/^https?:\/\//i.test(r.link_rastreio || "")) linkIP.set(r.pedido, r.link_rastreio); if (/\bentregue\b|cancelad/i.test(r.status_intelipost || "")) fech.add(r.pedido); });
       }
-      itens = I.filter((x) => !fech.has(x.pedido)).map((x) => ({ ...x, tipo: tipo(x) }));
+      itens = I.filter((x) => !fech.has(x.pedido)).map((x) => ({ ...x, tipo: tipo(x), linkIP: linkIP.get(x.pedido) || "" }));
       await cruzarRepo(sb);
       badge();
       const sel = $("ch-tp"); if (!sel) { carregando = false; return; } const tps = [...new Set(itens.map((x) => x.transportadora || "—"))].sort();
@@ -244,7 +244,7 @@
 
   // Brenda 17/12: links do ticket de reposição, da Intelipost e do rastreio (SSW/Jadlog… pelo mesmo "Ver rastreio" do Preventivo)
   const links = (x) => `<div class="ch-links">${x.repo && x.repo.ticket ? `<a href="https://appv2.360multi.com/tickets/${encodeURIComponent(x.repo.ticket)}" target="_blank" rel="noopener">🎫 Ticket ${esc(x.repo.ticket)} ↗</a>` : ""}
-    ${x.pedido ? `<a href="https://secure.intelipost.com.br/ng#/order-number/${encodeURIComponent(x.pedido)}/" target="_blank" rel="noopener">Intelipost ↗</a>` : ""}
+    ${x.linkIP ? `<a href="${esc(x.linkIP)}" target="_blank" rel="noopener noreferrer" title="Rastreio da Intelipost">Rastreio Intelipost ↗</a>` : ""}
     ${x.nf ? `<button type="button" data-ch-ssw="${esc(x.nf)}" data-transp="${esc(x.transportadora || "")}" data-pedido="${esc(x.pedido || "")}">Rastreio SSW ↗</button>` : ""}</div>`;
   function cartao(x, ok) { const d = idade(x), hs = obsDe(x.id);
     return `<article class="ch-card${ok ? " feito" : ""}" style="--c:${COR[x.tipo]}">
