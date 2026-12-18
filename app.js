@@ -1786,7 +1786,10 @@ ${extra}
   const CZ = { transp: (r) => r.transp || "(sem transportadora)", uf: (r) => r.uf || "(sem UF)", cid: (r) => r.cidade || "(sem cidade)", can: (r) => r.canal || "(sem canal)" };
   const CZ_NOME = { transp: "Transportadora", uf: "UF", cid: "Cidade", can: "Canal" };
   const gCruz = { transp: null, uf: null, cid: null, can: null };
-  const czPassa = (r, menos) => Object.keys(CZ).every((d) => d === menos || gCruz[d] === null || CZ[d](r) === gCruz[d]);
+  // Brenda 18/12: UF, cidade e canal aceitam vários (Set); transportadora continua uma só
+  const czTem = (d, k) => gCruz[d] instanceof Set ? gCruz[d].has(k) : gCruz[d] === k;
+  const czVals = (d) => gCruz[d] === null ? [] : gCruz[d] instanceof Set ? [...gCruz[d]] : [gCruz[d]];
+  const czPassa = (r, menos) => Object.keys(CZ).every((d) => d === menos || gCruz[d] === null || czTem(d, CZ[d](r)));
   function czAgrupa(L, d) {
     const m = new Map();
     L.forEach((r) => { const k = CZ[d](r), x = m.get(k) || { k, q: 0, a: 0, pa: 0, ta: 0 }; x.q++; if (r._atraso) x.a++; if (r.trocas) { x.pa++; x.ta += r.trocas; } m.set(k, x); });
@@ -1799,7 +1802,7 @@ ${extra}
   function desenharCruz() {
     const meta = Math.min(100, Math.max(50, parseFloat($("g-meta").value) || 97)) / 100;
     const AB = gFiltradosCache.filter((r) => !r._fechado);
-    const linha = (d, x) => `<tr class="clicavel ${gCruz[d] === x.k ? "sel" : ""}" data-czd="${d}" data-czk="${esc(x.k)}"><td><button class="link cz-abre" data-czabre title="Abrir os pedidos">${esc(x.k)} ↗</button></td>`;
+    const linha = (d, x) => `<tr class="clicavel ${czTem(d, x.k) ? "sel" : ""}" data-czd="${d}" data-czk="${esc(x.k)}"><td><button class="link cz-abre" data-czabre title="Abrir os pedidos">${esc(x.k)} ↗</button></td>`;
     const nums = (x) => `<td class="num neutro">${fmt(x.q)}</td><td class="num">${fmt(x.a)}</td><td class="num">${czIfa(x)}</td><td class="num">${x.pa ? fmt(x.pa) : ""}</td><td class="num">${fmt(x.ta)}</td>`;
     // transportadora: Performance primeiro (como era)
     // Brenda 18/12: com transportadora escolhida, o quadro mostra só ela
@@ -1817,22 +1820,25 @@ ${extra}
       st.innerHTML = `<option value="">Todas as transportadoras</option>` + ks.map((k) => `<option${k === gCruz.transp ? " selected" : ""}>${esc(k)}</option>`).join(""); }
     const sel = Object.keys(CZ).filter((d) => gCruz[d] !== null);
     $("g-cruz-sel").hidden = $("g-cruz-limpar").hidden = !sel.length;
-    $("g-cruz-sel").innerHTML = sel.map((d) => `<span class="chip-sel">${CZ_NOME[d]}: <b>${esc(gCruz[d])}</b> <button class="link" data-czx="${d}" title="Tirar">✕</button></span>`).join("");
+    $("g-cruz-sel").innerHTML = sel.flatMap((d) => czVals(d).map((v) => `<span class="chip-sel">${CZ_NOME[d]}: <b>${esc(v)}</b> <button class="link" data-czx="${d}" data-czv="${esc(v)}" title="Tirar">✕</button></span>`)).join("");
   }
   // clicar na linha só filtra; o nome (link ↗) abre a janela com os pedidos (Brenda 26/11)
   function czMudou(abrir) {
     desenharCruz();
     const sel = Object.keys(CZ).filter((d) => gCruz[d] !== null);
     if (!sel.length) { gSelecao = null; gPagina = 1; desenharGLista(false); return; }
-    gSelecao = { titulo: `Pedidos em aberto · ${sel.map((d) => gCruz[d]).join(" · ")}`, filtro: (L) => L.filter((r) => !r._fechado && czPassa(r, null)) };
+    gSelecao = { titulo: `Pedidos em aberto · ${sel.map((d) => czVals(d).join(", ")).join(" · ")}`, filtro: (L) => L.filter((r) => !r._fechado && czPassa(r, null)) };
     gPagina = 1; desenharGLista(!!abrir);
   }
   $("g-cruz-cartao").addEventListener("click", (e) => {
-    const x = e.target.closest("[data-czx]"); if (x) { gCruz[x.dataset.czx] = null; return czMudou(); }
+    const x = e.target.closest("[data-czx]"); if (x) { const d = x.dataset.czx;
+      if (gCruz[d] instanceof Set) { gCruz[d].delete(x.dataset.czv); if (!gCruz[d].size) gCruz[d] = null; } else gCruz[d] = null; return czMudou(); }
     const tr = e.target.closest("tr[data-czd]"); if (!tr) return;
     const d = tr.dataset.czd, k = tr.dataset.czk, abrir = !!e.target.closest("[data-czabre]");
-    gCruz[d] = abrir ? k : gCruz[d] === k ? null : k;
-    if (d === "uf" && gCruz.cid !== null && gCruz.uf !== null && !gFiltradosCache.some((r) => !r._fechado && CZ.uf(r) === gCruz.uf && CZ.cid(r) === gCruz.cid)) gCruz.cid = null;   // cidade de outra UF
+    if (d === "transp") gCruz[d] = abrir ? k : gCruz[d] === k ? null : k;
+    else { const S = gCruz[d] instanceof Set ? gCruz[d] : new Set(czVals(d)); if (abrir) S.add(k); else S.has(k) ? S.delete(k) : S.add(k); gCruz[d] = S.size ? S : null; }
+    if (d === "uf" && gCruz.cid !== null && gCruz.uf !== null) {   // tira cidade que não é das UFs escolhidas
+      const S = new Set(czVals("cid").filter((c) => gFiltradosCache.some((r) => !r._fechado && czTem("uf", CZ.uf(r)) && CZ.cid(r) === c))); gCruz.cid = S.size ? S : null; }
     czMudou(abrir);
   });
   $("g-cruz-tp").addEventListener("change", (e) => { gCruz.transp = e.target.value || null; czMudou(); });
@@ -1860,7 +1866,7 @@ ${extra}
     const cv = document.createElement("canvas"); cv.width = W * esc2; cv.height = H * esc2; const c = cv.getContext("2d"); c.scale(esc2, esc2);
     c.fillStyle = "#fff"; c.fillRect(0, 0, W, H);
     c.fillStyle = "#0d2240"; c.font = "700 22px Arial, sans-serif"; c.fillText(`Atrasos em aberto · ${tp}`, pad, pad + 22);
-    const filtros = Object.keys(gCruz).filter((d) => d !== "transp" && gCruz[d] !== null).map((d) => `${CZ_NOME[d]}: ${gCruz[d]}`).join(" · ");
+    const filtros = Object.keys(gCruz).filter((d) => d !== "transp" && gCruz[d] !== null).map((d) => `${CZ_NOME[d]}: ${czVals(d).join(", ")}`).join(" · ");
     c.fillStyle = "#6b7280"; c.font = "13px Arial, sans-serif"; c.fillText(`E-loggia · Multimóveis · ${new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}${filtros ? " · " + filtros : ""}`, pad, pad + 44);
     if (T) { const v = T.c; c.font = "15px Arial, sans-serif"; let x = pad; const peca = (rot, val, cor) => { c.fillStyle = "#1f2937"; c.fillText(rot, x, pad + 74); x += c.measureText(rot).width + 4;
         c.font = "700 15px Arial, sans-serif"; c.fillStyle = cor || "#1f2937"; c.fillText(val, x, pad + 74); x += c.measureText(val).width + 22; c.font = "15px Arial, sans-serif"; };
