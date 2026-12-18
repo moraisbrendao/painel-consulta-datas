@@ -84,7 +84,7 @@
       "A ligação entre os arquivos é pelo ID Anymarket da base; se faltar, pela chave da NF ou pelo código do pedido no marketplace."
     ], "O arquivo não é gravado no banco e os dados do cliente (nome, CPF, endereço) não são lidos. A Intelipost vem da base do E-loggia: suba a base do dia antes de comparar."],
     ["cepna", "Cidade não atendida", "Menu 📍 Cidade não atendida: mostra os pedidos faturados para uma transportadora que não atende o CEP de entrega, conferindo nas tabelas de frete.", "Quando chegar tabela de frete nova e depois de subir a base do dia.", [
-      "Clique em <b>⇪ Subir tabela de frete</b> e escolha uma ou várias tabelas (uma por transportadora). Para cada arquivo, escolha de qual transportadora é e clique <b>Salvar</b>. A tabela fica guardada para todos até alguém subir outra da mesma transportadora.",
+      "No quadro <b>Tabelas de frete por transportadora</b>, clique em <b>⇪ Inserir tabela</b> ao lado da transportadora e escolha o arquivo dela (ou use <b>⇪ Subir várias tabelas</b> e escolha a transportadora de cada arquivo). A tabela fica guardada para todos até alguém subir outra da mesma transportadora.",
       "A transportadora do pedido é a do <b>redespacho</b> do Promob quando houver; senão, a <b>Transportadora Promob</b>.",
       "Card <b>CEP fora da tabela</b> = o CEP de entrega não está em nenhuma faixa da tabela da transportadora faturada. <b>Sem tabela</b> = falta subir a tabela daquela transportadora.",
       "Os quadros por transportadora e por cidade filtram a lista; <b>⬇ Excel</b> baixa a lista filtrada."

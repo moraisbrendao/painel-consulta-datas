@@ -77,20 +77,25 @@
       <div class="titulo-pagina com-acoes"><div><h1>Cidade não atendida</h1>
         <p class="sub">Pedidos faturados para uma transportadora que <b>não atende o CEP</b> de entrega pela tabela de frete dela. A transportadora do pedido é a do <b>redespacho</b> do Promob quando houver, senão a <b>Transportadora Promob</b>.</p>
         <p id="cn-info" class="info-base">Carregando…</p></div>
-        <div class="acoes-robo"><label class="btn amarelo">⇪ Subir tabela de frete<input id="cn-arq" type="file" accept=".xlsx,.xlsm,.xls,.csv" multiple hidden></label>
+        <div class="acoes-robo"><label class="btn amarelo">⇪ Subir várias tabelas<input id="cn-arq" type="file" accept=".xlsx,.xlsm,.xls,.csv" multiple hidden></label>
           <button id="cn-xl" class="btn contorno" type="button">⬇ Excel</button></div></div>
       <section class="cartao" id="cn-pend" hidden></section>
+      <section class="cartao"><h2>Tabelas de frete por transportadora</h2><p class="sub">Clique em <b>⇪ Inserir tabela</b> ao lado da transportadora e escolha o arquivo dela. Para trocar, é só inserir de novo.</p><div class="tabela-wrap" style="max-height:460px"><table class="tabela-pedidos" id="cn-tabs"></table></div></section>
       <section class="kpis" id="cn-cards"></section>
       <div class="dp-grid">
         <section class="cartao"><h2>Por transportadora</h2><div class="tabela-wrap" style="max-height:440px"><table class="tabela-pedidos" id="cn-tptab"></table></div></section>
         <section class="cartao"><h2>Cidades fora da tabela</h2><div class="tabela-wrap" style="max-height:440px"><table class="tabela-pedidos" id="cn-cid"></table></div></section></div>
       <section class="cartao"><h2 id="cn-titulo">Pedidos</h2><div class="tabela-wrap" style="max-height:640px"><table class="tabela-pedidos" id="cn-lista"></table></div><p id="cn-vazio" class="vazio" hidden>Nada aqui.</p></section>
-      <section class="cartao"><h2>Tabelas de frete carregadas</h2><p class="sub">Para trocar a tabela de uma transportadora, é só subir a nova e escolher a mesma transportadora.</p><div class="tabela-wrap"><table class="tabela-pedidos" id="cn-tabs"></table></div></section>`;
+`;
     $("cn-arq").addEventListener("change", (e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) subir(fs); });
     $("cn-busca").addEventListener("input", (e) => { busca = e.target.value.trim().toLowerCase(); desenhar(); });
     $("cn-tp").addEventListener("change", (e) => { fTp = e.target.value; desenhar(); });
     $("cn-st").addEventListener("change", (e) => { fSt = e.target.value; desenhar(); });
     $("cn-xl").addEventListener("click", excel);
+    pag.addEventListener("change", async (e) => { const inp = e.target.closest("[data-cn-up]"); if (!inp) return; const f = inp.files[0], nome = inp.dataset.cnUp; inp.value = ""; if (!f) return;
+      try { const r = lerFaixas(XLSX.read(await f.arrayBuffer(), { type: "array" }));
+        if (!r) return toast(`Não achei faixas de CEP em "${f.name}". Me mande esse arquivo no chat para eu ajustar a leitura.`, true);
+        if (await gravar({ arquivo: f.name, ...r, transp: nome })) { calcular(); desenhar(); } } catch (err) { toast(`Não consegui ler "${f.name}": ${err.message || err}`, true); } });
     pag.addEventListener("click", (e) => {
       const c = e.target.closest("[data-cn]"); if (c) { card = c.dataset.cn; desenhar(); return; }
       const t = e.target.closest("[data-cn-tp]"); if (t) { fTp = fTp === t.dataset.cnTp ? "" : t.dataset.cnTp; $("cn-tp").value = fTp; if (t.dataset.cnCard) card = t.dataset.cnCard; desenhar(); $("cn-lista").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
@@ -215,11 +220,15 @@
       + F.slice(0, 1500).map((x) => `<tr><td>${esc(x.pedido)}</td><td>${esc(x.nf)}</td><td>${esc(x.canal)}</td><td>${esc(x.tpU)}${x.red ? "<br><small>redespacho</small>" : x.tpOrig ? "<br><small>sem Promob: Intelipost</small>" : ""}</td>
         <td>${esc(x.uf)}</td><td>${esc(x.cidade)}</td><td>${x.c ? cepFmt(x.c) : esc(x.cep || "")}</td><td>${esc(x.status_intelipost)}</td><td>${esc(br(x.fat))}</td><td>${esc(SITN[x.sit])}</td></tr>`).join("") + "</tbody>";
     $("cn-vazio").hidden = F.length > 0; lista = F;
-    $("cn-tabs").innerHTML = `<thead><tr><th>Transportadora</th><th>Arquivo</th><th>Faixas de CEP</th><th>Enviada</th><th></th></tr></thead><tbody>`
-      + ([...TABS].sort((a, b) => a.transp.localeCompare(b.transp)).map((t) => `<tr><td><b>${esc(t.transp)}</b></td><td>${esc(t.arquivo || "")}${t.aba ? `<br><small>aba ${esc(t.aba)}</small>` : ""}</td>
-        <td>${fmt((t.faixas || []).length)}${t.faixas && t.faixas.length ? `<br><small>${cepFmt(t.faixas[0][0])} a ${cepFmt(t.faixas[t.faixas.length - 1][1])}</small>` : ""}</td>
-        <td>${t.enviado_em ? new Date(t.enviado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : ""}${t.enviado_por ? `<br><small>${esc(String(t.enviado_por).split("@")[0])}</small>` : ""}</td>
-        <td><button class="btn contorno" type="button" data-cn-apagar="${esc(t.transp)}">🗑 Apagar</button></td></tr>`).join("") || `<tr><td colspan="5" class="vazio">Nenhuma tabela ainda. Use ⇪ Subir tabela de frete.</td></tr>`) + "</tbody>";
+    const PT = new Map(); LIN.forEach((x) => { if (x.tp) { const k = K(x.tp); PT.set(k, PT.get(k) || { nome: x.tpU, n: 0 }); PT.get(k).n++; } });
+    TABS.forEach((t) => { if (!PT.has(K(t.transp))) PT.set(K(t.transp), { nome: t.transp, n: 0 }); });
+    const TAB = new Map(TABS.map((t) => [K(t.transp), t]));
+    $("cn-tabs").innerHTML = `<thead><tr><th>Transportadora</th><th>Pedidos na base</th><th>Tabela de frete</th><th>Faixas de CEP</th><th>Enviada</th><th></th></tr></thead><tbody>`
+      + [...PT].sort((a, b) => (!!TAB.get(a[0]) - !!TAB.get(b[0])) || b[1].n - a[1].n).map(([k, p]) => { const t = TAB.get(k);
+        return `<tr><td><b>${esc(p.nome)}</b></td><td>${fmt(p.n)}</td><td>${t ? "✓ " + esc(t.arquivo || "") : '<span style="color:#b7791f">falta inserir</span>'}</td>
+        <td>${t ? fmt((t.faixas || []).length) + (t.faixas && t.faixas.length ? `<br><small>${cepFmt(t.faixas[0][0])} a ${cepFmt(t.faixas[t.faixas.length - 1][1])}</small>` : "") : ""}</td>
+        <td>${t && t.enviado_em ? new Date(t.enviado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) + (t.enviado_por ? `<br><small>${esc(String(t.enviado_por).split("@")[0])}</small>` : "") : ""}</td>
+        <td style="white-space:nowrap"><label class="btn ${t ? "contorno" : "amarelo"}">⇪ ${t ? "Trocar tabela" : "Inserir tabela"}<input type="file" accept=".xlsx,.xlsm,.xls,.csv" data-cn-up="${esc(t ? t.transp : p.nome)}" hidden></label>${t ? ` <button class="btn contorno" type="button" data-cn-apagar="${esc(t.transp)}">🗑</button>` : ""}</td></tr>`; }).join("") + "</tbody>";
   }
   function excel() {
     if (!lista.length) return toast("Nada para exportar.", true);
