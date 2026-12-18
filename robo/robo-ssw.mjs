@@ -1200,7 +1200,13 @@ if (MODO === "diag-cepna") {   // tabelas de frete da aba Cidade não atendida: 
   for (const t of T) { const F = t.faixas || []; log(`== ${t.transp} · arquivo ${t.arquivo} · aba ${t.aba} · linhas ${t.linhas} · faixas ${F.length} · ${t.enviado_em}`);
     const pre = {}; F.forEach(([a, b]) => { for (let p = Math.floor(a / 1e6); p <= Math.floor(b / 1e6); p++) pre[p] = (pre[p] || 0) + (Math.min(b, p * 1e6 + 999999) - Math.max(a, p * 1e6) + 1); });
     log("  cobertura por prefixo de 2 dígitos (% do prefixo):", Object.entries(pre).map(([p, n]) => `${String(p).padStart(2, "0")}:${Math.round(n / 1e4)}%`).join(" "));
-    F.slice(0, 60).forEach(([a, b]) => log("  ", c(a), "a", c(b))); if (F.length > 60) log("   … +", F.length - 60); }
+    if (!process.env.TRANSP) { F.slice(0, 60).forEach(([a, b]) => log("  ", c(a), "a", c(b))); if (F.length > 60) log("   … +", F.length - 60); } }
+  // nomes da transportadora como vêm no Promob (só das transportadoras com tabela), com UF de entrega
+  const re = new RegExp(process.env.TRANSP || "DOMINALOG|FLOG|ACEVILLE|ATUAL|IDH|FORMATO|BENTO|RAPIDO", "i"), G = {};
+  for (let ult = ""; ; ) { const L = await chamar(`base_pedidos?select=pedido,uf,status_intelipost,tp:extra->>transp_promob,rd:extra->>redespacho&order=pedido&limit=1000${ult ? "&pedido=gt." + encodeURIComponent(ult) : ""}`).catch((e) => { log("erro base:", String(e.message || e).slice(0, 150)); return []; });
+    L.forEach((x) => { if (/ENTREG|CANCEL|DEVOL/i.test(x.status_intelipost || "")) return; const rd = x.rd && !/^(n[aã]o informado|-+|0)$/i.test(x.rd.trim()); const n = (rd ? "RD " + x.rd : "TP " + (x.tp || "")).trim(); if (!re.test(n)) return; G[n] = G[n] || {}; G[n][x.uf || "?"] = (G[n][x.uf || "?"] || 0) + 1; });
+    if (L.length < 1000) break; ult = L[L.length - 1].pedido; }
+  Object.entries(G).sort().forEach(([n, u]) => log("nome:", n, "·", Object.entries(u).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + " " + v).join(", ")));
 }
 if (MODO === "diag-lote4") {   // testa a leitura do lote: só contagens e estrutura mascarada da 1ª linha
   await entrarSupabase(); await carregarSenhasDB();
