@@ -2312,3 +2312,4 @@ body.rep-claro #rp-chamados .ch-bi { --ch-bg: #f3f4f7; --ch-pn: #fff; --ch-pn2: 
 #db-plan tr.sel td { background: #fff6d6; }
 #db-plan #dp-lista td { vertical-align: top; }
 #db-plan .dp-sub { margin: 14px 0 6px; font-size: 15px; } #db-plan .dp-sub small { font-weight: 400; color: #667085; font-size: 12px; }
+.tabela-cruz td.num.ok { color: var(--verde); } .tabela-cruz td.num.ruim { color: var(--vermelho); }

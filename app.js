@@ -1794,7 +1794,7 @@ ${extra}
   }
   // IFA = índice de frequência de atraso: a cada 100 pedidos, quantos atrasam (Brenda 25/11; quanto menor, melhor)
   const czIfa = (x) => (x.q ? ((x.a / x.q) * 100).toFixed(2).replace(".", ",") : "—");
-  function czPerf(x, meta) { const pf = x.q ? 1 - x.a / x.q : 1, ok = pf >= meta; return `<td class="num ${ok ? "ok" : "ruim"}">${ok ? "●" : "↘"} ${(pf * 100).toFixed(2).replace(".", ",")}%</td>`; }
+  function czPerf(x, meta) { const pf = x.q ? 1 - x.a / x.q : 1, ok = pf >= meta || pf > 0.95; /* Brenda 18/12: acima de 95% fica verde */ return `<td class="num ${ok ? "ok" : "ruim"}">${ok ? "●" : "↘"} ${(pf * 100).toFixed(2).replace(".", ",")}%</td>`; }
   function czTotal(xs) { return xs.reduce((t, x) => ({ q: t.q + x.q, a: t.a + x.a, pa: t.pa + x.pa, ta: t.ta + x.ta }), { q: 0, a: 0, pa: 0, ta: 0 }); }
   function desenharCruz() {
     const meta = Math.min(100, Math.max(50, parseFloat($("g-meta").value) || 97)) / 100;
