@@ -45,7 +45,7 @@
   const ddmm = (d) => d.slice(8, 10) + "/" + d.slice(5, 7);
   // Brenda 17/12: o id do Rastreio/Intelipost muda quando muda o evento → a anotação também vale pelo pedido + fonte
   const evDe = (id, acoes) => { const x = typeof id === "object" ? id : itens.find((i) => String(i.id) === String(id)), k = String(x ? x.id : id);
-    return H.filter((h) => acoes.includes(h.acao) && (h.caso === k || (x && x.fonte !== "Link" && h.pedido && h.pedido === x.pedido && (h.fonte || "") === (x.fonte || "")))); };
+    return H.filter((h) => acoes.includes(h.acao) && (h.caso === k || (x && x.ids && x.ids.includes(h.caso)) || (x && x.fonte !== "Link" && h.pedido && h.pedido === x.pedido && (h.fonte || "") === (x.fonte || "")))); };
   const obsDe = (id) => evDe(id, ["obs"]);
   // Brenda 17/12: "rastreio não mudou" → volta para Novos mas as anotações ficam; nova anotação (ou 🛠) depois disso = em tratativa de novo
   const emTrat = (x) => { const n = evDe(x, ["novo"])[0], ult = n ? n.em : ""; return evDe(x, ["obs", "trat"]).some((h) => h.em > ult) || (!!x.repo && !n); };
@@ -161,6 +161,13 @@
         (bd || []).forEach((r) => { if (/^https?:\/\//i.test(r.link_rastreio || "")) linkIP.set(r.pedido, r.link_rastreio); if (r.id_any) anyP.set(r.pedido, String(r.id_any).replace(/\.0+$/, "")); if (/\bentregue\b|cancelad/i.test(r.status_intelipost || "")) fech.add(r.pedido); });
       }
       itens = I.map((x) => ({ ...x, fechou: fech.has(x.pedido), tipo: tipo(x), linkIP: linkIP.get(x.pedido) || "", idAny: anyP.get(x.pedido) || "" }));
+      // Brenda 18/12: mesma NF/pedido e mesmo tipo (respostas repetidas do link, rastreio + link…) vira um cartão só
+      { const G = new Map(), ultH = new Map(); H.forEach((h) => { if (!ultH.has(h.caso)) ultH.set(h.caso, h.em); });   // H vem do mais novo para o mais antigo
+        itens.forEach((x) => { const k = (String(x.pedido || "").trim() || String(x.nf || "").trim()) + "|" + x.tipo; if (!G.has(k)) G.set(k, []); G.get(k).push(x); });
+        itens = [...G.values()].map((L) => { if (L.length === 1) return L[0];
+          const rep = [...L].sort((a, b) => String(ultH.get(String(b.id)) || "").localeCompare(String(ultH.get(String(a.id)) || "")) || String(b.em || "").localeCompare(String(a.em || "")))[0];
+          const obs = [...new Set(L.map((x) => String(x.obs || "").trim()).filter(Boolean))].join(" · ");
+          return { ...rep, obs, ids: L.map((x) => String(x.id)), fontes: [...new Set(L.map((x) => x.fonte))], em: L.map((x) => x.em).sort()[0], saiu: L.every((x) => x.saiu) }; }); }
       await cruzarRepo(sb);
       badge();
       const sel = $("ch-tp"); if (!sel) { carregando = false; return; } const tps = [...new Set(itens.map((x) => x.transportadora || "—"))].sort();
@@ -246,7 +253,7 @@
     if (vista === "quadro") desenharBoard(novos, trat, feitos);
     const L = card === "todos" ? base : card === "ok" ? feitos : card === "trat" ? trat : card === "tk" ? comTk : pend;
     if (vista === "lista") $("ch-tab").querySelector("tbody").innerHTML = L.map((x) => { const o = ok(x), d = idade(x);
-      return `<tr${o ? ' style="opacity:.6"' : ""}><td>${esc(quando(x.em))}</td><td><span class="ch-age ${corIdade(d)}">${d}d</span></td><td><span class="ch-src">${esc(x.fonte || "Link")}</span></td><td><b style="color:${COR[x.tipo]}">${esc(x.tipo)}</b></td><td>${esc(x.transportadora || "—")}</td><td>${esc(x.nf || "—")}</td><td>${esc(x.pedido)}</td><td>${esc(x.sku || "")}</td>
+      return `<tr${o ? ' style="opacity:.6"' : ""}><td>${esc(quando(x.em))}</td><td><span class="ch-age ${corIdade(d)}">${d}d</span></td><td><span class="ch-src">${esc((x.fontes || [x.fonte || "Link"]).join(" + "))}</span></td><td><b style="color:${COR[x.tipo]}">${esc(x.tipo)}</b></td><td>${esc(x.transportadora || "—")}</td><td>${esc(x.nf || "—")}</td><td>${esc(x.pedido)}</td><td>${esc(x.sku || "")}</td>
         <td style="white-space:pre-wrap;max-width:420px">${esc(x.obs || "")}</td>
         <td>${tkChip(x)}${links(x)}</td>
         <td>${o ? `<button type="button" class="ch-btn" data-ch-trat="${esc(x.id)}">🛠 Voltar p/ tratativa</button> ` : ""}<button type="button" class="ch-btn${o ? "" : " ok"}" data-ch-ver="${esc(x.id)}">${o ? "↩ Voltar" : "✓ Verificado"}</button></td>
@@ -309,7 +316,7 @@
     ${x.nf ? `<button type="button" data-ch-ssw="${esc(x.nf)}" data-transp="${esc(x.transportadora || "")}" data-pedido="${esc(x.pedido || "")}">Rastreio SSW ↗</button>` : ""}</div>`;
   function cartao(x, ok) { const d = idade(x), hs = obsDe(x), tr = !ok && emTrat(x), hv = ok ? evDe(x, ["verificado", "finalizado"])[0] : null, X = esc(String(x.id));
     return `<article class="ch-card${ok ? " feito" : ""}" style="--c:${COR[x.tipo]}">
-      <div class="ch-c-h"><span class="ch-tag">${ICO[x.tipo]} ${esc(x.tipo)}</span><span class="ch-src">${esc(x.fonte || "Link")}</span><span class="ch-age ${corIdade(d)}" title="${esc(quando(x.em))}">${d}d</span></div>
+      <div class="ch-c-h"><span class="ch-tag">${ICO[x.tipo]} ${esc(x.tipo)}</span><span class="ch-src">${esc((x.fontes || [x.fonte || "Link"]).join(" + "))}</span><span class="ch-age ${corIdade(d)}" title="${esc(quando(x.em))}">${d}d</span></div>
       <div class="ch-c-t">${esc(x.transportadora || "—")}</div>
       <div class="ch-c-id">NF <b>${esc(x.nf || "—")}</b> · Pedido <b>${esc(x.pedido)}</b>${x.sku ? ` · SKU ${esc(x.sku)}` : ""}</div>
       <p class="ch-c-o" title="${esc(x.obs || "")}">${esc(x.obs || "")}</p>
