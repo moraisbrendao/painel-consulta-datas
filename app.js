@@ -1802,9 +1802,10 @@ ${extra}
     const linha = (d, x) => `<tr class="clicavel ${gCruz[d] === x.k ? "sel" : ""}" data-czd="${d}" data-czk="${esc(x.k)}"><td><button class="link cz-abre" data-czabre title="Abrir os pedidos">${esc(x.k)} ↗</button></td>`;
     const nums = (x) => `<td class="num neutro">${fmt(x.q)}</td><td class="num">${fmt(x.a)}</td><td class="num">${czIfa(x)}</td><td class="num">${x.pa ? fmt(x.pa) : ""}</td><td class="num">${fmt(x.ta)}</td>`;
     // transportadora: Performance primeiro (como era)
-    const T = czAgrupa(AB.filter((r) => czPassa(r, "transp")), "transp"), tt = czTotal(T);
-    $("g-perf-linhas").innerHTML = T.map((x) => linha("transp", x) + czPerf(x, meta) + nums(x) + "</tr>").join("")
-      + (T.length ? `<tr class="tot-linha"><td>Total</td>${czPerf(tt, meta)}${nums(tt)}</tr>` : "");
+    // Brenda 18/12: com transportadora escolhida, o quadro mostra só ela
+    const T = czAgrupa(AB.filter((r) => czPassa(r, "transp")), "transp"), TV = gCruz.transp ? T.filter((x) => x.k === gCruz.transp) : T, tt = czTotal(TV);
+    $("g-perf-linhas").innerHTML = TV.map((x) => linha("transp", x) + czPerf(x, meta) + nums(x) + "</tr>").join("")
+      + (TV.length ? `<tr class="tot-linha"><td>Total</td>${czPerf(tt, meta)}${nums(tt)}</tr>` : "");
     [["uf", "g-cz-uf"], ["cid", "g-cz-cid"], ["can", "g-cz-can"]].forEach(([d, id]) => {
       const X = czAgrupa(AB.filter((r) => czPassa(r, d)), d), t = czTotal(X);
       // Brenda 18/12: sem colunas de alteração; Performance colada no Atrasado
