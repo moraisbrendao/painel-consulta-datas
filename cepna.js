@@ -29,7 +29,8 @@
     return null;
   }
   const juntar = (F) => { F.sort((a, b) => a[0] - b[0]); const out = []; for (const [i, f] of F) { const u = out[out.length - 1]; if (u && i <= u[1] + 1) u[1] = Math.max(u[1], f); else out.push([i, f]); } return out; };
-  function dentro(faixas, c) { let lo = 0, hi = faixas.length - 1; while (lo <= hi) { const m = (lo + hi) >> 1, f = faixas[m]; if (c < f[0]) hi = m - 1; else if (c > f[1]) lo = m + 1; else return true; } return false; }
+  const dentro = (faixas, c) => dentro1(faixas, c) || (c % 1000 === 0 && dentro1(faixas, c + 1));   // tabelas que começam em xxxxx-001 também valem para xxxxx-000
+  function dentro1(faixas, c) { let lo = 0, hi = faixas.length - 1; while (lo <= hi) { const m = (lo + hi) >> 1, f = faixas[m]; if (c < f[0]) hi = m - 1; else if (c > f[1]) lo = m + 1; else return true; } return false; }
 
   // lê as faixas de CEP de uma tabela de frete em qualquer formato (cabeçalho "CEP inicial/final", "CEP de/até", "Faixa", ou só colunas de CEP)
   function lerFaixas(wb) {
@@ -91,10 +92,10 @@
     $("cn-busca").addEventListener("input", (e) => { busca = e.target.value.trim().toLowerCase(); desenhar(); });
     $("cn-tp").addEventListener("change", (e) => { fTp = e.target.value; desenhar(); });
     $("cn-xl").addEventListener("click", excel);
-    pag.addEventListener("change", async (e) => { const inp = e.target.closest("[data-cn-up]"); if (!inp) return; const f = inp.files[0], nome = inp.dataset.cnUp; inp.value = ""; if (!f) return;
+    pag.addEventListener("change", async (e) => { const inp = e.target.closest("[data-cn-up]"); if (!inp) return; const f = inp.files[0], nome = inp.dataset.cnUp, somar = inp.hasAttribute("data-cn-somar"); inp.value = ""; if (!f) return;
       try { const r = lerFaixas(XLSX.read(await f.arrayBuffer(), { type: "array" }));
         if (!r) return toast(`Não achei faixas de CEP em "${f.name}". Me mande esse arquivo no chat para eu ajustar a leitura.`, true);
-        if (await gravar({ arquivo: f.name, ...r, transp: nome })) { calcular(); desenhar(); } } catch (err) { toast(`Não consegui ler "${f.name}": ${err.message || err}`, true); } });
+        if (await gravar({ arquivo: f.name, ...r, transp: nome }, somar)) { calcular(); desenhar(); } } catch (err) { toast(`Não consegui ler "${f.name}": ${err.message || err}`, true); } });
     pag.addEventListener("click", (e) => {
       const c = e.target.closest("[data-cn]"); if (c) { card = c.dataset.cn; desenhar(); return; }
       const t = e.target.closest("[data-cn-tp]"); if (t) { fTp = fTp === t.dataset.cnTp ? "" : t.dataset.cnTp; $("cn-tp").value = fTp; if (t.dataset.cnCard) card = t.dataset.cnCard; desenhar(); $("cn-lista").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
@@ -139,8 +140,10 @@
       + `</tbody></table></div>${PEND.length > 1 ? `<p><button class="btn amarelo" type="button" data-cn-salvar-tudo>Salvar todas</button></p>` : ""}`;
     el.querySelectorAll("[data-cn-nome]").forEach((inp) => inp.addEventListener("input", () => { PEND[+inp.dataset.cnNome].transp = inp.value.trim(); }));
   }
-  async function gravar(p) {
+  async function gravar(p, somar) {
     const nome = String(p.transp || "").trim(); if (!nome) { toast(`Escolha a transportadora de "${p.arquivo}".`, true); return false; }
+    const ja = somar && TABS.find((t) => K(t.transp) === K(nome));
+    if (ja) p = { ...p, arquivo: `${ja.arquivo} + ${p.arquivo}`, aba: ja.aba, linhas: (ja.linhas || 0) + p.linhas, faixas: juntar([...(ja.faixas || []).map((f) => [...f]), ...p.faixas]) };
     let quem = null; try { quem = (await sb().auth.getUser()).data.user.email; } catch (_) {}
     const row = { transp: nome, arquivo: p.arquivo, aba: p.aba, faixas: p.faixas, linhas: p.linhas, enviado_por: quem, enviado_em: new Date().toISOString() };
     TABS = TABS.filter((t) => K(t.transp) !== K(nome)).concat(row);
@@ -149,7 +152,7 @@
       const velhas = TABS.filter((t) => K(t.transp) === K(nome) && t.transp !== nome).map((t) => t.transp);
       if (velhas.length) await sb().from("cep_tabelas").delete().in("transp", velhas);
       const { error } = await sb().from("cep_tabelas").upsert(row); if (error) throw error;
-      toast(`Tabela de ${nome} salva: ${fmt(p.faixas.length)} faixas de CEP.`);
+      toast(`Tabela de ${nome} salva: ${fmt(p.faixas.length)} faixas de CEP${ja ? " (somando as tabelas)" : ""}.`);
     } catch (e) { toast(/cep_tabelas|does not exist|schema cache/i.test(e.message || "") ? "Tabela lida (só neste navegador). Para todos verem, rode a parte 136 no Supabase." : "Lida, mas não salvou para todos: " + (e.message || e), true); }
     return true;
   }
@@ -231,7 +234,7 @@
         return `<tr><td><b>${esc(p.nome)}</b></td><td>${fmt(p.n)}</td><td>${t ? "✓ " + esc(t.arquivo || "") : '<span style="color:#b7791f">falta inserir</span>'}</td>
         <td>${t ? fmt((t.faixas || []).length) + (t.faixas && t.faixas.length ? `<br><small>${cepFmt(t.faixas[0][0])} a ${cepFmt(t.faixas[t.faixas.length - 1][1])}</small>` : "") : ""}</td>
         <td>${t && t.enviado_em ? new Date(t.enviado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) + (t.enviado_por ? `<br><small>${esc(String(t.enviado_por).split("@")[0])}</small>` : "") : ""}</td>
-        <td style="white-space:nowrap"><label class="btn ${t ? "contorno" : "amarelo"}">⇪ ${t ? "Trocar tabela" : "Inserir tabela"}<input type="file" accept=".xlsx,.xlsm,.xls,.csv" data-cn-up="${esc(t ? t.transp : p.nome)}" hidden></label>${t ? ` <button class="btn contorno" type="button" data-cn-apagar="${esc(t.transp)}">🗑</button>` : ""}</td></tr>`; }).join("") + "</tbody>";
+        <td style="white-space:nowrap"><label class="btn ${t ? "contorno" : "amarelo"}">⇪ ${t ? "Trocar tabela" : "Inserir tabela"}<input type="file" accept=".xlsx,.xlsm,.xls,.csv" data-cn-up="${esc(t ? t.transp : p.nome)}" hidden></label>${t ? ` <label class="btn contorno" title="A transportadora tem mais de uma tabela (ex.: outra filial/região): soma as faixas de CEP com a que já está">➕ Somar outra tabela<input type="file" accept=".xlsx,.xlsm,.xls,.csv" data-cn-up="${esc(t.transp)}" data-cn-somar hidden></label>` : ""}${t ? ` <button class="btn contorno" type="button" data-cn-apagar="${esc(t.transp)}">🗑</button>` : ""}</td></tr>`; }).join("") + "</tbody>";
   }
   function excel() {
     if (!lista.length) return toast("Nada para exportar.", true);
