@@ -1807,8 +1807,10 @@ ${extra}
       + (T.length ? `<tr class="tot-linha"><td>Total</td>${czPerf(tt, meta)}${nums(tt)}</tr>` : "");
     [["uf", "g-cz-uf"], ["cid", "g-cz-cid"], ["can", "g-cz-can"]].forEach(([d, id]) => {
       const X = czAgrupa(AB.filter((r) => czPassa(r, d)), d), t = czTotal(X);
-      $(id).innerHTML = X.map((x) => linha(d, x) + nums(x) + czPerf(x, meta) + "</tr>").join("")
-        + (X.length ? `<tr class="tot-linha"><td>Total</td>${nums(t)}${czPerf(t, meta)}</tr>` : `<tr><td colspan="7" class="vazio">Nenhum pedido em aberto.</td></tr>`);
+      // Brenda 18/12: sem colunas de alteração; Performance colada no Atrasado
+      const n3 = (x) => `<td class="num neutro">${fmt(x.q)}</td><td class="num">${fmt(x.a)}</td>${czPerf(x, meta)}<td class="num">${czIfa(x)}</td>`;
+      $(id).innerHTML = X.map((x) => linha(d, x) + n3(x) + "</tr>").join("")
+        + (X.length ? `<tr class="tot-linha"><td>Total</td>${n3(t)}</tr>` : `<tr><td colspan="5" class="vazio">Nenhum pedido em aberto.</td></tr>`);
     });
     const sel = Object.keys(CZ).filter((d) => gCruz[d] !== null);
     $("g-cruz-sel").hidden = $("g-cruz-limpar").hidden = !sel.length;
