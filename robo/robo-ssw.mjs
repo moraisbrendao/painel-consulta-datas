@@ -1193,6 +1193,15 @@ if (MODO === "diag-tkrepo") {   // NF (hash do número em TRANSP) está nos tick
     if (R.length < 1000) break; ult = R[R.length - 1].id; }
   log("repo360 achados:", m);
 }
+if (MODO === "diag-cepna") {   // tabelas de frete da aba Cidade não atendida: o que foi lido (faixas de CEP da transportadora, sem dados de cliente)
+  await entrarSupabase();
+  const T = await chamar("cep_tabelas?select=transp,arquivo,aba,linhas,faixas,enviado_em").catch((e) => { log("erro:", String(e.message || e).slice(0, 200)); return []; });
+  const c = (n) => { const t = String(n).padStart(8, "0"); return t.slice(0, 2) + "_" + t.slice(2, 5) + "-" + t.slice(5); };
+  for (const t of T) { const F = t.faixas || []; log(`== ${t.transp} · arquivo ${t.arquivo} · aba ${t.aba} · linhas ${t.linhas} · faixas ${F.length} · ${t.enviado_em}`);
+    const pre = {}; F.forEach(([a, b]) => { for (let p = Math.floor(a / 1e6); p <= Math.floor(b / 1e6); p++) pre[p] = (pre[p] || 0) + (Math.min(b, p * 1e6 + 999999) - Math.max(a, p * 1e6) + 1); });
+    log("  cobertura por prefixo de 2 dígitos (% do prefixo):", Object.entries(pre).map(([p, n]) => `${String(p).padStart(2, "0")}:${Math.round(n / 1e4)}%`).join(" "));
+    F.slice(0, 60).forEach(([a, b]) => log("  ", c(a), "a", c(b))); if (F.length > 60) log("   … +", F.length - 60); }
+}
 if (MODO === "diag-lote4") {   // testa a leitura do lote: só contagens e estrutura mascarada da 1ª linha
   await entrarSupabase(); await carregarSenhasDB();
   const L = await chamar(`conferencia_ssw?select=nf,transportadora,situacao&transportadora=ilike.*${encodeURIComponent(process.env.TRANSP || "flog")}*&nf=not.is.null&limit=${Number(process.env.SSW_LIMITE || 20)}`);
