@@ -140,7 +140,7 @@
   // abas liberadas para o login (null = todas). Passo a passo é de todos; Logins segue a regra de administrador.
   let acessoPag = null;
   const LIVRES = ["ajuda", "logins", "linksrast"];
-  const podePag = (p) => !acessoPag || LIVRES.includes(p) || acessoPag.has(p) || (p === "at" && acessoPag.has("reposicao")) || (p === "a10" && acessoPag.has("preventivo")) || (p === "debitos" && acessoPag.has("reposicao")) || (p === "retlink" && acessoPag.has("preventivo")) || (p === "cepna" && (acessoPag.has("preventivo") || acessoPag.has("gerencial") || acessoPag.has("conferencia"))) || (p === "anymkt" && (acessoPag.has("conferencia") || acessoPag.has("preventivo"))) || (p === "barrar" && acessoPag.has("alterar")) || (p === "ocorrencias" && (acessoPag.has("alterar") || acessoPag.has("preventivo")));   // AT nasceu dentro de Reposição: quem vê Reposição vê AT
+  const podePag = (p) => !acessoPag || LIVRES.includes(p) || acessoPag.has(p) || (p === "at" && acessoPag.has("reposicao")) || (p === "a10" && acessoPag.has("preventivo")) || (p === "debitos" && acessoPag.has("reposicao")) || (p === "retlink" && acessoPag.has("preventivo")) || (p === "anymkt" && (acessoPag.has("conferencia") || acessoPag.has("preventivo"))) || (p === "barrar" && acessoPag.has("alterar")) || (p === "ocorrencias" && (acessoPag.has("alterar") || acessoPag.has("preventivo")));   // AT nasceu dentro de Reposição: quem vê Reposição vê AT
   const primeiraPag = () => { const b = [...document.querySelectorAll(".menu-lateral .menu-item")].find((x) => x.dataset.pagina && !x.classList.contains("sem-acesso") && x.dataset.pagina !== "logins" && getComputedStyle(x).display !== "none"); return b ? b.dataset.pagina : "ajuda"; };
   function aplicarAcesso() {
     document.querySelectorAll(".menu-lateral .menu-item[data-pagina]").forEach((b) => b.classList.toggle("sem-acesso", !podePag(b.dataset.pagina)));
@@ -4659,7 +4659,7 @@ ${extra}
     // Brenda 14/12: Barrar entrega volta ao menu (robô só confere; ela faz no portal e no 360) → abre Severino só com a aba do Barrar
     const soBarrar = false;
     if (pag === "ocorrencias") { pag = "alterar"; try { localStorage.setItem("painel.ap", "oc"); } catch (_) {} setTimeout(() => { const b = document.querySelector('#ap-abas [data-ap="oc"]'); if (b) b.click(); }, 300); }   // Brenda 14/12: Ocorrências só dentro do Severino
-    if (["at"].includes(pag)) pag = "preventivo";   // Brenda 18/12: Débitos voltou (só planilha, robô do 360 continua parado)
+    if (["at", "cepna"].includes(pag)) pag = "preventivo";   // Brenda 18/12: aba Cidade não atendida excluída   // Brenda 18/12: Débitos voltou (só planilha, robô do 360 continua parado)
       // Brenda 14/12: Severino voltou (só visão, sem robô)   // Brenda 14/12: Ocorrências voltou ao menu (só template, sem robô)
       // Brenda 10/12: telas dos robôs fora do E-loggia (robôs pausados)
     if (pag === "retornos") pag = "preventivo";   // Cobrança do dia saiu do menu (Brenda 23/11)
@@ -4668,7 +4668,7 @@ ${extra}
     if (perfil !== "sac" && !podePag(pag)) { toast("Você não tem acesso a essa aba. Fale com a administradora do painel.", true); pag = primeiraPag(); }
     paginaAtual = pag;
     try { localStorage.setItem("painel.pagina", soBarrar ? "barrar" : pag); } catch (_) {}
-    $("topo-pagina").textContent = { gerencial: "Visão Gerencial", entregas: "Entregas e SLA", uf: "Atrasos por UF", canais: "Análise de canais", drop: "Dropshipping", a10: "Atrasos +10 dias", reclame: "Reclame Aqui", debitos: "Débitos", retlink: "Retornos dos links", linksrast: "Links de rastreio", anymkt: "Entregue × Anymarket", cepna: "Cidade não atendida", integracoes: "Integrações", cobmassa: "Cobrança em massa", transp: "Transportadoras", divtp: "Transportadora divergente", alterar: "Severino", preventivo: "Preventivo", ocorrencias: "Ocorrências", responsaveis: "Responsáveis", reposicao: "Reposição", at: "Assistência Técnica", conferencia: "Conferência SSW", documentos: "Gerar XML", barrar: "Barrar entrega", retornos: "Cobrança do dia", ajuda: "Passo a passo", sac: "Consulta SAC", logins: "Logins" }[pag] || "";
+    $("topo-pagina").textContent = { gerencial: "Visão Gerencial", entregas: "Entregas e SLA", uf: "Atrasos por UF", canais: "Análise de canais", drop: "Dropshipping", a10: "Atrasos +10 dias", reclame: "Reclame Aqui", debitos: "Débitos", retlink: "Retornos dos links", linksrast: "Links de rastreio", anymkt: "Entregue × Anymarket", integracoes: "Integrações", cobmassa: "Cobrança em massa", transp: "Transportadoras", divtp: "Transportadora divergente", alterar: "Severino", preventivo: "Preventivo", ocorrencias: "Ocorrências", responsaveis: "Responsáveis", reposicao: "Reposição", at: "Assistência Técnica", conferencia: "Conferência SSW", documentos: "Gerar XML", barrar: "Barrar entrega", retornos: "Cobrança do dia", ajuda: "Passo a passo", sac: "Consulta SAC", logins: "Logins" }[pag] || "";
     document.querySelectorAll(".menu-item").forEach((x) => x.classList.toggle("ativo", x.dataset.pagina === (soBarrar ? "barrar" : pag)));
     document.querySelectorAll("main.conteudo").forEach((m) => (m.hidden = m.id !== "pagina-" + pag));
     let repClaro = false; try { repClaro = localStorage.getItem("painel.rep.tema") === "claro"; } catch (_) {}
