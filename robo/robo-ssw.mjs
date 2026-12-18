@@ -1182,10 +1182,12 @@ if (MODO === "diag-tkrepo") {   // NF (hash do número em TRANSP) está nos tick
   const z = (n) => String(n ?? "").split("").join("_");
   const ti = await chamar("tickets_info?select=arquivo,linhas,enviado_em").catch(() => []); log("detalhamento (tickets_info):", JSON.stringify((ti[0] || {}).enviado_em), "linhas", (ti[0] || {}).linhas);
   const ri = await chamar("repo360_info?select=*").catch(() => []); log("reposições (repo360_info) enviado:", JSON.stringify((ri[0] || {}).enviado_em || (ri[0] || {}).atualizado_em));
-  let n = 0; for (let de = 0; ; de += 1000) { const T = await chamar(`tickets_abertos?select=nf,fila,tipo,motivo,id_ticket,criado_em,filas&order=nf&limit=1000&offset=${de}`).catch(() => []);
+  let n = 0, lidos = 0; for (let de = 0; ; de += 1000) { const T = await chamar(`tickets_abertos?select=nf,fila,tipo,motivo,id_ticket,criado_em,filas&order=nf&limit=1000&offset=${de}`).catch((e) => { log("erro tickets_abertos:", String(e.message || e).slice(0, 200)); return []; }); lidos += T.length;
     for (const t of T.filter((t) => hh(nn(t.nf)) === alvo)) { n++; log(`tickets_abertos: série ${String(t.nf).split("-")[1]} · tipo ${t.tipo} · fila ${t.fila} · motivo ${t.motivo} · ticket ${z(t.id_ticket)} · criado ${t.criado_em} · filas: ${String(t.filas || "").split("\n").map((l) => z(l.split("\t")[0]) + " " + (l.split("\t")[1] || "")).join(" | ")}`); }
     if (T.length < 1000) break; }
-  log("tickets_abertos achados:", n);
+  log("tickets_abertos achados:", n, "· linhas lidas:", lidos);
+  const CH = await chamar("chamados_hist?select=caso,pedido,nf,acao,fonte,em&order=em&limit=5000").catch((e) => { log("erro hist:", String(e.message || e).slice(0, 200)); return []; });
+  CH.filter((h) => hh(nn(h.nf)) === alvo).forEach((h) => log(`chamados_hist: ${h.em} · ${h.acao} · fonte ${h.fonte}`));
   let m = 0; for (let ult = 0; ; ) { const R = await chamar(`repo360?select=id,ticket,nf_ticket,status,fila,tipo,data_solic,nf_promob&id=gt.${ult}&order=id&limit=1000`).catch(() => []);
     for (const r of R.filter((r) => hh(nn(r.nf_ticket)) === alvo || hh(nn(r.nf_promob)) === alvo)) { m++; log(`repo360: ticket ${z(r.ticket)} · status ${r.status} · fila ${r.fila} · tipo ${r.tipo} · solicitado ${r.data_solic} · casou por ${hh(nn(r.nf_ticket)) === alvo ? "nf_ticket" : "nf_promob"}`); }
     if (R.length < 1000) break; ult = R[R.length - 1].id; }
