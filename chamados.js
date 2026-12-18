@@ -188,6 +188,13 @@
     const porP = new Map(), porN = new Map(), pega = (m, k, r) => { if (!k) return; const a = m.get(k); if (!a || (fechado(a.status) && !fechado(r.status)) || (fechado(a.status) === fechado(r.status) && (r.data_solic || "") > (a.data_solic || ""))) m.set(k, r); };
     R.forEach((r) => { pega(porP, String(r.pedido || "").trim(), r); pega(porP, String(r.id_any || "").trim(), r); pega(porN, nfN(r.nf_ticket), r); });
     itens.forEach((x) => { x.repo = porN.get(nfN(x.nf)) || porP.get(String(x.pedido || "").trim()) || null; });
+    // Brenda 18/12: reposição recente pode ainda não estar na planilha de Reposições → procura também nos tickets abertos (detalhamento do topo)
+    const falt = [...new Set(itens.filter((x) => !x.repo && x.nf).map((x) => String(x.nf).trim()))];
+    for (let i = 0; i < falt.length; i += 200) {
+      const { data, error } = await sb.from("tickets_abertos").select("nf,fila,tipo,motivo,id_ticket,criado_em,filas").in("nf", falt.slice(i, i + 200)); if (error) break;
+      const m = new Map((data || []).filter((t) => /reposi/i.test(t.tipo || "") && !/d[eé]bito/i.test(t.tipo || "")).map((t) => [String(t.nf).trim(), t]));
+      itens.forEach((x) => { const t = !x.repo && m.get(String(x.nf || "").trim()); if (t) x.repo = { ticket: t.id_ticket, status: "Em aberto", fila: t.fila, tipo_repo: "", data_solic: t.criado_em ? String(t.criado_em).slice(0, 10) : "", fonteTk: true }; });
+    }
   }
   const tkChip = (x) => x.repo ? `<div class="ch-c-tk${fechado(x.repo.status) ? " fim" : ""}"><span>🎫 Ticket de reposição <b>${esc(x.repo.ticket || "")}</b>${x.repo.tipo_repo ? " · " + esc(x.repo.tipo_repo) : ""}</span><small>${esc(x.repo.status || "")}${x.repo.fila ? " · fila " + esc(x.repo.fila) : ""}${x.repo.data_solic ? " · aberto " + esc(x.repo.data_solic.split("-").reverse().join("/")) : ""}${x.repo.nf_promob ? " · NF nova " + esc(x.repo.nf_promob) : ""}</small></div>` : "";
 
