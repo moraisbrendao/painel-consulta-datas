@@ -1842,6 +1842,61 @@ ${extra}
     XLSX.writeFile(wb, `atraso_por_transportadora_uf_cidade_canal_${hojeISO()}.xlsx`);
   });
 
+  // Brenda 18/12: imagem dos quadros UF / cidade / canal (com o filtro da transportadora) para mandar à transportadora, igual ao da produtividade
+  async function imagemCruz() {
+    const lerT = (id) => [...$(id).querySelectorAll("tr")].filter((tr) => !tr.querySelector(".vazio")).map((tr) => ({ tot: tr.classList.contains("tot-linha"),
+      c: [...tr.children].map((td) => ({ t: td.textContent.replace(/[↗]/g, "").trim(), ok: td.classList.contains("ok"), ruim: td.classList.contains("ruim") })) }));
+    const MAX = 15, B = [["Atraso por UF", "UF", "#g-cz-uf"], ["Atraso por cidade", "Cidade", "#g-cz-cid"], ["Atraso por canal", "Canal", "#g-cz-can"]].map(([t, n, id]) => {
+      const L = lerT(id), tot = L.find((x) => x.tot), corpo = L.filter((x) => !x.tot); return { t, n, linhas: corpo.slice(0, MAX), mais: Math.max(0, corpo.length - MAX), tot }; });
+    if (!B.some((b) => b.linhas.length)) throw new Error("Os quadros ainda não carregaram.");
+    const tp = gCruz.transp || "Todas as transportadoras", T = lerT("#g-perf-linhas").find((x) => x.tot);
+    const esc2 = 2, pad = 24, CW = 420, gap = 18, RH = 24, W = pad * 2 + CW * 3 + gap * 2;
+    const nL = Math.max(...B.map((b) => b.linhas.length + (b.tot ? 1 : 0) + (b.mais ? 1 : 0)));
+    const yT = pad + 92, H = yT + 30 + 26 + nL * RH + 40 + pad;
+    const cv = document.createElement("canvas"); cv.width = W * esc2; cv.height = H * esc2; const c = cv.getContext("2d"); c.scale(esc2, esc2);
+    c.fillStyle = "#fff"; c.fillRect(0, 0, W, H);
+    c.fillStyle = "#0d2240"; c.font = "700 22px Arial, sans-serif"; c.fillText(`Atrasos em aberto · ${tp}`, pad, pad + 22);
+    const filtros = Object.keys(gCruz).filter((d) => d !== "transp" && gCruz[d] !== null).map((d) => `${CZ_NOME[d]}: ${gCruz[d]}`).join(" · ");
+    c.fillStyle = "#6b7280"; c.font = "13px Arial, sans-serif"; c.fillText(`E-loggia · Multimóveis · ${new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}${filtros ? " · " + filtros : ""}`, pad, pad + 44);
+    if (T) { const v = T.c; c.font = "15px Arial, sans-serif"; let x = pad; const peca = (rot, val, cor) => { c.fillStyle = "#1f2937"; c.fillText(rot, x, pad + 74); x += c.measureText(rot).width + 4;
+        c.font = "700 15px Arial, sans-serif"; c.fillStyle = cor || "#1f2937"; c.fillText(val, x, pad + 74); x += c.measureText(val).width + 22; c.font = "15px Arial, sans-serif"; };
+      peca("Performance:", v[1].t, v[1].ok ? "#16a34a" : "#dc2626"); peca("Em aberto:", v[2].t); peca("Atrasados:", v[3].t, "#dc2626"); peca("IFA:", v[4].t); }
+    const cols = [[0, "left", 0], [1, "right", 210], [2, "right", 280], [3, "right", 362], [4, "right", 412]];
+    B.forEach((b, i) => { const x0 = pad + i * (CW + gap); let y = yT;
+      c.fillStyle = "#0d2240"; c.font = "700 16px Arial, sans-serif"; c.textAlign = "left"; c.fillText(b.t, x0, y + 16); y += 30;
+      c.fillStyle = "#0d2240"; c.fillRect(x0, y, CW, 26); c.fillStyle = "#fff"; c.font = "700 12px Arial, sans-serif";
+      [b.n, "Qtd", "Atrasado", "Performance", "IFA"].forEach((h, k) => { const [, al, dx] = cols[k]; c.textAlign = al; c.fillText(h, x0 + (k ? dx : 8), y + 17); }); y += 26;
+      const linha = (r, tot) => { if (tot) { c.fillStyle = "#f3f4f6"; c.fillRect(x0, y, CW, RH); }
+        r.c.forEach((cel, k) => { if (k > 4) return; const [, al, dx] = cols[k]; c.textAlign = al; c.font = (tot ? "700 " : "") + "13px Arial, sans-serif";
+          c.fillStyle = k === 3 ? (cel.ok ? "#16a34a" : "#dc2626") : k === 2 ? "#dc2626" : k === 4 ? "#b91c1c" : "#1f2937";
+          let t = cel.t; if (k === 0) { while (c.measureText(t).width > 140 && t.length > 3) t = t.slice(0, -2); if (t !== cel.t) t += "…"; }
+          c.fillText(t, x0 + (k ? dx : 8), y + 16); });
+        c.strokeStyle = "#e5e7eb"; c.beginPath(); c.moveTo(x0, y + RH); c.lineTo(x0 + CW, y + RH); c.stroke(); y += RH; };
+      b.linhas.forEach((r) => linha(r, false));
+      if (b.mais) { c.textAlign = "left"; c.fillStyle = "#6b7280"; c.font = "italic 12px Arial, sans-serif"; c.fillText(`+ ${b.mais} com menos atrasos`, x0 + 8, y + 16); y += RH; }
+      if (b.tot) linha(b.tot, true);
+      if (!b.linhas.length) { c.textAlign = "left"; c.fillStyle = "#6b7280"; c.font = "13px Arial, sans-serif"; c.fillText("Nenhum pedido em aberto.", x0 + 8, y + 18); } });
+    c.textAlign = "left"; c.fillStyle = "#6b7280"; c.font = "12px Arial, sans-serif";
+    c.fillText("Performance = 1 − atrasados ÷ pedidos (verde acima de 95%) · IFA = atrasados a cada 100 pedidos (quanto menor, melhor)", pad, H - pad + 4);
+    const blob = await new Promise((ok) => cv.toBlob(ok, "image/png"));
+    return new File([blob], `atrasos_${String(tp).replace(/[^\wÀ-ú]+/g, "_")}_${hojeISO()}.png`, { type: "image/png" });
+  }
+  $("g-cruz-share").addEventListener("click", async () => {
+    try {
+      if (!gCruz.transp && !confirmouTodas) { confirmouTodas = true; toast("Dica: clique numa transportadora no quadro de cima para gerar a imagem só dela. Clique em Compartilhar de novo para mandar de todas.", false); return; }
+      const f = await imagemCruz();
+      if (navigator.canShare && navigator.canShare({ files: [f] }) && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) {
+        try { await navigator.share({ files: [f] }); return; } catch (e) { if (e && e.name === "AbortError") return; }
+      }
+      if (navigator.clipboard && window.ClipboardItem) {
+        try { await navigator.clipboard.write([new ClipboardItem({ "image/png": f })]); toast("Imagem copiada. Abra a conversa no WhatsApp e cole (Ctrl+V)."); return; } catch (_) {}
+      }
+      const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      toast("Imagem baixada. Anexe no WhatsApp (clipe › Fotos).");
+    } catch (e) { toast(e.message || "Não consegui gerar a imagem.", true); }
+  });
+  let confirmouTodas = false;
+
   const gProdK = (t) => (/tempo\s*justo|^\s*vm\b|vm transportes/i.test(t || "") ? "VM Transportes / Tempo Justo" : t || "(sem transportadora)");
   let gProdT = "", gProdCheia = false;
   // celular em pé: na tela cheia o gráfico é girado para ficar deitado (iPhone não deixa travar a tela na horizontal)

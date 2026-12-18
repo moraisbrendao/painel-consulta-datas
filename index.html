@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=664">
+  <link rel="stylesheet" href="styles.css?v=665">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -195,7 +195,7 @@
             <p class="sub">Pedidos em aberto. Clique numa linha de qualquer tabela para filtrar as outras (ex.: transportadora → UFs que ela atende → cidades → canais); clique de novo para tirar. Para ver os pedidos, clique no nome (↗).<br>
               <b>IFA</b> (índice de frequência de atraso) = a cada 100 pedidos, quantos atrasam: atrasados ÷ pedidos × 100 (quanto menor, melhor) · <b>Performance</b> = 1 − atrasados ÷ pedidos, contra a meta.</p>
           </div>
-          <div class="acoes-robo"><button id="g-cruz-limpar" class="btn contorno" hidden>Limpar seleção</button><button id="g-cruz-extrair" class="btn contorno">Extrair tabelas</button></div>
+          <div class="acoes-robo"><button id="g-cruz-limpar" class="btn contorno" hidden>Limpar seleção</button><button id="g-cruz-share" class="btn" title="Gera uma imagem dos quadros de UF, cidade e canal da transportadora selecionada para mandar no WhatsApp">📤 Compartilhar</button><button id="g-cruz-extrair" class="btn contorno">Extrair tabelas</button></div>
         </div>
         <div id="g-cruz-sel" class="g-cruz-sel" hidden></div>
         <div class="tabela-wrap tabela-alta"><table class="tabela-range tabela-perf tabela-cruz"><thead><tr><th>Transportadora</th><th class="num">Performance</th><th class="num">Qtd em aberto</th><th class="num">Atrasado</th><th class="num">IFA</th><th class="num">Pedidos c/ alteração de data</th><th class="num">Total de alterações</th></tr></thead><tbody id="g-perf-linhas"></tbody></table></div>
@@ -2116,42 +2116,42 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=664"></script>
-  <script src="mapa-brasil.js?v=664"></script>
-  <script src="cidades-br.js?v=664"></script>
-  <script src="transp-analises.js?v=664"></script>
-  <script src="vence-hoje.js?v=664"></script>
-  <script src="colunas.js?v=664"></script>
-  <script src="reclame.js?v=664"></script>
-  <script src="debitos.js?v=664"></script>
-  <script src="debplan.js?v=664"></script>
-  <script src="atraso10.js?v=664"></script>
-  <script src="troca-notas.js?v=664"></script>
-  <script src="app.js?v=664"></script>
-  <script src="ordenar.js?v=664"></script>
-  <script src="menu.js?v=664"></script>
-  <script src="ajuda.js?v=664"></script>
-  <script src="documentos.js?v=664"></script>
-  <script src="barrar.js?v=664"></script>
-  <script src="naoloc.js?v=664"></script>
-  <script src="faltas.js?v=664"></script>
-  <script src="repopre.js?v=664"></script>
-  <script src="at.js?v=664"></script>
-  <script src="motor.js?v=664"></script>
-  <script src="retornos-semana.js?v=664"></script>
-  <script src="links.js?v=664"></script>
-  <script src="retlink.js?v=664"></script>
-  <script src="anymarket.js?v=664"></script>
-  <script src="linksrast.js?v=664"></script>
-  <script src="integracoes.js?v=664"></script>
-  <script src="cobranca-massa.js?v=664"></script>
-  <script src="gargalos.js?v=664"></script>
-  <script src="filas.js?v=664"></script>
-  <script src="repo360.js?v=664"></script>
-  <script src="filtros.js?v=664"></script>
-  <script src="alerta-link.js?v=664"></script>
-  <script src="chamados.js?v=664"></script>
-  <script src="comprovante.js?v=664"></script>
-  <script src="fechados.js?v=664"></script>
+  <script src="config.js?v=665"></script>
+  <script src="mapa-brasil.js?v=665"></script>
+  <script src="cidades-br.js?v=665"></script>
+  <script src="transp-analises.js?v=665"></script>
+  <script src="vence-hoje.js?v=665"></script>
+  <script src="colunas.js?v=665"></script>
+  <script src="reclame.js?v=665"></script>
+  <script src="debitos.js?v=665"></script>
+  <script src="debplan.js?v=665"></script>
+  <script src="atraso10.js?v=665"></script>
+  <script src="troca-notas.js?v=665"></script>
+  <script src="app.js?v=665"></script>
+  <script src="ordenar.js?v=665"></script>
+  <script src="menu.js?v=665"></script>
+  <script src="ajuda.js?v=665"></script>
+  <script src="documentos.js?v=665"></script>
+  <script src="barrar.js?v=665"></script>
+  <script src="naoloc.js?v=665"></script>
+  <script src="faltas.js?v=665"></script>
+  <script src="repopre.js?v=665"></script>
+  <script src="at.js?v=665"></script>
+  <script src="motor.js?v=665"></script>
+  <script src="retornos-semana.js?v=665"></script>
+  <script src="links.js?v=665"></script>
+  <script src="retlink.js?v=665"></script>
+  <script src="anymarket.js?v=665"></script>
+  <script src="linksrast.js?v=665"></script>
+  <script src="integracoes.js?v=665"></script>
+  <script src="cobranca-massa.js?v=665"></script>
+  <script src="gargalos.js?v=665"></script>
+  <script src="filas.js?v=665"></script>
+  <script src="repo360.js?v=665"></script>
+  <script src="filtros.js?v=665"></script>
+  <script src="alerta-link.js?v=665"></script>
+  <script src="chamados.js?v=665"></script>
+  <script src="comprovante.js?v=665"></script>
+  <script src="fechados.js?v=665"></script>
 </body>
 </html>

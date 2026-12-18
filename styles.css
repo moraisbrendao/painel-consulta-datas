@@ -2313,3 +2313,6 @@ body.rep-claro #rp-chamados .ch-bi { --ch-bg: #f3f4f7; --ch-pn: #fff; --ch-pn2: 
 #db-plan #dp-lista td { vertical-align: top; }
 #db-plan .dp-sub { margin: 14px 0 6px; font-size: 15px; } #db-plan .dp-sub small { font-weight: 400; color: #667085; font-size: 12px; }
 .tabela-cruz td.num.ok { color: var(--verde); } .tabela-cruz td.num.ruim { color: var(--vermelho); }
+/* 18/12: quadros UF/cidade/canal sem rolagem para o lado */
+.g-cruz .tabela-cruz th, .g-cruz .tabela-cruz td { padding: 6px 6px; }
+.g-cruz .tabela-cruz td:first-child { max-width: 150px; }
