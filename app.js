@@ -1846,10 +1846,10 @@ ${extra}
   async function imagemCruz() {
     const lerT = (id) => [...$(id).querySelectorAll("tr")].filter((tr) => !tr.querySelector(".vazio")).map((tr) => ({ tot: tr.classList.contains("tot-linha"),
       c: [...tr.children].map((td) => ({ t: td.textContent.replace(/[↗]/g, "").trim(), ok: td.classList.contains("ok"), ruim: td.classList.contains("ruim") })) }));
-    const MAX = 15, B = [["Atraso por UF", "UF", "#g-cz-uf"], ["Atraso por cidade", "Cidade", "#g-cz-cid"], ["Atraso por canal", "Canal", "#g-cz-can"]].map(([t, n, id]) => {
+    const MAX = 15, B = [["Atraso por UF", "UF", "g-cz-uf"], ["Atraso por cidade", "Cidade", "g-cz-cid"], ["Atraso por canal", "Canal", "g-cz-can"]].map(([t, n, id]) => {
       const L = lerT(id), tot = L.find((x) => x.tot), corpo = L.filter((x) => !x.tot); return { t, n, linhas: corpo.slice(0, MAX), mais: Math.max(0, corpo.length - MAX), tot }; });
     if (!B.some((b) => b.linhas.length)) throw new Error("Os quadros ainda não carregaram.");
-    const tp = gCruz.transp || "Todas as transportadoras", T = lerT("#g-perf-linhas").find((x) => x.tot);
+    const tp = gCruz.transp || "Todas as transportadoras", T = lerT("g-perf-linhas").find((x) => x.tot);
     const esc2 = 2, pad = 24, CW = 420, gap = 18, RH = 24, W = pad * 2 + CW * 3 + gap * 2;
     const nL = Math.max(...B.map((b) => b.linhas.length + (b.tot ? 1 : 0) + (b.mais ? 1 : 0)));
     const yT = pad + 92, H = yT + 30 + 26 + nL * RH + 40 + pad;
