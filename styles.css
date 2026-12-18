@@ -2319,3 +2319,10 @@ body.rep-claro #rp-chamados .ch-bi { --ch-bg: #f3f4f7; --ch-pn: #fff; --ch-pn2: 
 /* Radar: textos longos (pedido, SKU, observação) quebram dentro do cartão (Brenda 18/12) */
 #rp-chamados .ch-card, #rp-chamados .ch-card * { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
 #rp-chamados .ch-card { flex-shrink: 0; }
+
+/* Links de rastreio: e-mails do responsável (Brenda 18/12) */
+.lr-email { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 400; font-size: 12px; margin-top: 4px; }
+.lr-email a { color: #1d4ed8; overflow-wrap: anywhere; }
+.lr-email .lr-rot { font-weight: 600; color: #6b7280; }
+.lr-email-ed { flex-direction: column; align-items: stretch; } .lr-email-ed textarea { width: 100%; font-size: 12px; }
+.lr-email-add { background: none; border: 1px dashed #c7cdd8; border-radius: 6px; color: #6b7280; font-size: 11px; padding: 2px 6px; cursor: pointer; margin-top: 4px; align-self: flex-start; }
