@@ -19,7 +19,8 @@
   // O que a pessoa mexer à mão no caso vale mais (exceto entregue/cancelado, que só sai de Finalizado se ela puxar de volta).
   const ultMan = () => { const m = new Map(); [...H].reverse().forEach((h) => { if (["verificado", "finalizado", "desfeito", "trat", "novo"].includes(h.acao)) m.set(h.caso, h.acao); }); return m; };
   const auto = () => { const m = ultMan(), r = new Map(); itens.forEach((x) => { const id = String(x.id), u = m.get(id);
-      if (x.fechou && !["desfeito", "trat", "novo"].includes(u)) r.set(id, "fim"); else if (x.repo && !u) r.set(id, "ver"); }); return r; };
+      const cliCancelou = x.repo && fechado(x.repo.status) && x.cancAberto;
+      if ((x.fechou || cliCancelou) && !["desfeito", "trat", "novo"].includes(u)) r.set(id, "fim"); else if (x.repo && !u) r.set(id, "ver"); }); return r; };
   const vistos0 = () => { const s = new Set(lsGet(K_VISTO, []).map(String)); ultVer().forEach((v, k) => (v ? s.add(k) : s.delete(k))); return s; };
   const vistos = () => { const s = vistos0(); auto().forEach((v, k) => s.add(k)); return s; };
   async function lerHist() { const sb = window.__sb; if (!sb) return;
@@ -171,7 +172,7 @@
 
   // Brenda 17/12: cruza com a planilha de Reposições (repo360) pela NF e pelo pedido → "já tem ticket de reposição"
   const nfN = (n) => String(n || "").trim().split(/[-\s/]/)[0].replace(/\D/g, "").replace(/^0+/, "");
-  const fechado = (st) => /resolvid|encerrad|cancelad|finaliz/i.test(st || "");
+  const fechado = (st) => /resolvid|encerrad|cancelad|finaliz|conclu|solved|closed/i.test(st || "");
   async function cruzarRepo(sb) {
     const P = [...new Set(itens.map((x) => String(x.pedido || "").trim()).filter(Boolean))], N = [...new Set(itens.map((x) => nfN(x.nf)).filter(Boolean))];
     const q = (v) => `"${String(v).replace(/["\\]/g, "")}"`, R = [];
@@ -189,14 +190,22 @@
     R.forEach((r) => { pega(porP, String(r.pedido || "").trim(), r); pega(porP, String(r.id_any || "").trim(), r); pega(porN, nfN(r.nf_ticket), r); });
     itens.forEach((x) => { x.repo = porN.get(nfN(x.nf)) || porP.get(String(x.pedido || "").trim()) || null; });
     // Brenda 18/12: reposição recente pode ainda não estar na planilha de Reposições → procura também nos tickets abertos (detalhamento do topo)
-    const falt = [...new Set(itens.filter((x) => !x.repo && x.nf).map((x) => String(x.nf).trim()))];
-    for (let i = 0; i < falt.length; i += 200) {
-      let { data, error } = await sb.from("tickets_abertos").select("nf,fila,tipo,motivo,id_ticket,criado_em,filas").in("nf", falt.slice(i, i + 200));
-      if (error) ({ data, error } = await sb.from("tickets_abertos").select("nf,fila,tipo,motivo,id_ticket,criado_em").in("nf", falt.slice(i, i + 200)));   // sem a parte 92
+    // Brenda 18/12: também nos tickets do detalhamento (todos os tickets da NF, com tipo e status de cada um)
+    const nfsT = [...new Set(itens.filter((x) => x.nf).map((x) => String(x.nf).trim()))];
+    const linhasTk = (t) => { const L = String(t.filas || "").split("\n").filter(Boolean).map((l) => { const p = l.split("\t");
+        return { id: (p[0] || "").trim(), fila: p.slice(1).filter((q) => !/^[§¤]/.test(q)).join(" ").trim(), tipo: (p.find((q) => q.startsWith("§")) || "").slice(1), st: (p.find((q) => q.startsWith("¤")) || "").slice(1) }; });
+      return L.length ? L : [{ id: String(t.id_ticket || "").split(",")[0], fila: t.fila || "", tipo: t.tipo || "", st: "" }]; };
+    const ehRepo = (tp) => /reposi/i.test(tp || "") && !/d[eé]bito/i.test(tp || ""), ehCanc = (tp) => /cancel/i.test(tp || "") && !/d[eé]bito/i.test(tp || "");
+    for (let i = 0; i < nfsT.length; i += 200) {
+      let { data, error } = await sb.from("tickets_abertos").select("nf,fila,tipo,motivo,id_ticket,criado_em,filas").in("nf", nfsT.slice(i, i + 200));
+      if (error) ({ data, error } = await sb.from("tickets_abertos").select("nf,fila,tipo,motivo,id_ticket,criado_em").in("nf", nfsT.slice(i, i + 200)));   // sem a parte 92
       if (error) break;
-      const m = new Map((data || []).filter((t) => [t.tipo, ...String(t.filas || "").split(/[\n\t]/).filter((p) => p.startsWith("§")).map((p) => p.slice(1))].some((tp) => /reposi/i.test(tp || "") && !/d[eé]bito/i.test(tp || ""))).map((t) => [String(t.nf).trim(), t]));
-      itens.forEach((x) => { const t = !x.repo && m.get(String(x.nf || "").trim()); if (t) { const ln = String(t.filas || "").split("\n").map((l) => l.split("\t")).find((p) => p.some((q) => q.startsWith("§") && /reposi/i.test(q) && !/d[eé]bito/i.test(q)));
-        x.repo = { ticket: ln ? ln[0] : String(t.id_ticket || "").split(",")[0], status: "Em aberto", fila: ln ? ln[1] : t.fila, tipo_repo: "", data_solic: t.criado_em ? String(t.criado_em).slice(0, 10) : "", fonteTk: true }; } });
+      const m = new Map((data || []).map((t) => [String(t.nf).trim(), t]));
+      itens.forEach((x) => { const t = m.get(String(x.nf || "").trim()); if (!t) return; const L = linhasTk(t);
+        const rp = L.find((l) => ehRepo(l.tipo) && !fechado(l.st)) || L.find((l) => ehRepo(l.tipo));
+        if (!x.repo && rp) x.repo = { ticket: rp.id, status: rp.st || "Em aberto", fila: rp.fila, tipo_repo: "", data_solic: t.criado_em ? String(t.criado_em).slice(0, 10) : "", fonteTk: true };
+        // reposição finalizada + ticket de cancelamento aberto = cliente cancelou a compra
+        x.cancAberto = L.some((l) => ehCanc(l.tipo) && !fechado(l.st)); });
     }
   }
   const tkChip = (x) => x.repo ? `<div class="ch-c-tk${fechado(x.repo.status) ? " fim" : ""}"><span>🎫 Ticket de reposição <b>${esc(x.repo.ticket || "")}</b>${x.repo.tipo_repo ? " · " + esc(x.repo.tipo_repo) : ""}</span><small>${esc(x.repo.status || "")}${x.repo.fila ? " · fila " + esc(x.repo.fila) : ""}${x.repo.data_solic ? " · aberto " + esc(x.repo.data_solic.split("-").reverse().join("/")) : ""}${x.repo.nf_promob ? " · NF nova " + esc(x.repo.nf_promob) : ""}</small></div>` : "";
@@ -308,7 +317,7 @@
       ${links(x)}
       ${tkChip(x)}
       ${hs[0] ? `<div class="ch-c-tr"><b>📝 ${esc(hs[0].texto)}</b><small>${esc(quem(hs[0].por))} · ${esc(brH(hs[0].em))}${hs.length > 1 ? ` · +${hs.length - 1}` : ""}</small></div>` : ""}
-      ${ok && !hv && x.fechou ? `<div class="ch-c-saiu" style="border-color:rgba(52,199,123,.5);background:rgba(52,199,123,.1)">🏁 Finalizado sozinho: pedido entregue ou cancelado</div>` : ok && !hv && x.repo ? `<div class="ch-c-saiu" style="border-color:rgba(52,199,123,.5);background:rgba(52,199,123,.1)">✓ Verificado sozinho: já tem ticket de reposição</div>` : ""}
+      ${ok && !hv && x.fechou ? `<div class="ch-c-saiu" style="border-color:rgba(52,199,123,.5);background:rgba(52,199,123,.1)">🏁 Finalizado sozinho: pedido entregue ou cancelado</div>` : ok && !hv && x.repo && fechado(x.repo.status) && x.cancAberto ? `<div class="ch-c-saiu" style="border-color:rgba(52,199,123,.5);background:rgba(52,199,123,.1)">🏁 Finalizado sozinho: reposição finalizada e cancelamento aberto (cliente cancelou a compra)</div>` : ok && !hv && x.repo ? `<div class="ch-c-saiu" style="border-color:rgba(52,199,123,.5);background:rgba(52,199,123,.1)">✓ Verificado sozinho: ${fechado(x.repo.status) ? "tem ticket de reposição" : "reposição em andamento (seguiu com novo envio)"}</div>` : ""}
       ${hv ? `<div class="ch-c-saiu" style="border-color:rgba(52,199,123,.5);background:rgba(52,199,123,.1)">${hv.acao === "finalizado" ? "🏁 Finalizado" : "✓ Verificado"} ${esc(brH(hv.em))}${hv.por ? " · " + esc(quem(hv.por)) : ""}</div>` : ""}
       ${ok ? `<div class="ch-c-f"><button type="button" class="ch-btn" data-ch-mv="trat" data-caso="${X}" title="Enviar para Em tratativa">🛠 Em tratativa</button>${hv && hv.acao === "finalizado" ? `<button type="button" class="ch-btn" data-ch-mv="ver" data-caso="${X}">✓ Verificado</button>` : `<button type="button" class="ch-btn" data-ch-mv="fim" data-caso="${X}">🏁 Finalizar</button>`}<button type="button" class="ch-btn" data-ch-ver="${X}" title="Volta para Novos">↩ Novos</button></div>`
         : `<div class="ch-c-f"><input data-ch-obs="${esc(String(x.id))}" placeholder="O que foi feito…" maxlength="1000"><button type="button" class="ch-btn" data-ch-obs-ok="${esc(String(x.id))}" title="Salvar no histórico">💾</button>${tr ? `<button type="button" class="ch-btn" data-ch-novo="${esc(String(x.id))}" title="Rastreio não mudou: volta para Novos e mantém as anotações">↩ Novos</button>` : `<button type="button" class="ch-btn" data-ch-mv="trat" data-caso="${esc(String(x.id))}" title="Enviar para Em tratativa">🛠</button>`}<button type="button" class="ch-btn ok" data-ch-ver="${esc(x.id)}" title="Marcar como verificado">✓</button><button type="button" class="ch-btn" data-ch-mv="fim" data-caso="${X}" title="Finalizar o caso">🏁</button></div>`}

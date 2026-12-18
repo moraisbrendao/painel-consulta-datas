@@ -5077,7 +5077,7 @@ ${extra}
       if (iCab < 0) throw new Error('Não achei a coluna "Fila" na aba Tickets.');
       const cab = rows[iCab].map(norm), col = (nome) => cab.indexOf(nome);
       const cNf = col("NOTA TICKET"), cFila = col("FILA"), cTipo = col("TIPO DE TICKET"), cMot = col("MOTIVO TICKET"),
-        cId = col("ID TICKET"), cData = col("DATA CRIACAO TICKET");
+        cId = col("ID TICKET"), cData = col("DATA CRIACAO TICKET"), cSt = ["STATUS DO TICKET", "STATUS TICKET", "STATUS"].map(col).find((i) => i >= 0) ?? -1;
       if (cNf < 0) throw new Error('Não achei a coluna "Nota ticket" na aba Tickets.');
       const porNF = new Map();
       rows.slice(iCab + 1).forEach((r) => {
@@ -5088,7 +5088,7 @@ ${extra}
         d = d instanceof Date ? d.toISOString() : d ? String(d).replace(" ", "T") : null;
         const novo = { nf, fila: cFila >= 0 && r[cFila] != null ? String(r[cFila]).trim() : null, tipo: cTipo >= 0 && r[cTipo] != null ? String(r[cTipo]).trim() : null,
           motivo: cMot >= 0 && r[cMot] != null ? String(r[cMot]).trim() : null, id_ticket: cId >= 0 && r[cId] != null ? String(r[cId]).trim() : null, criado_em: d, qtd: 1 };
-        novo.filas = `${novo.id_ticket || ""}\t${novo.fila || ""}${novo.tipo ? "\t§" + novo.tipo : ""}`;   // 18/12: + tipo de cada ticket (§) para o Radar achar a Reposição mesmo quando o ticket mais novo é outro   // parte 92: todas as filas da nota (uma linha por ticket: id TAB fila)
+        novo.filas = `${novo.id_ticket || ""}\t${novo.fila || ""}${novo.tipo ? "\t§" + novo.tipo : ""}${cSt >= 0 && r[cSt] != null ? "\t¤" + String(r[cSt]).trim() : ""}`;   // 18/12: + status de cada ticket (¤)   // 18/12: + tipo de cada ticket (§) para o Radar achar a Reposição mesmo quando o ticket mais novo é outro   // parte 92: todas as filas da nota (uma linha por ticket: id TAB fila)
         const ant = porNF.get(nf);
         if (!ant) porNF.set(nf, novo);
         else { novo.qtd = ant.qtd + 1; const mais = String(novo.criado_em || "") >= String(ant.criado_em || "");
