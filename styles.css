@@ -2318,4 +2318,4 @@ body.rep-claro #rp-chamados .ch-bi { --ch-bg: #f3f4f7; --ch-pn: #fff; --ch-pn2: 
 .g-cruz .tabela-cruz td:first-child { max-width: 150px; }
 /* Radar: textos longos (pedido, SKU, observação) quebram dentro do cartão (Brenda 18/12) */
 #rp-chamados .ch-card, #rp-chamados .ch-card * { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
-#rp-chamados .ch-card { overflow: hidden; }
+#rp-chamados .ch-card { flex-shrink: 0; }
