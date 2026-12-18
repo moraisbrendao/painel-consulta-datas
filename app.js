@@ -1841,6 +1841,8 @@ ${extra}
       const S = new Set(czVals("cid").filter((c) => gFiltradosCache.some((r) => !r._fechado && czTem("uf", CZ.uf(r)) && CZ.cid(r) === c))); gCruz.cid = S.size ? S : null; }
     czMudou(abrir);
   });
+  // Brenda 18/12: Excel dos pedidos da seleção (mesmo relatório da lista, com Range de Atraso colorido)
+  $("g-cruz-xls").addEventListener("click", () => { czMudou(false); if (!gSelecao) return toast("Escolha uma transportadora, UF, cidade ou canal primeiro.", true); baixarGLista(); });
   $("g-cruz-tp").addEventListener("change", (e) => { gCruz.transp = e.target.value || null; czMudou(); });
   $("g-cruz-limpar").addEventListener("click", () => { Object.keys(gCruz).forEach((d) => (gCruz[d] = null)); czMudou(); });
   $("g-cruz-extrair").addEventListener("click", () => {
