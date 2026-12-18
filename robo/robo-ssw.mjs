@@ -1176,6 +1176,21 @@ if (MODO === "diag-um") {   // (sswUm abaixo)   // um pedido, achado pelo hash (
   if (l) await sswUm(l);
   else for (const x of achadosBase) await sswUm(x);
 }
+if (MODO === "diag-tkrepo") {   // NF (hash do número em TRANSP) está nos tickets abertos (detalhamento) e na planilha de Reposições? só tipo/fila/datas
+  const { createHash } = await import("node:crypto"); await entrarSupabase();
+  const alvo = process.env.TRANSP || "", hh = (t) => createHash("sha256").update(String(t || "")).digest("hex").slice(0, 16), nn = (t) => String(t || "").split(/[-\s/]/)[0].replace(/\D/g, "").replace(/^0+/, "");
+  const z = (n) => String(n ?? "").split("").join("_");
+  const ti = await chamar("tickets_info?select=arquivo,linhas,enviado_em").catch(() => []); log("detalhamento (tickets_info):", JSON.stringify((ti[0] || {}).enviado_em), "linhas", (ti[0] || {}).linhas);
+  const ri = await chamar("repo360_info?select=*").catch(() => []); log("reposições (repo360_info) enviado:", JSON.stringify((ri[0] || {}).enviado_em || (ri[0] || {}).atualizado_em));
+  let n = 0; for (let de = 0; ; de += 1000) { const T = await chamar(`tickets_abertos?select=nf,fila,tipo,motivo,id_ticket,criado_em,filas&order=nf&limit=1000&offset=${de}`).catch(() => []);
+    for (const t of T.filter((t) => hh(nn(t.nf)) === alvo)) { n++; log(`tickets_abertos: série ${String(t.nf).split("-")[1]} · tipo ${t.tipo} · fila ${t.fila} · motivo ${t.motivo} · ticket ${z(t.id_ticket)} · criado ${t.criado_em} · filas: ${String(t.filas || "").split("\n").map((l) => z(l.split("\t")[0]) + " " + (l.split("\t")[1] || "")).join(" | ")}`); }
+    if (T.length < 1000) break; }
+  log("tickets_abertos achados:", n);
+  let m = 0; for (let ult = 0; ; ) { const R = await chamar(`repo360?select=id,ticket,nf_ticket,status,fila,tipo,data_solic,nf_promob&id=gt.${ult}&order=id&limit=1000`).catch(() => []);
+    for (const r of R.filter((r) => hh(nn(r.nf_ticket)) === alvo || hh(nn(r.nf_promob)) === alvo)) { m++; log(`repo360: ticket ${z(r.ticket)} · status ${r.status} · fila ${r.fila} · tipo ${r.tipo} · solicitado ${r.data_solic} · casou por ${hh(nn(r.nf_ticket)) === alvo ? "nf_ticket" : "nf_promob"}`); }
+    if (R.length < 1000) break; ult = R[R.length - 1].id; }
+  log("repo360 achados:", m);
+}
 if (MODO === "diag-lote4") {   // testa a leitura do lote: só contagens e estrutura mascarada da 1ª linha
   await entrarSupabase(); await carregarSenhasDB();
   const L = await chamar(`conferencia_ssw?select=nf,transportadora,situacao&transportadora=ilike.*${encodeURIComponent(process.env.TRANSP || "flog")}*&nf=not.is.null&limit=${Number(process.env.SSW_LIMITE || 20)}`);
