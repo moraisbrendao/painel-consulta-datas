@@ -4659,7 +4659,7 @@ ${extra}
     // Brenda 14/12: Barrar entrega volta ao menu (robô só confere; ela faz no portal e no 360) → abre Severino só com a aba do Barrar
     const soBarrar = false;
     if (pag === "ocorrencias") { pag = "alterar"; try { localStorage.setItem("painel.ap", "oc"); } catch (_) {} setTimeout(() => { const b = document.querySelector('#ap-abas [data-ap="oc"]'); if (b) b.click(); }, 300); }   // Brenda 14/12: Ocorrências só dentro do Severino
-    if (["at", "cepna"].includes(pag)) pag = "preventivo";   // Brenda 18/12: aba Cidade não atendida excluída   // Brenda 18/12: Débitos voltou (só planilha, robô do 360 continua parado)
+    if (["at", "cepna", "anymkt"].includes(pag)) pag = "preventivo";   // Brenda 18/12: Entregue × Anymarket excluída   // Brenda 18/12: aba Cidade não atendida excluída   // Brenda 18/12: Débitos voltou (só planilha, robô do 360 continua parado)
       // Brenda 14/12: Severino voltou (só visão, sem robô)   // Brenda 14/12: Ocorrências voltou ao menu (só template, sem robô)
       // Brenda 10/12: telas dos robôs fora do E-loggia (robôs pausados)
     if (pag === "retornos") pag = "preventivo";   // Cobrança do dia saiu do menu (Brenda 23/11)

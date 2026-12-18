@@ -77,12 +77,6 @@
     ], "A nova data passa a valer como vencimento do pedido. \"🤖 data do SSW\" quer dizer que o robô preencheu pela previsão do SSW; se você mudar à mão, ele não mexe mais."],
 
 
-    ["anymkt", "Entregue × Anymarket", "Menu 🔄 Entregue × Anymarket: compara o export de pedidos do Anymarket com a Intelipost e mostra o que já foi entregue na Intelipost e não refletiu no Anymarket.", "Uma vez por dia (ou quando o Anymarket pedir conferência de status).", [
-      "No Anymarket, exporte os pedidos (o arquivo vem em .zip). Abra o .zip e suba o <b>result_exportation.xlsx</b> no botão <b>⇪ Subir export do Anymarket</b>.",
-      "Card <b>Entregue há +1 dia e não no Anymarket</b> = Intelipost com status Entregue (data de entrega de anteontem para trás) e Anymarket ainda Enviado/Faturado/Pago.",
-      "Os quadros por marketplace, transportadora e dias filtram a lista; o ID Anymarket abre o pedido no 360. <b>⬇ Baixar Excel</b> traz a lista filtrada.",
-      "A ligação entre os arquivos é pelo ID Anymarket da base; se faltar, pela chave da NF ou pelo código do pedido no marketplace."
-    ], "O arquivo não é gravado no banco e os dados do cliente (nome, CPF, endereço) não são lidos. A Intelipost vem da base do E-loggia: suba a base do dia antes de comparar."],
     ["debitos", "Débitos", "Menu 💸 Débitos: mostra o que está acontecendo com cada ticket da fila Análise de débitos do Multi360, cruzando com a planilha de Reposições.", "Sempre que exportar a fila Análise de débitos do 360.", [
       "No Multi360, exporte o relatório de tickets da fila <b>Análise de débitos</b> e suba no botão <b>⇪ Subir planilha de débitos</b>. A planilha fica salva para todos.",
       "Cada ticket entra em um card só (a soma bate com o total): NF de reposição em nome da transportadora, em nome do cliente, reposição sem NF ainda, reposição concluída sem NF, reposição não achada e débito de cancelamento.",
