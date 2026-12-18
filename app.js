@@ -2847,6 +2847,11 @@ ${extra}
     } catch (err) { console.warn("filas_tk:", err.message || err); }
     return m;
   }
+  // SheetJS da página não grava cor: para o Excel colorido carrega o xlsx-js-style (mesma API) só quando precisa
+  let _xs = null;
+  function xlsxEstilo() { if (_xs) return _xs; return (_xs = new Promise((ok) => { const antes = window.XLSX, sc = document.createElement("script");
+    sc.src = "https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js";
+    sc.onload = () => { const xs = window.XLSX; window.XLSX = antes; ok(xs && xs.utils ? xs : antes); }; sc.onerror = () => { _xs = null; ok(antes); }; document.head.appendChild(sc); })); }
   async function baixarGLista() {
     if (!gLista.length) return toast("Nada para exportar.", true);
     const lista = gLista.slice(), hoje = hojeISO();
@@ -2875,9 +2880,17 @@ ${extra}
         x.promob || "", x.sku || "", r.sprazo || "", G_SIT_NOME[r._sit] || "", x.redespacho || "", x.trocas ?? 0, x.prazo_transp ?? "", r._fechado ? "" : r._parado ?? "",
         pmT ?? "", br(prevEst), prevEst && !r._fechado ? diasEntre(prevEst, hoje) : "", t.observacao || "", sim(d.tem_repo), sim(d.tem_ocorr), sim(d.tem_at)];
     })); } catch (err) { carregando(""); return toast("Não consegui montar o Excel: " + (err.message || err), true); }
-    const ws = XLSX.utils.aoa_to_sheet(linhas); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Pedidos");
+    // Brenda 18/12: coluna "Range de atrasos" colorida: atrasado vermelho, vence hoje/amanhã (em risco) amarelo, resto azul
+    const XS = await xlsxEstilo();
+    const ws = XS.utils.aoa_to_sheet(linhas); const wb = XS.utils.book_new();
+    { const ci = G_XLS_COLS.findIndex((c) => /^range de atraso/i.test(c));
+      if (ci >= 0) { const COR = { ab_atraso: ["FDE2E1", "B42318"], ent_atraso: ["FDE2E1", "B42318"], ab_risco: ["FEF3C7", "92400E"] }, AZUL = ["DBEAFE", "1E40AF"];
+        lista.forEach((r, i) => { const ref = XS.utils.encode_cell({ r: i + 1, c: ci }), cel = ws[ref] || (ws[ref] = { t: "s", v: "" }); const [bg, fg] = COR[r._sit] || AZUL;
+          cel.s = { fill: { patternType: "solid", fgColor: { rgb: bg } }, font: { color: { rgb: fg }, bold: true } }; });
+        const h = ws[XS.utils.encode_cell({ r: 0, c: ci })]; if (h) h.s = { font: { bold: true } }; } }
+    XS.utils.book_append_sheet(wb, ws, "Pedidos");
     carregando("");
-    XLSX.writeFile(wb, `multimoveis-${(gSelecao ? gSelecao.titulo : G_NOME[gCard]).normalize("NFD").replace(/[^\w]+/g, "-").replace(/-+$/, "").toLowerCase()}_${hoje}.xlsx`);
+    XS.writeFile(wb, `multimoveis-${(gSelecao ? gSelecao.titulo : G_NOME[gCard]).normalize("NFD").replace(/[^\w]+/g, "-").replace(/-+$/, "").toLowerCase()}_${hoje}.xlsx`);
     const nDet = lista.filter((r) => det.has(chaveNF(r.serie ? `${r.nf}-${r.serie}` : r.nf))).length;
     if (detNFErro) toast("Ocorrências e reposições não vieram: " + detNFErro, true);
     else if (!det.size) toast('Ocorrências e reposições estão vazias: envie o detalhamento de tickets de novo no botão "Carregar tickets".', true);
