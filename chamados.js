@@ -13,8 +13,15 @@
   let H = [], hBusca = "", semTabela = false;
   const ultVer = () => { const m = new Map(); [...H].reverse().forEach((h) => { if (h.acao === "verificado" || h.acao === "finalizado") m.set(h.caso, true); else if (h.acao === "desfeito") m.set(h.caso, false); }); return m; };
   // Brenda 17/12: Finalizado é um passo depois de Verificado (os dois saem dos pendentes)
-  const finais = () => { const m = new Map(); [...H].reverse().forEach((h) => { if (["verificado", "finalizado", "desfeito"].includes(h.acao)) m.set(h.caso, h.acao === "finalizado"); }); return new Set([...m].filter((e) => e[1]).map((e) => e[0])); };
-  const vistos = () => { const s = new Set(lsGet(K_VISTO, []).map(String)); ultVer().forEach((v, k) => (v ? s.add(k) : s.delete(k))); return s; };
+  const finais = () => { const m = new Map(); [...H].reverse().forEach((h) => { if (["verificado", "finalizado", "desfeito"].includes(h.acao)) m.set(h.caso, h.acao === "finalizado"); }); const f = new Set([...m].filter((e) => e[1]).map((e) => e[0]));
+    auto().forEach((v, k) => { if (v === "fim") f.add(k); }); return f; };
+  // Brenda 18/12: lugar automático a cada atualização: pedido entregue/cancelado → Finalizado; com ticket de reposição → Verificado.
+  // O que a pessoa mexer à mão no caso vale mais (exceto entregue/cancelado, que só sai de Finalizado se ela puxar de volta).
+  const ultMan = () => { const m = new Map(); [...H].reverse().forEach((h) => { if (["verificado", "finalizado", "desfeito", "trat", "novo"].includes(h.acao)) m.set(h.caso, h.acao); }); return m; };
+  const auto = () => { const m = ultMan(), r = new Map(); itens.forEach((x) => { const id = String(x.id), u = m.get(id);
+      if (x.fechou && !["desfeito", "trat", "novo"].includes(u)) r.set(id, "fim"); else if (x.repo && !u) r.set(id, "ver"); }); return r; };
+  const vistos0 = () => { const s = new Set(lsGet(K_VISTO, []).map(String)); ultVer().forEach((v, k) => (v ? s.add(k) : s.delete(k))); return s; };
+  const vistos = () => { const s = vistos0(); auto().forEach((v, k) => s.add(k)); return s; };
   async function lerHist() { const sb = window.__sb; if (!sb) return;
     const { data, error } = await sb.from("chamados_hist").select("*").order("em", { ascending: false }).limit(5000);
     if (error) { semTabela = /chamados_hist|does not exist|schema cache/i.test(error.message); return; } semTabela = false; H = data || []; }
@@ -152,7 +159,7 @@
         (f.data || []).forEach((r) => fech.add(r.pedido)); let bd = b.data; if (b.error) bd = (await sb.from("base_pedidos").select("pedido,status_intelipost,link_rastreio").in("pedido", parte)).data;
         (bd || []).forEach((r) => { if (/^https?:\/\//i.test(r.link_rastreio || "")) linkIP.set(r.pedido, r.link_rastreio); if (r.id_any) anyP.set(r.pedido, String(r.id_any).replace(/\.0+$/, "")); if (/\bentregue\b|cancelad/i.test(r.status_intelipost || "")) fech.add(r.pedido); });
       }
-      itens = I.filter((x) => x.saiu || !fech.has(x.pedido)).map((x) => ({ ...x, fechou: x.saiu && fech.has(x.pedido), tipo: tipo(x), linkIP: linkIP.get(x.pedido) || "", idAny: anyP.get(x.pedido) || "" }));
+      itens = I.map((x) => ({ ...x, fechou: fech.has(x.pedido), tipo: tipo(x), linkIP: linkIP.get(x.pedido) || "", idAny: anyP.get(x.pedido) || "" }));
       await cruzarRepo(sb);
       badge();
       const sel = $("ch-tp"); if (!sel) { carregando = false; return; } const tps = [...new Set(itens.map((x) => x.transportadora || "—"))].sort();
@@ -291,6 +298,7 @@
       ${links(x)}
       ${tkChip(x)}
       ${hs[0] ? `<div class="ch-c-tr"><b>📝 ${esc(hs[0].texto)}</b><small>${esc(quem(hs[0].por))} · ${esc(brH(hs[0].em))}${hs.length > 1 ? ` · +${hs.length - 1}` : ""}</small></div>` : ""}
+      ${ok && !hv && x.fechou ? `<div class="ch-c-saiu" style="border-color:rgba(52,199,123,.5);background:rgba(52,199,123,.1)">🏁 Finalizado sozinho: pedido entregue ou cancelado</div>` : ok && !hv && x.repo ? `<div class="ch-c-saiu" style="border-color:rgba(52,199,123,.5);background:rgba(52,199,123,.1)">✓ Verificado sozinho: já tem ticket de reposição</div>` : ""}
       ${hv ? `<div class="ch-c-saiu" style="border-color:rgba(52,199,123,.5);background:rgba(52,199,123,.1)">${hv.acao === "finalizado" ? "🏁 Finalizado" : "✓ Verificado"} ${esc(brH(hv.em))}${hv.por ? " · " + esc(quem(hv.por)) : ""}</div>` : ""}
       ${ok ? `<div class="ch-c-f"><button type="button" class="ch-btn" data-ch-mv="trat" data-caso="${X}" title="Enviar para Em tratativa">🛠 Em tratativa</button>${hv && hv.acao === "finalizado" ? `<button type="button" class="ch-btn" data-ch-mv="ver" data-caso="${X}">✓ Verificado</button>` : `<button type="button" class="ch-btn" data-ch-mv="fim" data-caso="${X}">🏁 Finalizar</button>`}<button type="button" class="ch-btn" data-ch-ver="${X}" title="Volta para Novos">↩ Novos</button></div>`
         : `<div class="ch-c-f"><input data-ch-obs="${esc(String(x.id))}" placeholder="O que foi feito…" maxlength="1000"><button type="button" class="ch-btn" data-ch-obs-ok="${esc(String(x.id))}" title="Salvar no histórico">💾</button>${tr ? `<button type="button" class="ch-btn" data-ch-novo="${esc(String(x.id))}" title="Rastreio não mudou: volta para Novos e mantém as anotações">↩ Novos</button>` : `<button type="button" class="ch-btn" data-ch-mv="trat" data-caso="${esc(String(x.id))}" title="Enviar para Em tratativa">🛠</button>`}<button type="button" class="ch-btn ok" data-ch-ver="${esc(x.id)}" title="Marcar como verificado">✓</button><button type="button" class="ch-btn" data-ch-mv="fim" data-caso="${X}" title="Finalizar o caso">🏁</button></div>`}
@@ -307,7 +315,7 @@
     const G = new Map(); novos.sort(asc).forEach((x) => { const t = x.transportadora || "—"; if (!G.has(t)) G.set(t, []); G.get(t).push(x); });
     const grupos = [...G].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
     $("ch-board").innerHTML = `<div class="ch-board-top">`
-      + col("trat", "🛠 Em tratativa", "tem anotação ou ticket de reposição · ↩ Novos quando o rastreio não mudou", trat.sort(asc), "")
+      + col("trat", "🛠 Em tratativa", "tem anotação · ↩ Novos quando o rastreio não mudou · com ticket de reposição vai sozinho para Verificados e entregue/cancelado para Finalizados", trat.sort(asc), "")
       + col("ok", "✅ Verificados", "o último marcado fica em cima", FO, feitos.length > 12 ? `<button type="button" class="ch-mais" data-ch-ok-todos>${verTodosOk ? "▲ menos" : `▼ ver todos (${feitos.length})`}</button>` : "")
       + col("fim", "🏁 Finalizados", "o último finalizado fica em cima", FF, fins.length > 12 ? `<button type="button" class="ch-mais" data-ch-ok-todos>${verTodosOk ? "▲ menos" : `▼ ver todos (${fins.length})`}</button>` : "")
       + `</div><div class="ch-col ch-novos${card === "pend" || card === "novos" ? " foco" : ""}" data-ch-col="pend"><div class="ch-col-h"><b>🆕 Novos por transportadora</b><span>${novos.length}</span><small>sem anotação nova · as anotações antigas continuam no cartão</small></div>
