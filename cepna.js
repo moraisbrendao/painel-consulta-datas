@@ -73,9 +73,9 @@
       <section class="filtros-cartao filtros-ger" aria-label="Filtros"><span class="filtros-rot">⛉ Filtros</span>
         <label>Busca<input id="cn-busca" type="search" placeholder="Pedido, NF, CEP ou cidade"></label>
         <label>Transportadora<select id="cn-tp"><option value="">Todas</option></select></label>
-        <label>Status do pedido<select id="cn-st"><option value="todos">Todos</option><option value="aberto">Em aberto</option><option value="entregue">Entregues</option><option value="cancelado">Cancelados</option></select></label></section>
+</section>
       <div class="titulo-pagina com-acoes"><div><h1>Cidade não atendida</h1>
-        <p class="sub">Pedidos faturados para uma transportadora que <b>não atende o CEP</b> de entrega pela tabela de frete dela. A transportadora do pedido é a do <b>redespacho</b> do Promob quando houver, senão a <b>Transportadora Promob</b>.</p>
+        <p class="sub">Pedidos <b>em andamento</b> (fora entregues e cancelados) faturados para uma transportadora que <b>não atende o CEP</b> de entrega pela tabela de frete dela. A transportadora do pedido é a do <b>redespacho</b> do Promob quando houver, senão a <b>Transportadora Promob</b>.</p>
         <p id="cn-info" class="info-base">Carregando…</p></div>
         <div class="acoes-robo"><label class="btn amarelo">⇪ Subir várias tabelas<input id="cn-arq" type="file" accept=".xlsx,.xlsm,.xls,.csv" multiple hidden></label>
           <button id="cn-xl" class="btn contorno" type="button">⬇ Excel</button></div></div>
@@ -90,7 +90,6 @@
     $("cn-arq").addEventListener("change", (e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) subir(fs); });
     $("cn-busca").addEventListener("input", (e) => { busca = e.target.value.trim().toLowerCase(); desenhar(); });
     $("cn-tp").addEventListener("change", (e) => { fTp = e.target.value; desenhar(); });
-    $("cn-st").addEventListener("change", (e) => { fSt = e.target.value; desenhar(); });
     $("cn-xl").addEventListener("click", excel);
     pag.addEventListener("change", async (e) => { const inp = e.target.closest("[data-cn-up]"); if (!inp) return; const f = inp.files[0], nome = inp.dataset.cnUp; inp.value = ""; if (!f) return;
       try { const r = lerFaixas(XLSX.read(await f.arrayBuffer(), { type: "array" }));
@@ -171,8 +170,12 @@
       : await (async () => { const out = []; let ult = ""; for (;;) { let q = sb().from("base_pedidos").select(COL).order("pedido").limit(1000); if (ult) q = q.gt("pedido", ult);
           const { data, error } = await q; if (error) throw error; out.push(...data); if (data.length < 1000) break; ult = data[data.length - 1].pedido; } return out; })();
     BASE.__versao = versao;
+    // fechados pelo arquivo da Intelipost (mais novo que a base) também saem
+    let FECH = new Set(); try { const fi = await sb().from("fechados_info").select("enviado_em").limit(1); const fv = fi.data && fi.data[0] && fi.data[0].enviado_em;
+      if (window.__buscarComCache) FECH = new Set((await window.__buscarComCache("intelipost_fechados", "pedido", "pedido", fv)).map((x) => x.pedido)); } catch (_) {}
     LIN = BASE.map((b) => { const red = valido(b.rd); const tp = red ? b.rd : valido(b.tp) ? b.tp : b.transportadora || "";
-      return { ...b, tp, red, tpOrig: !red && !valido(b.tp) && b.transportadora ? "Intelipost" : "", c: cepN(b.cep) }; });
+      return { ...b, tp, red, tpOrig: !red && !valido(b.tp) && b.transportadora ? "Intelipost" : "", c: cepN(b.cep) }; })
+      .filter((x) => stDe(x.status_intelipost) === "aberto" && !FECH.has(x.pedido));   // Brenda 18/12: só pedidos em andamento (fora entregues e cancelados)
   }
   async function carregar() {
     montar();
@@ -189,7 +192,7 @@
       x.sit = !x.c ? "semcep" : !t ? "semtab" : dentro(t.faixas, x.c) ? "ok" : "fora"; });
     const tps = [...new Set(LIN.map((x) => x.tpU))].sort((a, b) => a.localeCompare(b));
     $("cn-tp").innerHTML = `<option value="">Todas</option>` + tps.map((t) => `<option${t === fTp ? " selected" : ""}>${esc(t)}</option>`).join("");
-    $("cn-info").textContent = `${fmt(TABS.length)} tabela(s) de frete · base com ${fmt(LIN.length)} pedidos${BASE && BASE.__versao ? " (enviada " + new Date(BASE.__versao).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) + ")" : ""}.`;
+    $("cn-info").textContent = `${fmt(TABS.length)} tabela(s) de frete · ${fmt(LIN.length)} pedidos em andamento na base${BASE && BASE.__versao ? " (enviada " + new Date(BASE.__versao).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) + ")" : ""}.`;
     if (PEND.length) desenharPend();
   }
   const SIT = [["fora", "🚫 CEP fora da tabela", "vermelho", "a transportadora faturada não atende esse CEP"], ["ok", "✓ Atendidos", "verde", "CEP dentro das faixas da tabela"],
@@ -201,7 +204,7 @@
       && (!busca || [x.pedido, x.nf, x.cep, x.cidade, x.c && cepFmt(x.c)].some((v) => String(v || "").toLowerCase().includes(busca))));
     const n = (k) => B.filter((x) => x.sit === k).length;
     const kp = (k, rot, cor, sub, v) => `<button class="kpi ${cor}${card === k ? " ativa" : ""}" data-cn="${k}"><span class="kpi-rot">${rot}</span><b class="kpi-num">${fmt(v)}</b><small>${sub}</small></button>`;
-    $("cn-cards").innerHTML = kp("todos", "Pedidos", "", "da base, com os filtros", B.length) + SIT.map(([k, r, c, s]) => kp(k, r, c, s, n(k))).join("");
+    $("cn-cards").innerHTML = kp("todos", "Pedidos", "", "em andamento na base", B.length) + SIT.map(([k, r, c, s]) => kp(k, r, c, s, n(k))).join("");
     // por transportadora
     const G = new Map(); B.forEach((x) => { const g = G.get(x.tpU) || { n: 0, fora: 0, ok: 0, semtab: 0, semcep: 0 }; g.n++; g[x.sit]++; G.set(x.tpU, g); });
     const TM = new Map(TABS.map((t) => [K(t.transp), t]));
