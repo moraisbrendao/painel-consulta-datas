@@ -192,8 +192,9 @@
     const falt = [...new Set(itens.filter((x) => !x.repo && x.nf).map((x) => String(x.nf).trim()))];
     for (let i = 0; i < falt.length; i += 200) {
       const { data, error } = await sb.from("tickets_abertos").select("nf,fila,tipo,motivo,id_ticket,criado_em,filas").in("nf", falt.slice(i, i + 200)); if (error) break;
-      const m = new Map((data || []).filter((t) => /reposi/i.test(t.tipo || "") && !/d[eé]bito/i.test(t.tipo || "")).map((t) => [String(t.nf).trim(), t]));
-      itens.forEach((x) => { const t = !x.repo && m.get(String(x.nf || "").trim()); if (t) x.repo = { ticket: t.id_ticket, status: "Em aberto", fila: t.fila, tipo_repo: "", data_solic: t.criado_em ? String(t.criado_em).slice(0, 10) : "", fonteTk: true }; });
+      const m = new Map((data || []).filter((t) => [t.tipo, ...String(t.filas || "").split(/[\n\t]/).filter((p) => p.startsWith("§")).map((p) => p.slice(1))].some((tp) => /reposi/i.test(tp || "") && !/d[eé]bito/i.test(tp || ""))).map((t) => [String(t.nf).trim(), t]));
+      itens.forEach((x) => { const t = !x.repo && m.get(String(x.nf || "").trim()); if (t) { const ln = String(t.filas || "").split("\n").map((l) => l.split("\t")).find((p) => p.some((q) => q.startsWith("§") && /reposi/i.test(q) && !/d[eé]bito/i.test(q)));
+        x.repo = { ticket: ln ? ln[0] : String(t.id_ticket || "").split(",")[0], status: "Em aberto", fila: ln ? ln[1] : t.fila, tipo_repo: "", data_solic: t.criado_em ? String(t.criado_em).slice(0, 10) : "", fonteTk: true }; } });
     }
   }
   const tkChip = (x) => x.repo ? `<div class="ch-c-tk${fechado(x.repo.status) ? " fim" : ""}"><span>🎫 Ticket de reposição <b>${esc(x.repo.ticket || "")}</b>${x.repo.tipo_repo ? " · " + esc(x.repo.tipo_repo) : ""}</span><small>${esc(x.repo.status || "")}${x.repo.fila ? " · fila " + esc(x.repo.fila) : ""}${x.repo.data_solic ? " · aberto " + esc(x.repo.data_solic.split("-").reverse().join("/")) : ""}${x.repo.nf_promob ? " · NF nova " + esc(x.repo.nf_promob) : ""}</small></div>` : "";

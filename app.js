@@ -5040,7 +5040,7 @@ ${extra}
   const chaveNF = (v) => String(v ?? "").trim().split("-").map((x) => x.trim().replace(/\.0+$/, "").replace(/^0+(?=\d)/, "")).join("-");
   const ticketDe = (p) => tickets.get(chaveNF(p.nf)) || null;
   // filas de todos os tickets da nota (Brenda 26/11): [{id, fila}], só quando a planilha guardou (parte 92)
-  const filasDe = (t) => String((t && t.filas) || "").split("\n").map((l) => { const [id, ...f] = l.split("\t"); return { id: (id || "").trim(), fila: f.join(" ").trim() }; }).filter((x) => x.id || x.fila);
+  const filasDe = (t) => String((t && t.filas) || "").split("\n").map((l) => { const [id, ...f] = l.split("\t"); return { id: (id || "").trim(), fila: f.filter((p) => !p.startsWith("§")).join(" ").trim() }; }).filter((x) => x.id || x.fila);
   const filasTxt = (t) => { const F = filasDe(t); return F.length > 1 ? F.map((x) => `${x.fila || "(sem fila)"}${x.id ? " (#" + x.id + ")" : ""}`).join(" · ") : (t && t.fila) || ""; };
   const filasHtml = (t) => filasDe(t).map((x) => `<div class="tk-fila">${esc(x.fila || "(sem fila)")}${x.id ? ` · <a href="https://appv2.360multi.com/tickets/${encodeURIComponent(x.id)}" target="_blank" rel="noopener noreferrer" title="Abrir o ticket no Multi360">#${esc(x.id)}</a>` : ""}</div>`).join("");
   function marcaTicket(p) {
@@ -5088,7 +5088,7 @@ ${extra}
         d = d instanceof Date ? d.toISOString() : d ? String(d).replace(" ", "T") : null;
         const novo = { nf, fila: cFila >= 0 && r[cFila] != null ? String(r[cFila]).trim() : null, tipo: cTipo >= 0 && r[cTipo] != null ? String(r[cTipo]).trim() : null,
           motivo: cMot >= 0 && r[cMot] != null ? String(r[cMot]).trim() : null, id_ticket: cId >= 0 && r[cId] != null ? String(r[cId]).trim() : null, criado_em: d, qtd: 1 };
-        novo.filas = `${novo.id_ticket || ""}\t${novo.fila || ""}`;   // parte 92: todas as filas da nota (uma linha por ticket: id TAB fila)
+        novo.filas = `${novo.id_ticket || ""}\t${novo.fila || ""}${novo.tipo ? "\t§" + novo.tipo : ""}`;   // 18/12: + tipo de cada ticket (§) para o Radar achar a Reposição mesmo quando o ticket mais novo é outro   // parte 92: todas as filas da nota (uma linha por ticket: id TAB fila)
         const ant = porNF.get(nf);
         if (!ant) porNF.set(nf, novo);
         else { novo.qtd = ant.qtd + 1; const mais = String(novo.criado_em || "") >= String(ant.criado_em || "");
