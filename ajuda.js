@@ -83,6 +83,12 @@
       "Os quadros por marketplace, transportadora e dias filtram a lista; o ID Anymarket abre o pedido no 360. <b>⬇ Baixar Excel</b> traz a lista filtrada.",
       "A ligação entre os arquivos é pelo ID Anymarket da base; se faltar, pela chave da NF ou pelo código do pedido no marketplace."
     ], "O arquivo não é gravado no banco e os dados do cliente (nome, CPF, endereço) não são lidos. A Intelipost vem da base do E-loggia: suba a base do dia antes de comparar."],
+    ["debitos", "Débitos", "Menu 💸 Débitos: mostra o que está acontecendo com cada ticket da fila Análise de débitos do Multi360, cruzando com a planilha de Reposições.", "Sempre que exportar a fila Análise de débitos do 360.", [
+      "No Multi360, exporte o relatório de tickets da fila <b>Análise de débitos</b> e suba no botão <b>⇪ Subir planilha de débitos</b>. A planilha fica salva para todos.",
+      "Cada ticket entra em um card só (a soma bate com o total): NF de reposição em nome da transportadora, em nome do cliente, reposição sem NF ainda, reposição concluída sem NF, reposição não achada e débito de cancelamento.",
+      "Card <b>⚠ NF da TP com CT-e emitido</b> = NF em nome da transportadora que teve CT-e: conferir.",
+      "Clique num card, numa transportadora, numa fila ou numa faixa de dias para filtrar a lista. <b>⬇ Excel</b> traz a lista filtrada."
+    ], "A ligação com Reposições é pelo ID Anymarket (e NF original). Suba a planilha de Reposições atualizada antes. Nenhum robô atua no 360 nesta aba."],
     ["linksrast", "Links de rastreio", "Menu 🔐 Links de rastreio (Logística e SAC): um quadradinho por transportadora com link, domínio, CPF/CNPJ, login, senha e observação.", "Sempre que precisar rastrear no site da transportadora.", [
       "Cards <b>Entregas</b>, <b>Retirada no cliente</b> e <b>Todas</b> filtram os quadradinhos; a busca acha pelo nome, domínio, link ou observação.",
       "<b>Abrir ↗</b> abre o site; <b>⧉</b> copia o campo; a senha fica escondida até clicar em <b>👁</b>.",
@@ -159,7 +165,7 @@
       "Para alguém ver só a Consulta SAC, adicione o e-mail em <b>Logins do SAC</b>.",
     ], ""],
   ];
-  const ICONE = { rotina: "★", gerencial: "▦", entregas: "✓", transp: "🚚", uf: "⌖", canais: "◎", preventivo: "◷", retlink: "🔗", linksrast: "🔐", anymkt: "🔄", responsaveis: "👤", reposicao: "↻", alterar: "✎", conferencia: "☑", documentos: "🗎", barrar: "⛔", sac: "☎", logins: "🔑" };
+  const ICONE = { rotina: "★", gerencial: "▦", entregas: "✓", transp: "🚚", uf: "⌖", canais: "◎", preventivo: "◷", retlink: "🔗", linksrast: "🔐", anymkt: "🔄", debitos: "💸", responsaveis: "👤", reposicao: "↻", alterar: "✎", conferencia: "☑", documentos: "🗎", barrar: "⛔", sac: "☎", logins: "🔑" };
   const sec = ([id, tit, serve, quando, passos, atencao]) => `
     <details class="cartao aj-sec" data-aj="${id}"${id === "rotina" ? " open" : ""}>
       <summary><span class="aj-ic">${ICONE[id] || "•"}</span><b>${tit}</b><span class="sub"> · ${serve}</span></summary>

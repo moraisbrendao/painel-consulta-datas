@@ -201,6 +201,8 @@
     if (PAL_TRANSP.test(n) || daTk.includes(n.split(" ")[0]))
       return ["transp", nomeC(String(cli).replace(/\b(TRANSPORTES?|TRANSPORTADORA|E LOGISTICA|LOGISTICA|INTEGRADA|DE CARGAS|RODOVIARIOS?|SOLUCOES)\b/gi, " ")) || nomeC(cli)];
     return ["cliente", ""]; }
+  // Débitos (18/12) usa a mesma regra de "em nome de quem" e de nomes de transportadora
+  window.__r3emNome = emNome; window.__r3une = (n) => { const u = TRANSP_UNE.find(([re]) => re.test(norm(n))); return u ? u[1] : nomeC(String(n || "").trim()); };
   let cteAba = "todas", cteTodas = false; const CTE_L = new Map();
   function cteQuadro(F) {
     const box = $("r3-cte-corpo"); if (!box) return;

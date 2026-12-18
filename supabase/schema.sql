@@ -5949,3 +5949,21 @@ begin
 end $$;
 revoke all on function public.importar_repo360(jsonb, boolean, text, integer) from public, anon;
 grant execute on function public.importar_repo360(jsonb, boolean, text, integer) to authenticated;
+-- Parte 135 (18/12): planilha de Débitos (fila Análise de débitos) guardada para todos verem
+create table if not exists public.debitos_plan (
+  id          integer primary key default 1 check (id = 1),
+  arquivo     text,
+  linhas      jsonb not null default '[]'::jsonb,
+  total       integer,
+  enviado_por text default (auth.jwt() ->> 'email'),
+  enviado_em  timestamptz not null default now()
+);
+alter table public.debitos_plan enable row level security;
+drop policy if exists "logados leem" on public.debitos_plan;
+create policy "logados leem" on public.debitos_plan for select to authenticated using (true);
+drop policy if exists "logados gravam" on public.debitos_plan;
+create policy "logados gravam" on public.debitos_plan for insert to authenticated with check (true);
+drop policy if exists "logados atualizam" on public.debitos_plan;
+create policy "logados atualizam" on public.debitos_plan for update to authenticated using (true) with check (true);
+revoke all on public.debitos_plan from anon;
+grant select, insert, update on public.debitos_plan to authenticated;
