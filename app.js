@@ -1812,6 +1812,8 @@ ${extra}
       $(id).innerHTML = X.map((x) => linha(d, x) + n3(x) + "</tr>").join("")
         + (X.length ? `<tr class="tot-linha"><td>Total</td>${n3(t)}</tr>` : `<tr><td colspan="5" class="vazio">Nenhum pedido em aberto.</td></tr>`);
     });
+    { const st = $("g-cruz-tp"), ks = T.map((x) => x.k).sort((a, b) => a.localeCompare(b));   // Brenda 18/12: filtro ao lado do Compartilhar
+      st.innerHTML = `<option value="">Todas as transportadoras</option>` + ks.map((k) => `<option${k === gCruz.transp ? " selected" : ""}>${esc(k)}</option>`).join(""); }
     const sel = Object.keys(CZ).filter((d) => gCruz[d] !== null);
     $("g-cruz-sel").hidden = $("g-cruz-limpar").hidden = !sel.length;
     $("g-cruz-sel").innerHTML = sel.map((d) => `<span class="chip-sel">${CZ_NOME[d]}: <b>${esc(gCruz[d])}</b> <button class="link" data-czx="${d}" title="Tirar">✕</button></span>`).join("");
@@ -1832,6 +1834,7 @@ ${extra}
     if (d === "uf" && gCruz.cid !== null && gCruz.uf !== null && !gFiltradosCache.some((r) => !r._fechado && CZ.uf(r) === gCruz.uf && CZ.cid(r) === gCruz.cid)) gCruz.cid = null;   // cidade de outra UF
     czMudou(abrir);
   });
+  $("g-cruz-tp").addEventListener("change", (e) => { gCruz.transp = e.target.value || null; czMudou(); });
   $("g-cruz-limpar").addEventListener("click", () => { Object.keys(gCruz).forEach((d) => (gCruz[d] = null)); czMudou(); });
   $("g-cruz-extrair").addEventListener("click", () => {
     const wb = XLSX.utils.book_new();
