@@ -31,6 +31,18 @@
     ["semrep", "🔎 Reposição não achada", "azul", "não achei ticket de reposição para esse pedido na planilha de reposições"],
     ["cancel", "↩ Débito de cancelamento", "roxo", "tickets de débito do tipo Cancelamento"]];
   const SITN = Object.fromEntries(SIT.map((s) => [s[0], s[1]]));
+  // Brenda 18/12: os cards da regra antiga (do robô), agora calculados pela planilha. Não somam: um ticket pode estar em mais de um.
+  const parcial = (x) => /parcial/i.test(x.tipo_rep || (x.rep && x.rep.tipo_repo) || "");
+  const fechou = (x) => x.rep && /conclu|resolvid|encerrad|finaliz/i.test(x.rep.status || "");
+  const REGRA = [
+    ["r_afazer", "A fazer (entra na regra)", "ambar", "reposição parcial com NF de reposição em nome da TP", (x) => x.sit === "transp" && parcial(x)],
+    ["r_pendnf", "Pendente nota de cobrança para atuar", "", "reposição parcial ainda sem NF emitida", (x) => (x.sit === "andamento" || x.sit === "concsem") && parcial(x)],
+    ["r_cli", "Reposição parcial em nome do cliente", "vermelho", "a NF de reposição está em nome do cliente, não da transportadora", (x) => x.sit === "cliente" && parcial(x)],
+    ["r_fech", "Reposição fechada · débito aberto", "vermelho", "o ticket de reposição já fechou e o débito segue em Análise de débitos", (x) => fechou(x)],
+    ["r_semrep", "Débito sem reposição achada", "", "não achei a reposição pelo ID Anymarket / NF", (x) => x.sit === "semrep"],
+    ["r_cancel", "Débito de cancelamento", "roxo", "tickets de débito do tipo Cancelamento", (x) => x.sit === "cancel"],
+    ["r_fora", "Fora da regra", "azul", "reposição total ou sem tipo (parcial/total)", (x) => x.sit !== "cancel" && x.sit !== "semrep" && !parcial(x)]];
+  const REGN = Object.fromEntries(REGRA.map((r) => [r[0], r]));
 
   function montar() {
     if (montado) return; montado = true;
@@ -44,6 +56,8 @@
         <div class="acoes-robo"><label class="btn amarelo">⇪ Subir planilha de débitos<input id="dp-arq" type="file" accept=".xlsx,.xls,.csv" hidden></label>
           <button id="dp-xl" class="btn contorno" type="button">⬇ Excel</button></div></div>
       <section class="kpis" id="dp-cards"></section>
+      <h3 class="dp-sub">Pela regra do débito <small>(os mesmos cards de antes do robô, calculados pela planilha; um ticket pode aparecer em mais de um)</small></h3>
+      <section class="kpis" id="dp-regra"></section>
       <div class="dp-grid">
         <section class="cartao"><h2>Por transportadora</h2><div class="tabela-wrap" style="max-height:420px"><table class="tabela-pedidos" id="dp-tp"></table></div></section>
         <section class="cartao"><h2>Onde está a reposição (fila)</h2><div class="tabela-wrap" style="max-height:420px"><table class="tabela-pedidos" id="dp-fila"></table></div>
@@ -142,7 +156,8 @@
     $("dp-cards").innerHTML = kp("todos", "Fila Análise de débitos", "", "tickets na planilha (= soma dos cards)", B.length)
       + SIT.filter(([k]) => k !== "nfsem" || conta(k)).map(([k, r, c, s]) => kp(k, r, c, s, conta(k))).join("")
       + kp("alerta", "⚠ NF da TP com CT-e emitido", "vermelho", "em nome da transportadora não pode ter CT-e: conferir", alerta.length);
-    let F = card === "todos" ? B : card === "alerta" ? alerta : B.filter((x) => x.sit === card);
+    $("dp-regra").innerHTML = REGRA.map(([k, r, c, s, f]) => kp(k, r, c, s, B.filter(f).length)).join("");
+    let F = card === "todos" ? B : card === "alerta" ? alerta : REGN[card] ? B.filter(REGN[card][4]) : B.filter((x) => x.sit === card);
     if (filaSel) F = F.filter((x) => (x.rep ? x.rep.fila || "—" : "—") === filaSel);
     if (idSel) { const f = FX.find((q) => q[0] === idSel); F = F.filter((x) => f[2](x.idade)); }
     // por transportadora
@@ -154,7 +169,7 @@
     const FI = new Map(); B.forEach((x) => { const f = x.rep ? x.rep.fila || "—" : "—"; FI.set(f, (FI.get(f) || 0) + 1); });
     $("dp-fila").innerHTML = `<thead><tr><th>Fila do ticket de reposição</th><th>Débitos</th></tr></thead><tbody>` + [...FI].sort((a, b) => b[1] - a[1]).map(([f, n]) => `<tr${f === filaSel ? ' class="sel"' : ""}><td><a href="#" data-dp-fila="${esc(f)}" onclick="return false">${esc(f === "—" ? "— (sem reposição achada / cancelamento)" : f)}</a></td><td>${fmt(n)}</td></tr>`).join("") + "</tbody>";
     $("dp-idade").innerHTML = `<thead><tr><th>Desde a criação do débito</th><th>Tickets</th></tr></thead><tbody>` + FX.map(([k, r, f]) => `<tr${k === idSel ? ' class="sel"' : ""}><td><a href="#" data-dp-id="${k}" onclick="return false">${r}</a></td><td>${fmt(B.filter((x) => f(x.idade)).length)}</td></tr>`).join("") + "</tbody>";
-    const tit = card === "todos" ? "Todos os tickets" : card === "alerta" ? "NF da TP com CT-e emitido" : SITN[card];
+    const tit = card === "todos" ? "Todos os tickets" : card === "alerta" ? "NF da TP com CT-e emitido" : REGN[card] ? REGN[card][1] : SITN[card];
     $("dp-titulo").textContent = `${tit}${filaSel ? " · fila " + filaSel : ""}${idSel ? " · " + FX.find((q) => q[0] === idSel)[1] : ""} (${fmt(F.length)})`;
     F = [...F].sort((a, b) => (b.idade ?? 0) - (a.idade ?? 0));
     $("dp-lista").innerHTML = `<thead><tr><th>Débito</th><th>Tipo</th><th>O que está acontecendo</th><th>Transportadora</th><th>NF original</th><th>Pedido</th><th>Status Intelipost</th><th>Ticket de reposição</th><th>Fila da reposição</th><th>NF de reposição</th><th>Em nome de</th><th>CT-e</th><th>Na fila há</th></tr></thead><tbody>`
