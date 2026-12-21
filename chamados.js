@@ -287,7 +287,8 @@
     [.25, .5, .75, 1].forEach((f) => (svg += `<line x1="0" x2="${W}" y1="${Hh - Hh * f}" y2="${Hh - Hh * f}" class="gl"/>`));
     D.forEach((d, i) => { let y = Hh; const x = i * bw + pad / 2, w = bw - pad, tot = Object.values(S[d]).reduce((a, b) => a + b, 0);
       svg += `<g${clicavel ? ` data-ch-dia="${d}" class="${fDia && fDia !== d ? "off" : ""}"` : ' class="nc"'}><title>${ddmm(d)}: ${tit(tot, S[d])}</title><rect x="${i * bw}" y="0" width="${bw}" height="${Hh}" class="hit"/>`;
-      Object.keys(S[d]).forEach((k) => { const h = S[d][k] / mx * (Hh - 8); if (!h) return; y -= h; svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(3, w / 3)}" style="fill:${cor(k)}"/>`; });
+      Object.keys(S[d]).forEach((k) => { const h = S[d][k] / mx * (Hh - 16); if (!h) return; y -= h; svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(3, w / 3)}" style="fill:${cor(k)}"><title>${ddmm(d)} · ${k}: ${S[d][k]}</title></rect>`;
+        if (n <= 31 && h >= 11) svg += `<text x="${x + w / 2}" y="${y + h / 2 + 3.5}" class="sg">${S[d][k]}</text>`; });   // Brenda 21/12: quantidade dentro de cada cor
       if (tot && n <= 31) svg += `<text x="${i * bw + bw / 2}" y="${Math.max(9, y - 3)}" class="vl">${tot}</text>`;
       if (n <= 31 && (i % (n > 14 ? 3 : 1) === 0 || i === n - 1)) svg += `<text x="${i * bw + bw / 2}" y="${Hh + 15}">${ddmm(d)}</text>`;
       else if (n > 31 && i % 10 === 0) svg += `<text x="${i * bw + bw / 2}" y="${Hh + 15}">${ddmm(d)}</text>`;
