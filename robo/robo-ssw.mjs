@@ -936,6 +936,13 @@ if (MODO === "diag-repohist") {   // detalhamento (aba Reposições) guardado: d
   const R = await chamar("repo360?select=data_solic&order=data_solic.desc.nullslast&limit=1").catch(() => []); log("repo360 (detalhamento_reposicoes360) mais novo:", R[0] && R[0].data_solic);
   process.exit(0);
 }
+if (MODO === "diag-cte") {   // aba CT-e duplicado: o que está gravado (só mês/tipo/total/tamanho e tempos)
+  await entrarSupabase();
+  let t = Date.now(); try { const x = await chamar("cte_auditoria?select=mes,tipo,total,enviado_em,arquivo"); log(`cte_auditoria linhas ${x.length} em ${((Date.now() - t) / 1000).toFixed(1)} s`); x.forEach((r) => log(`  ${r.mes} ${r.tipo} total ${r.total} em ${r.enviado_em}`)); } catch (e) { log("lista ERRO " + String(e.message).slice(-200)); }
+  t = Date.now(); try { const x = await chamar("cte_auditoria?select=*"); log(`select * ok: ${x.length} linhas, ${Math.round(JSON.stringify(x).length / 1024)} KB em ${((Date.now() - t) / 1000).toFixed(1)} s`); } catch (e) { log(`select * ERRO em ${((Date.now() - t) / 1000).toFixed(1)} s: ` + String(e.message).slice(-200)); }
+  t = Date.now(); try { const x = await chamar("cte_decisao?select=nf"); log(`cte_decisao ${x.length}`); } catch (e) { log("decisao ERRO " + String(e.message).slice(-200)); }
+  process.exit(0);
+}
 if (MODO === "diag-db") {   // tempos de consultas simples, uma por vez (só tempos e contagens)
   await entrarSupabase();
   try { const [bi] = await chamar("base_info?select=enviado_em,arquivo,linhas,total&limit=1").catch(async () => await chamar("base_info?select=*&limit=1")); log("base_info: " + JSON.stringify(Object.fromEntries(Object.entries(bi || {}).filter(([k]) => !/por|mail/i.test(k)))).slice(0, 300)); } catch (e) { log("base_info: erro " + String(e.message).slice(0, 80)); }
