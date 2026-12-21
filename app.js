@@ -2840,7 +2840,7 @@ ${extra}
     return out;
   }
   const G_XLS_COLS = ["Pedido Intelipost", "ID Any", "Pedido Anymarket", "Nota-Série", "Número da NF", "Série", "Nova NF reposição", "Data Estimada 360 (AL)", "Nova Data (sistema)",
-    "Observação do BI", "Fila", "Status da fila", "Status da Ocorrencia", "Ultima mensagem da ocorrencia", "Canal", "Origem", "Transportadora", "Status", "Micro Stauts",
+    "Observação do BI", "Filas do pedido (todos os tickets)", "Status da fila", "Status da Ocorrencia", "Ultima mensagem da ocorrencia", "Canal", "Origem", "Transportadora", "Status", "Micro Stauts",
     "Range de Atraso", "Dias de Atraso", "De quem é o atraso", "Últ. Movimento", "Data Criação", "Data Emissão", "Data Expedição", "Emissão do CT-e", "Prev. Original",
     "Prev. Atual", "Data Entrega", "UF", "Cidade", "CEP", "Chave da nota", "Link Rastreio", "Valor da NF", "Valor recebido CT-e", "Nº do CT-e", "Ticket", "Qtd de tickets",
     "Pedido Promob", "SKU", "Status Prazo", "Situação", "Transportadora de redespacho", "Trocas da data prometida", "Prazo da transportadora (dias úteis)", "Dias sem movimento",
@@ -2882,7 +2882,7 @@ ${extra}
       const ft = filasNF.get(chaveNF(nfs)) || {};
       const pmT = media(r.transp), base = r.despacho || r.criado, prevEst = pmT !== null && /^\d{4}-\d{2}-\d{2}/.test(base || "") ? somaSeg(base.slice(0, 10), pmT) : null;
       return [r.pedido, x.id_any || "", x.pedido_any || "", nfs, r.nf, r.serie, d.repo_nf || "", br(e.prev_360), br(t.nova_data), "",
-        tk.fila || ft.fila || "", ft.status || "", d.ocorr_status || "", d.ocorr_msg || "", r.canal || "", r.origem || "", r.transp || "", r.status || "", r.micro || "",
+        filasTxt(tk) || ft.fila || "", ft.status || "", d.ocorr_status || "", d.ocorr_msg || "", r.canal || "", r.origem || "", r.transp || "", r.status || "", r.micro || "",
         r.range || "", r.diasAtr ?? (r._atraso || 0), quem(r), br(r.ult), br(r.criado), br(x.faturamento), br(r.despacho), br(x.emissao_cte), br(r.prevOrig),
         br(r.prev), br(r.entrega), r.uf || "", r.cidade || "", x.cep || "", x.chave || "", e.link_rastreio || "", x.valor_nf ?? "", x.valor_cte ?? "", x.num_cte || "", tk.id_ticket || "", tk.qtd || "",
         x.promob || "", x.sku || "", r.sprazo || "", G_SIT_NOME[r._sit] || "", x.redespacho || "", x.trocas ?? 0, x.prazo_transp ?? "", r._fechado ? "" : r._parado ?? "",
@@ -5040,8 +5040,9 @@ ${extra}
   const chaveNF = (v) => String(v ?? "").trim().split("-").map((x) => x.trim().replace(/\.0+$/, "").replace(/^0+(?=\d)/, "")).join("-");
   const ticketDe = (p) => tickets.get(chaveNF(p.nf)) || null;
   // filas de todos os tickets da nota (Brenda 26/11): [{id, fila}], só quando a planilha guardou (parte 92)
-  const filasDe = (t) => String((t && t.filas) || "").split("\n").map((l) => { const [id, ...f] = l.split("\t"); return { id: (id || "").trim(), fila: f.filter((p) => !p.startsWith("§")).join(" ").trim() }; }).filter((x) => x.id || x.fila);
-  const filasTxt = (t) => { const F = filasDe(t); return F.length > 1 ? F.map((x) => `${x.fila || "(sem fila)"}${x.id ? " (#" + x.id + ")" : ""}`).join(" · ") : (t && t.fila) || ""; };
+  const filasDe = (t) => String((t && t.filas) || "").split("\n").map((l) => { const [id, ...f] = l.split("\t"); return { id: (id || "").trim(), fila: f.filter((p) => !/^[§¤]/.test(p)).join(" ").trim(), tipo: (f.find((p) => p.startsWith("§")) || "").slice(1).trim() }; }).filter((x) => x.id || x.fila);
+  // Brenda 21/12: relatórios mostram TODAS as filas do pedido (uma por ticket), com o nº e o tipo do ticket
+  const filasTxt = (t) => { const F = filasDe(t); return F.length ? F.map((x) => `${x.fila || "(sem fila)"}${x.id || x.tipo ? " (" + [x.id ? "#" + x.id : "", x.tipo].filter(Boolean).join(" · ") + ")" : ""}`).join(" | ") : (t && t.fila) || ""; };
   const filasHtml = (t) => filasDe(t).map((x) => `<div class="tk-fila">${esc(x.fila || "(sem fila)")}${x.id ? ` · <a href="https://appv2.360multi.com/tickets/${encodeURIComponent(x.id)}" target="_blank" rel="noopener noreferrer" title="Abrir o ticket no Multi360">#${esc(x.id)}</a>` : ""}</div>`).join("");
   function marcaTicket(p) {
     if (!ticketsInfo) return p.qtd_tickets ? `<div class="s">🎫 ${p.qtd_tickets} ticket${p.qtd_tickets > 1 ? "s" : ""} SAC${p.motivo_ticket ? " · " + esc(p.motivo_ticket) : ""}</div>` : "";
@@ -6698,7 +6699,7 @@ ${extra}
     const MAX = 500, L = lmLinhas;
     $("lm-tit").textContent = titulo.replace(/\s*\(\d[\d.]*\)\s*$/, "");
     $("lm-qtd").textContent = `${fmt(L.length)} pedido(s)`;
-    $("lm-linhas").innerHTML = L.slice(0, MAX).map((l) => `<tr><td class="p" title="${esc(l.pedido)}">${esc(l.nf)}</td><td>${esc(l.transp)}</td><td>${esc(l.uf)}</td><td>${esc(l.cidade)}</td><td class="s">${esc(l.micro)}</td><td class="s tk">${l.tk ? (filasDe(l.tk).length > 1 ? `<b>${l.tk.qtd} tickets:</b>${filasHtml(l.tk)}` : esc(l.tk.fila || "—")) : ""}</td>
+    $("lm-linhas").innerHTML = L.slice(0, MAX).map((l) => `<tr><td class="p" title="${esc(l.pedido)}">${esc(l.nf)}</td><td>${esc(l.transp)}</td><td>${esc(l.uf)}</td><td>${esc(l.cidade)}</td><td class="s">${esc(l.micro)}</td><td class="s tk">${l.tk ? (filasDe(l.tk).length >= 1 ? `${filasDe(l.tk).length > 1 ? `<b>${filasDe(l.tk).length} tickets:</b>` : ""}${filasHtml(l.tk)}` : esc(l.tk.fila || "—")) : ""}</td>
       <td><span class="chip ${LM_COR[l.sit] || "cinza"}">${esc(G_SIT_NOME[l.sit] || "")}</span></td><td class="num">${l.atraso || "—"}</td><td>${br(l.prom) || "—"}</td><td>${br(l.nova) || "—"}</td><td>${br(l.ult) || "—"}</td>
       <td>${l.nf ? `<button type="button" class="link" data-ssw="${esc(l.nf)}" data-transp="${esc(l.transp)}" data-pedido="${esc(l.pedido)}">abrir</button>` : ""}</td></tr>`).join("")
       || `<tr><td colspan="12" class="vazio">Nenhum pedido neste card.</td></tr>`;
