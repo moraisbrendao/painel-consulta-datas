@@ -247,10 +247,14 @@
           "Valor total dos CT-e da nota (R$)": Math.round(n.total * 100) / 100, "Barrar / Devolução de valor / NFD / Reversa": alvosDe(n.nf).map((a) => a.replace(/^\S+\s/, "")).join(" | "), "Filas do pedido": (FILAS.get(n.nf) || []).map((y) => y.fila + (y.tipo ? " (" + y.tipo + ")" : "")).join(" | ") })))
       : card === "mesma"
       ? lista.flatMap((m) => m.L.map((x) => ({ NF: m.nf, Transportadora: x.tp, "Nº CT-e": x.cte, "Emissão CT-e": br(x.d), "UF CT-e": x.uf, "Valor CT-e (R$)": x.v })))
-      : lista.flatMap((n) => n.L.map((x) => ({ NF: n.nf, Situação: SN[n.sit], Transportadora: x.tp, "Nº CT-e": x.cte, "Emissão CT-e": br(x.d), "UF CT-e": x.uf, "Valor CT-e (R$)": x.v, Redespacho: x.rd ? "SIM" : "NÃO",
-          "Carta de correção": n.cc ? n.cc.t : "", "Data da carta": n.cc ? br(n.cc.q) : "", "TP certa": n.certa, "É a TP errada": n.erradas.includes(x.k) ? "SIM" : "", "Frete indevido da nota (R$)": Math.round(n.valor * 100) / 100,
+      : lista.flatMap((n) => n.L.map((x, i) => ({ NF: n.nf, Situação: SN[n.sit], Transportadora: x.tp, "Nº CT-e": x.cte, "Emissão CT-e": br(x.d), "UF CT-e": x.uf, "Valor CT-e (R$)": x.v, Redespacho: x.rd ? "SIM" : "NÃO",
+          "Carta de correção": n.cc ? n.cc.t : "", "Data da carta": n.cc ? br(n.cc.q) : "", "TP certa": n.certa, "É a TP errada": n.erradas.includes(x.k) ? "SIM" : "", "Frete indevido deste CT-e (R$)": n.erradas.includes(x.k) ? x.v : 0, "1ª linha da nota (contar notas)": i === 0 ? 1 : 0,
           "Barrar / Devolução de valor / NFD / Reversa": alvosDe(n.nf).map((a) => a.replace(/^\S+\s/, "")).join(" | "), "Filas do pedido": (FILAS.get(n.nf) || []).map((x) => x.fila + (x.tipo ? " (" + x.tipo + ")" : "")).join(" | ") })));
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(L), "Lista");
+    const wb = XLSX.utils.book_new();
+    // Brenda 21/12: a aba Resumo bate com o card (notas e frete indevido); a Lista tem 1 linha por CT-e
+    if (card !== "mesma" && card !== "multi") XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Card", SIT[card] ? SIT[card][0] : card], ["Notas", lista.length], ["CT-e (linhas da aba Lista)", L.length],
+      ["Frete indevido (R$)", Math.round(lista.reduce((s, n) => s + n.valor, 0) * 100) / 100], [], ["A aba Lista tem uma linha por CT-e. Para somar o frete indevido use a coluna \"Frete indevido deste CT-e\"; para contar notas some a coluna \"1ª linha da nota\"."]]), "Resumo");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(L), "Lista");
     XLSX.writeFile(wb, `cte_${(SIT[card] ? SIT[card][0] : card).replace(/[^\wÀ-ú]+/g, "_").replace(/^_|_$/g, "").slice(0, 40)}_${new Date().toISOString().slice(0, 10)}.xlsx`);
   }
   function excel() {
