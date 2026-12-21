@@ -96,7 +96,7 @@
       const d = e.target.closest("[data-cd-dec]"); if (d) { decidir(d.dataset.cdDec, d.value); return; }
     });
     pag.addEventListener("click", (e) => {
-      const c = e.target.closest("[data-cd]"); if (c) { card = c.dataset.cd; desenhar(); return; }
+      const c = e.target.closest("[data-cd]"); if (c) { card = c.dataset.cd; desenhar(); if (e.target.closest("[data-cd-xl]")) excelLista(); return; }   // ⬇ do canto baixa o Excel do card (Brenda 21/12)
       const t = e.target.closest("[data-cd-tpsel]"); if (t) { fTp = fTp === t.dataset.cdTpsel ? "" : t.dataset.cdTpsel; $("cd-tp").value = fTp; card = "indevido"; desenhar(); $("cd-lista").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
       const a = e.target.closest("[data-cd-apagar]"); if (a) { apagar(a.dataset.cdApagar, a.dataset.cdTipo); return; }
     });
@@ -179,7 +179,7 @@
     const ok = (n) => (!fTp || n.tps.some((k) => n.nomes[k] === fTp)) && (!busca || [n.nf, ...n.L.map((x) => x.cte + " " + x.tp)].join(" ").toLowerCase().includes(busca));
     const B = NOTAS.filter(ok), BM = MESMA.filter((m) => (!fTp || m.tp === fTp) && (!busca || [m.nf, m.tp, ...m.L.map((x) => x.cte)].join(" ").toLowerCase().includes(busca)));
     const grupo = { indevido: B.filter(temErr), conferir: B.filter((n) => n.sit === "conferir"), cc_fora: B.filter((n) => n.sit === "cc_fora"), redesp: B.filter((n) => n.sit === "redesp"), todos: B };
-    const kp = (k, n, extra) => `<button class="kpi ${SIT[k][1]}${card === k ? " ativa" : ""}" data-cd="${k}"><span class="kpi-rot">${SIT[k][0]}</span><b class="kpi-num">${fmt(n)}</b><small>${extra || SIT[k][2]}</small></button>`;
+    const kp = (k, n, extra) => `<button class="kpi ${SIT[k][1]}${card === k ? " ativa" : ""}" data-cd="${k}"><span class="kpi-rot">${SIT[k][0]}</span><b class="kpi-num">${fmt(n)}</b><small>${extra || SIT[k][2]}</small><i data-cd-xl title="Baixar o Excel deste card">⬇</i></button>`;
     $("cd-cards").innerHTML = kp("indevido", grupo.indevido.length, `${brl(grupo.indevido.reduce((s, n) => s + n.valor, 0))} cobrados indevidamente`) + kp("conferir", grupo.conferir.length) + kp("cc_fora", grupo.cc_fora.length)
       + kp("redesp", grupo.redesp.length) + kp("todos", B.length) + kp("mesma", BM.length, `${brl(BM.reduce((s, m) => s + m.extra, 0))} nos CT-e a mais (só informação)`);
     // resumo por TP errada
