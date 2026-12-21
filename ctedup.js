@@ -127,14 +127,21 @@
     if (v) DEC.set(nf, { nf, errada: v, por: quem }); else DEC.delete(nf); calcular(); desenhar(); toast("Salvo.");
   }
 
+  // Brenda 21/12: ler tudo de uma vez estourava o tempo do Supabase e a aba ficava zerada → lê a lista e depois um arquivo por vez (com nova tentativa)
   async function carregar() {
     montar(); $("cd-info").textContent = "Lendo os arquivos guardados…";
+    let falhou = [];
     try {
-      const { data, error } = await sb().from("cte_auditoria").select("*"); if (error) throw error;
-      ARQ = new Map((data || []).map((r) => [r.mes + "|" + r.tipo, r]));
+      const { data: lst, error } = await sb().from("cte_auditoria").select("mes,tipo,arquivo,total,enviado_por,enviado_em"); if (error) throw error;
+      ARQ = new Map(); let feitos = 0;
+      const um = async (r) => { for (let t = 0; t < 3; t++) { const { data, error: e } = await sb().from("cte_auditoria").select("dados").eq("mes", r.mes).eq("tipo", r.tipo).limit(1);
+          if (!e && data && data[0]) { ARQ.set(r.mes + "|" + r.tipo, { ...r, dados: data[0].dados }); break; } if (t === 2) falhou.push(r.mes + " " + (r.tipo === "aud" ? "auditoria" : "cartas")); await new Promise((ok) => setTimeout(ok, 1500)); }
+        feitos++; $("cd-info").textContent = `Lendo os arquivos guardados… ${feitos} de ${lst.length}`; };
+      const fila = [...(lst || [])]; await Promise.all(Array.from({ length: 3 }, async () => { while (fila.length) await um(fila.shift()); }));
       const d2 = await sb().from("cte_decisao").select("*"); DEC = new Map((d2.data || []).map((r) => [r.nf, r]));
-    } catch (e) { ARQ = new Map(); $("cd-info").textContent = /cte_auditoria|does not exist|schema cache/i.test(e.message || "") ? "Falta rodar a parte 137 no Supabase." : "Não consegui ler: " + (e.message || e); }
+    } catch (e) { ARQ = new Map(); falhou = [/cte_auditoria|does not exist|schema cache/i.test(e.message || "") ? "Falta rodar a parte 137 no Supabase." : "Não consegui ler: " + (e.message || e)]; }
     carregado = true; calcular(); desenhar();
+    if (falhou.length) { $("cd-info").textContent = "⚠ Não consegui ler: " + falhou.join(", ") + ". Atualize a página (Ctrl+F5) para tentar de novo. " + $("cd-info").textContent; toast("Alguns arquivos não carregaram: " + falhou.join(", "), true); }
   }
 
   // ---------- cruzamento ----------
