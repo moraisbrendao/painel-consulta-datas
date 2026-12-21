@@ -163,7 +163,7 @@
     const nAud = [...ARQ.values()].filter((a) => a.tipo === "aud"), nCte = nAud.reduce((s, a) => s + (a.total || 0), 0);
     if ($("cd-info")) $("cd-info").textContent = nAud.length ? `${nAud.length} mês(es) de auditoria · ${fmt(nCte)} CT-e · ${fmt(P.size)} notas · ${fmt([...ARQ.values()].filter((a) => a.tipo === "cc").length)} arquivo(s) de cartas de correção.` : "Suba a auditoria de CT-e de pelo menos um mês.";
   }
-  const SIT = { indevido: ["💸 TP errada definida", "vermelho", "frete cobrado indevidamente: entra no resumo para cobrar"], conferir: ["🔎 Conferir (sem carta)", "ambar", "redespacho NÃO e sem carta de correção: escolha a TP errada"],
+  const SIT = { multi: ["📑 Notas com 2+ CT-e", "", "toda nota com mais de um CT-e emitido (de uma ou de várias TPs)"], indevido: ["💸 TP errada definida", "vermelho", "frete cobrado indevidamente: entra no resumo para cobrar"], conferir: ["🔎 Conferir (sem carta)", "ambar", "redespacho NÃO e sem carta de correção: escolha a TP errada"],
     cc_fora: ["✉ Carta aponta outra TP", "roxo", "a carta de correção indica uma transportadora que não emitiu CT-e"], redesp: ["🔁 Redespacho", "azul", "todos os CT-e marcados como redespacho: provável 1ª perna + entrega"],
     todos: ["Notas com 2+ transportadoras", "", "todas as notas com CT-e de mais de uma TP"], mesma: ["♊ Mesma TP, 2+ CT-e", "", "mesma transportadora emitiu mais de um CT-e para a nota (só informação)"] };
   const temErr = (n) => n.erradas.length > 0;
@@ -178,9 +178,12 @@
       + Array.from({ length: mAte }, (_, i) => `${ano}-${String(i + 1).padStart(2, "0")}`).map((m) => `<tr><td><b>${MESES[+m.slice(5) - 1]}</b>/${ano}</td>${linhaArq(m, "aud")}${linhaArq(m, "cc")}</tr>`).join("") + "</tbody>";
     const ok = (n) => (!fTp || n.tps.some((k) => n.nomes[k] === fTp)) && (!busca || [n.nf, ...n.L.map((x) => x.cte + " " + x.tp)].join(" ").toLowerCase().includes(busca));
     const B = NOTAS.filter(ok), BM = MESMA.filter((m) => (!fTp || m.tp === fTp) && (!busca || [m.nf, m.tp, ...m.L.map((x) => x.cte)].join(" ").toLowerCase().includes(busca)));
+    // Brenda 21/12: um card com todas as notas que têm mais de 1 CT-e (2+ TPs ou mesma TP)
+    const BX = [...B.map((n) => ({ nf: n.nf, L: n.L, ntp: n.tps.length, sit: n.sit, valor: n.valor, mes: n.mes })), ...BM.map((m) => ({ nf: m.nf, L: m.L, ntp: 1, sit: "mesma", valor: 0, mes: m.L.map((x) => x.mes).sort()[0] }))]
+      .map((x) => ({ ...x, total: x.L.reduce((s, y) => s + y.v, 0) }));
     const grupo = { indevido: B.filter(temErr), conferir: B.filter((n) => n.sit === "conferir"), cc_fora: B.filter((n) => n.sit === "cc_fora"), redesp: B.filter((n) => n.sit === "redesp"), todos: B };
     const kp = (k, n, extra) => `<button class="kpi ${SIT[k][1]}${card === k ? " ativa" : ""}" data-cd="${k}"><span class="kpi-rot">${SIT[k][0]}</span><b class="kpi-num">${fmt(n)}</b><small>${extra || SIT[k][2]}</small><i data-cd-xl title="Baixar o Excel deste card">⬇</i></button>`;
-    $("cd-cards").innerHTML = kp("indevido", grupo.indevido.length, `${brl(grupo.indevido.reduce((s, n) => s + n.valor, 0))} cobrados indevidamente`) + kp("conferir", grupo.conferir.length) + kp("cc_fora", grupo.cc_fora.length)
+    $("cd-cards").innerHTML = kp("multi", BX.length, `${fmt(BX.reduce((s, x) => s + x.L.length, 0))} CT-e · ${brl(BX.reduce((s, x) => s + x.total, 0))}`) + kp("indevido", grupo.indevido.length, `${brl(grupo.indevido.reduce((s, n) => s + n.valor, 0))} cobrados indevidamente`) + kp("conferir", grupo.conferir.length) + kp("cc_fora", grupo.cc_fora.length)
       + kp("redesp", grupo.redesp.length) + kp("todos", B.length) + kp("mesma", BM.length, `${brl(BM.reduce((s, m) => s + m.extra, 0))} nos CT-e a mais (só informação)`);
     // resumo por TP errada
     const R = new Map(); NOTAS.filter(temErr).forEach((n) => n.erradas.forEach((k) => { const nome = n.nomes[k], r = R.get(nome) || { notas: 0, ctes: 0, v: 0 }; const L = n.L.filter((x) => x.k === k);
@@ -197,6 +200,19 @@
       <li>Cartas de correção para a <b>G.I. Transportes</b> são ignoradas.</li>
       <li>Mesma transportadora com nomes diferentes conta como uma só (ex.: Tempo Justo = VM, Via Cargas = Transiga).</li></ul>`;
     // lista
+    if (card === "multi") {
+      const F = [...BX].sort((a, b) => b.L.length - a.L.length || b.total - a.total || a.nf.localeCompare(b.nf)); lista = F;
+      lerFilas(F.map((n) => n.nf)).catch(() => {});
+      const NX = { decidido: "TP errada definida por você", cc: "TP errada pela carta", cc_fora: "carta aponta outra TP", redesp: "redespacho", conferir: "conferir", mesma: "mesma TP" };
+      $("cd-titulo").textContent = `${SIT.multi[0]}${fTp ? " · " + fTp : ""} (${fmt(F.length)})`;
+      $("cd-lista").innerHTML = `<thead><tr><th>NF</th><th>Qtd CT-e</th><th>Transportadoras</th><th>CT-e emitidos</th><th>Valor total dos CT-e</th><th>Filas do pedido (tickets)</th></tr></thead><tbody>`
+        + F.slice(0, 1500).map((n) => `<tr><td><b>${esc(n.nf)}</b><br><small>${esc(MESES[+String(n.mes || "").slice(5) - 1] || "")}</small></td><td><b>${n.L.length}</b></td>
+          <td>${n.ntp === 1 ? "1 (mesma TP)" : n.ntp}<br><small>${esc(NX[n.sit] || "")}</small></td>
+          <td>${n.L.map((x) => `<div><b>${esc(x.tp)}</b> · CT-e ${esc(x.cte)} · ${brl(x.v)} · ${br(x.d)}${x.uf ? " · " + esc(x.uf) : ""}${x.rd ? " · redesp." : ""}</div>`).join("")}</td>
+          <td>${brl(n.total)}</td>
+          <td>${alvosDe(n.nf).map((a) => `<span class="chip vermelho cd-fila">${esc(a)}</span>`).join(" ")}${(FILAS.get(n.nf) || []).map((x) => `<div><small>${esc(x.fila || "(sem fila)")}${x.tipo ? " · " + esc(x.tipo) : ""}${x.id ? ` · <a href="https://appv2.360multi.com/tickets/${encodeURIComponent(x.id)}" target="_blank" rel="noopener noreferrer">#${esc(x.id)}</a>` : ""}</small></div>`).join("") || (filasPedidas.has(n.nf) ? '<small style="color:#98a2b3">sem ticket aberto</small>' : '<small style="color:#98a2b3">…</small>')}</td></tr>`).join("") + "</tbody>";
+      $("cd-vazio").hidden = F.length > 0; return;
+    }
     if (card === "mesma") {
       $("cd-titulo").textContent = `${SIT.mesma[0]} (${fmt(BM.length)})`;
       $("cd-lista").innerHTML = `<thead><tr><th>NF</th><th>Transportadora</th><th>CT-e</th><th>Valor dos CT-e a mais</th></tr></thead><tbody>`
@@ -225,7 +241,11 @@
   function excelLista() {
     if (!lista.length) return toast("Nada nesta lista para baixar.", true);
     const SN = { decidido: "TP errada definida (manual)", cc: "TP errada definida (carta de correção)", cc_fora: "Carta aponta outra TP", redesp: "Redespacho", conferir: "Conferir" };
-    const L = card === "mesma"
+    const SX = { ...SN, mesma: "Mesma TP" };
+    const L = card === "multi"
+      ? lista.flatMap((n) => n.L.map((x) => ({ NF: n.nf, "Qtd CT-e da nota": n.L.length, "Qtd transportadoras": n.ntp, Situação: SX[n.sit] || "", Transportadora: x.tp, "Nº CT-e": x.cte, "Emissão CT-e": br(x.d), "UF CT-e": x.uf, "Valor CT-e (R$)": x.v, Redespacho: x.rd ? "SIM" : "NÃO",
+          "Valor total dos CT-e da nota (R$)": Math.round(n.total * 100) / 100, "Barrar / Devolução de valor / NFD / Reversa": alvosDe(n.nf).map((a) => a.replace(/^\S+\s/, "")).join(" | "), "Filas do pedido": (FILAS.get(n.nf) || []).map((y) => y.fila + (y.tipo ? " (" + y.tipo + ")" : "")).join(" | ") })))
+      : card === "mesma"
       ? lista.flatMap((m) => m.L.map((x) => ({ NF: m.nf, Transportadora: x.tp, "Nº CT-e": x.cte, "Emissão CT-e": br(x.d), "UF CT-e": x.uf, "Valor CT-e (R$)": x.v })))
       : lista.flatMap((n) => n.L.map((x) => ({ NF: n.nf, Situação: SN[n.sit], Transportadora: x.tp, "Nº CT-e": x.cte, "Emissão CT-e": br(x.d), "UF CT-e": x.uf, "Valor CT-e (R$)": x.v, Redespacho: x.rd ? "SIM" : "NÃO",
           "Carta de correção": n.cc ? n.cc.t : "", "Data da carta": n.cc ? br(n.cc.q) : "", "TP certa": n.certa, "É a TP errada": n.erradas.includes(x.k) ? "SIM" : "", "Frete indevido da nota (R$)": Math.round(n.valor * 100) / 100,
