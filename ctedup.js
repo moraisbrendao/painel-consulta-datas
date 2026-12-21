@@ -148,7 +148,7 @@
   function calcular() {
     const P = new Map(), CC = new Map();
     [...ARQ.values()].filter((a) => a.tipo === "aud").forEach((a) => { const E = a.dados.E || [];
-      Object.entries(a.dados.N || {}).forEach(([k, L]) => { const arr = P.get(k) || []; L.forEach(([ei, v, d, cte, rd, uf]) => arr.push({ tp: E[ei], k: chaveTp(E[ei]), v, d, cte, rd, uf, mes: a.mes })); P.set(k, arr); }); });
+      Object.entries(a.dados.N || {}).forEach(([k, L]) => { const arr = P.get(k) || []; L.forEach(([ei, v, d, cte, rd, uf]) => ignoraCte(E[ei], v) || arr.push({ tp: E[ei], k: chaveTp(E[ei]), v, d, cte, rd, uf, mes: a.mes })); P.set(k, arr); }); });
     [...ARQ.values()].filter((a) => a.tipo === "cc").forEach((a) => Object.entries(a.dados.M || {}).forEach(([k, [q, t]]) => { if (CC_IGNORA.has(chaveTp(t))) return; const o = CC.get(k); if (!o || o.q < q) CC.set(k, { q, t }); }));
     NOTAS = []; MESMA = [];
     P.forEach((L, nf) => {
@@ -174,6 +174,8 @@
     cc_fora: ["✉ Carta aponta outra TP", "roxo", "a carta de correção indica uma transportadora que não emitiu CT-e"], redesp: ["🔁 Redespacho", "azul", "todos os CT-e marcados como redespacho: provável 1ª perna + entrega"],
     todos: ["Notas com 2+ transportadoras", "", "todas as notas com CT-e de mais de uma TP"], mesma: ["♊ Mesma TP, 2+ CT-e", "", "mesma transportadora emitiu mais de um CT-e para a nota (só informação)"] };
   const temErr = (n) => n.erradas.length > 0;
+  // Brenda 21/12: CT-e da Rajlog com valor abaixo de R$ 1,00 são desconsiderados
+  const ignoraCte = (tp, v) => /rajlog/i.test(String(tp || "")) && +v < 1;
   // Brenda 21/12: CT-e de TPs diferentes emitidos no MESMO dia (sem redespacho) = cara de cobrança duplicada, não de reentrega
   function diasEntre(L) { const ds = L.map((x) => String(x.d || "").slice(0, 10)).filter(Boolean).sort(); return ds.length < 2 ? null : Math.round((Date.parse(ds[ds.length - 1]) - Date.parse(ds[0])) / 864e5); }
   const mesmoDia = (n) => n.sit !== "redesp" && n.dias === 0;
@@ -216,6 +218,7 @@
       <li><b>✉ Carta aponta outra TP:</b> a carta de correção indica uma transportadora que não tem CT-e nessa nota.</li>
       <li><b>🔁 Redespacho:</b> todos os CT-e estão marcados "Redespacho = SIM" na auditoria (normalmente 1ª perna + entrega). Não entram na cobrança, a não ser que você marque.</li>
       <li>Cartas de correção para a <b>G.I. Transportes</b> são ignoradas.</li>
+      <li>CT-e da <b>Rajlog</b> com valor abaixo de R$ 1,00 são desconsiderados.</li>
       <li><b>📅 TPs diferentes no mesmo dia:</b> CT-e de transportadoras diferentes emitidos na mesma data e sem redespacho. Reentrega sai dias depois, então isso tem cara de cobrança duplicada (a nota continua também no card da sua situação).</li>
       <li>Mesma transportadora com nomes diferentes conta como uma só (ex.: Tempo Justo = VM, Via Cargas = Transiga).</li></ul>`;
     // lista
