@@ -63,7 +63,8 @@
       <div class="ch-kpis" id="ch-cards"></div>
       <div class="ch-chips" id="ch-chips"></div>
       <div class="ch-insights" id="ch-ins"></div>
-      <div class="ch-g2"><section class="ch-pn"><div class="ch-pn-h"><h3>Linha do tempo</h3><span class="ch-leg" id="ch-leg"></span></div><div id="ch-tl"></div></section>
+      <div class="ch-g2"><div class="ch-col"><section class="ch-pn"><div class="ch-pn-h"><h3>Entradas por dia</h3><span class="ch-leg" id="ch-leg"></span></div><div id="ch-tl"></div><small class="ch-tl-nota">Casos pelo dia em que chegaram, por motivo (não muda quando você verifica).</small></section>
+        <section class="ch-pn"><div class="ch-pn-h"><h3>Saídas por dia</h3><span class="ch-leg" id="ch-leg2"></span></div><div id="ch-tl2"></div><small class="ch-tl-nota" id="ch-tl2-nota"></small></section></div>
         <section class="ch-pn"><div class="ch-pn-h"><h3>Mapa de calor · pendentes</h3><span id="ch-fontes" class="ch-fontes"></span></div><div id="ch-hm"></div></section></div>
       <section class="ch-pn" id="ch-quadro-box"><div class="ch-pn-h"><h3>Quadro de casos</h3><small>do mais antigo para o mais novo · anote o que fez e marque ✓ quando resolver</small></div><div class="ch-board" id="ch-board"></div></section>
       <section class="ch-pn" id="ch-lista-box"><div class="tabela-wrap"><table class="tabela-pedidos ch-tab" id="ch-tab"><thead><tr><th>Quando</th><th>Idade</th><th>Fonte</th><th>Tipo</th><th>Transportadora</th><th>NF</th><th>Pedido</th><th>SKU</th><th>Observação da transportadora</th><th>Ticket de reposição</th><th>Situação</th><th style="min-width:260px">O que eu fiz (fica no histórico)</th></tr></thead><tbody></tbody></table></div></section>
@@ -277,23 +278,39 @@
     $("ch-ins").innerHTML = I.map(([i, t]) => `<div><span>${i}</span><p>${t}</p></div>`).join("");
   }
 
-  function desenharTimeline(B, ok) {
-    const n = dias, hoje = new Date(Date.now() - 3 * 36e5), D = [];
-    for (let i = n - 1; i >= 0; i--) D.push(new Date(hoje.getTime() - i * 864e5).toISOString().slice(0, 10));
-    const S = Object.fromEntries(D.map((d) => [d, { Extravio: 0, Avaria: 0, "Falta de volumes": 0, ok: 0 }]));
-    B.forEach((x) => { const d = diaDe(x); if (!S[d]) return; if (ok(x)) S[d].ok++; else S[d][x.tipo]++; });
-    const mx = Math.max(1, ...D.map((d) => Object.values(S[d]).reduce((a, b) => a + b, 0)));
+  // Brenda 21/12: "Entradas por dia" fica sempre com a cor do motivo (histórico do que chegou); "Saídas por dia" conta o que saiu dos pendentes
+  // (Verificado/Finalizado) no dia em que foi marcado. Saída automática (entregue/cancelado ou com reposição) não tem data: aparece na nota.
+  function barrasDia(el, D, S, cor, clicavel, tit) {
+    const n = D.length, mx = Math.max(1, ...D.map((d) => Object.values(S[d]).reduce((a, b) => a + b, 0)));
     const W = 720, Hh = 150, bw = W / n, pad = Math.max(1, bw * .18);
     let svg = `<svg viewBox="0 0 ${W} ${Hh + 22}" class="ch-tl" preserveAspectRatio="none">`;
     [.25, .5, .75, 1].forEach((f) => (svg += `<line x1="0" x2="${W}" y1="${Hh - Hh * f}" y2="${Hh - Hh * f}" class="gl"/>`));
     D.forEach((d, i) => { let y = Hh; const x = i * bw + pad / 2, w = bw - pad, tot = Object.values(S[d]).reduce((a, b) => a + b, 0);
-      svg += `<g data-ch-dia="${d}" class="${fDia && fDia !== d ? "off" : ""}"><title>${ddmm(d)}: ${tot} caso(s) · ${S[d].ok} verificado(s)</title><rect x="${i * bw}" y="0" width="${bw}" height="${Hh}" class="hit"/>`;
-      [...MOT, "ok"].forEach((k) => { const h = S[d][k] / mx * (Hh - 8); if (!h) return; y -= h; svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(3, w / 3)}" style="fill:${k === "ok" ? "var(--ch-okbar)" : COR[k]}"/>`; });
+      svg += `<g${clicavel ? ` data-ch-dia="${d}" class="${fDia && fDia !== d ? "off" : ""}"` : ' class="nc"'}><title>${ddmm(d)}: ${tit(tot, S[d])}</title><rect x="${i * bw}" y="0" width="${bw}" height="${Hh}" class="hit"/>`;
+      Object.keys(S[d]).forEach((k) => { const h = S[d][k] / mx * (Hh - 8); if (!h) return; y -= h; svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(3, w / 3)}" style="fill:${cor(k)}"/>`; });
+      if (tot && n <= 31) svg += `<text x="${i * bw + bw / 2}" y="${Math.max(9, y - 3)}" class="vl">${tot}</text>`;
       if (n <= 31 && (i % (n > 14 ? 3 : 1) === 0 || i === n - 1)) svg += `<text x="${i * bw + bw / 2}" y="${Hh + 15}">${ddmm(d)}</text>`;
       else if (n > 31 && i % 10 === 0) svg += `<text x="${i * bw + bw / 2}" y="${Hh + 15}">${ddmm(d)}</text>`;
       svg += `</g>`; });
-    $("ch-tl").innerHTML = svg + "</svg>";
-    $("ch-leg").innerHTML = MOT.map((k) => `<i style="background:${COR[k]}"></i>${k}`).join(" ") + ` <i style="background:var(--ch-okbar)"></i>Verificado`;
+    $(el).innerHTML = svg + "</svg>";
+  }
+  function desenharTimeline(B, ok) {
+    const n = dias, hoje = new Date(Date.now() - 3 * 36e5), D = [];
+    for (let i = n - 1; i >= 0; i--) D.push(new Date(hoje.getTime() - i * 864e5).toISOString().slice(0, 10));
+    const zero = () => Object.fromEntries(MOT.map((k) => [k, 0]));
+    const S = Object.fromEntries(D.map((d) => [d, zero()]));
+    B.forEach((x) => { const d = diaDe(x); if (S[d] && x.tipo in S[d]) S[d][x.tipo]++; });
+    barrasDia("ch-tl", D, S, (k) => COR[k], true, (tot) => `${tot} caso(s) chegaram`);
+    $("ch-leg").innerHTML = MOT.map((k) => `<i style="background:${COR[k]}"></i>${k}`).join(" ");
+    // saídas: dia da última marcação manual Verificado/Finalizado de cada caso que hoje está fora dos pendentes
+    const quando = new Map(); H.forEach((h) => { if (h.acao === "verificado" || h.acao === "finalizado") { const a = quando.get(h.caso); if (!a || h.em > a) quando.set(h.caso, h.em); } });
+    const S2 = Object.fromEntries(D.map((d) => [d, zero()])); let semData = 0, fora = 0;
+    B.filter(ok).forEach((x) => { const ids = (x.ids || [String(x.id)]).map(String), em = ids.map((i) => quando.get(i)).filter(Boolean).sort().pop();
+      if (!em) { semData++; return; } const d = diaDe({ em }); if (S2[d] && x.tipo in S2[d]) S2[d][x.tipo]++; else fora++; });
+    barrasDia("ch-tl2", D, S2, (k) => COR[k], false, (tot) => `${tot} caso(s) saíram (verificados/finalizados)`);
+    $("ch-leg2").innerHTML = MOT.map((k) => `<i style="background:${COR[k]}"></i>${k}`).join(" ");
+    const tot2 = D.reduce((s, d) => s + Object.values(S2[d]).reduce((a, b) => a + b, 0), 0);
+    $("ch-tl2-nota").textContent = `Pelo dia em que você marcou ✓ Verificado ou Finalizado: ${tot2} no período.` + (semData ? ` Mais ${semData} saíram sozinhos (entregue/cancelado ou com ticket de reposição), sem data de saída.` : "") + (fora ? ` ${fora} foram marcados antes do período.` : "");
   }
 
   function desenharHeat(P) {
