@@ -71,10 +71,11 @@
       <div class="dp-grid">
         <section class="cartao"><h2>Resumo por transportadora errada</h2><p class="sub">Só notas com a transportadora errada definida (pela carta de correção ou por você).</p><div class="tabela-wrap" style="max-height:440px"><table class="tabela-pedidos" id="cd-resumo"></table></div></section>
         <section class="cartao"><h2>Como cada nota foi classificada</h2><div class="cd-regras" id="cd-regras"></div></section></div>
-      <section class="cartao"><h2 id="cd-titulo">Notas</h2><div class="tabela-wrap" style="max-height:680px"><table class="tabela-pedidos" id="cd-lista"></table></div><p id="cd-vazio" class="vazio" hidden>Nada aqui.</p></section>`;
+      <section class="cartao"><div class="cartao-topo" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="cd-titulo">Notas</h2><button id="cd-xl-lista" class="btn contorno" type="button">⬇ Baixar esta lista</button></div><div class="tabela-wrap" style="max-height:680px"><table class="tabela-pedidos" id="cd-lista"></table></div><p id="cd-vazio" class="vazio" hidden>Nada aqui.</p></section>`;
     $("cd-busca").addEventListener("input", (e) => { busca = e.target.value.trim().toLowerCase(); desenhar(); });
     $("cd-tp").addEventListener("change", (e) => { fTp = e.target.value; desenhar(); });
     $("cd-xl").addEventListener("click", excel);
+    $("cd-xl-lista").addEventListener("click", excelLista);
     pag.addEventListener("change", async (e) => {
       const up = e.target.closest("[data-cd-up]"); if (up) { const f = up.files[0]; up.value = ""; if (f) subir(f, up.dataset.cdUp, up.dataset.cdTipo); return; }
       const d = e.target.closest("[data-cd-dec]"); if (d) { decidir(d.dataset.cdDec, d.value); return; }
@@ -184,7 +185,7 @@
       $("cd-titulo").textContent = `${SIT.mesma[0]} (${fmt(BM.length)})`;
       $("cd-lista").innerHTML = `<thead><tr><th>NF</th><th>Transportadora</th><th>CT-e</th><th>Valor dos CT-e a mais</th></tr></thead><tbody>`
         + BM.slice(0, 1500).map((m) => `<tr><td><b>${esc(m.nf)}</b></td><td>${esc(m.tp)}</td><td>${m.L.map((x) => `${esc(x.cte)} · ${brl(x.v)} · ${br(x.d)}`).join("<br>")}</td><td>${brl(m.extra)}</td></tr>`).join("") + "</tbody>";
-      $("cd-vazio").hidden = BM.length > 0; lista = []; return;
+      $("cd-vazio").hidden = BM.length > 0; lista = BM; return;
     }
     const F = [...grupo[card]].sort((a, b) => b.valor - a.valor || a.nf.localeCompare(b.nf)); lista = F;
     $("cd-titulo").textContent = `${SIT[card][0]}${fTp ? " · " + fTp : ""} (${fmt(F.length)})`;
@@ -202,6 +203,17 @@
     $("cd-vazio").hidden = F.length > 0;
   }
 
+  // Brenda 21/12: baixar a lista que está na tela (card + filtros)
+  function excelLista() {
+    if (!lista.length) return toast("Nada nesta lista para baixar.", true);
+    const SN = { decidido: "TP errada definida (manual)", cc: "TP errada definida (carta de correção)", cc_fora: "Carta aponta outra TP", redesp: "Redespacho", conferir: "Conferir" };
+    const L = card === "mesma"
+      ? lista.flatMap((m) => m.L.map((x) => ({ NF: m.nf, Transportadora: x.tp, "Nº CT-e": x.cte, "Emissão CT-e": br(x.d), "UF CT-e": x.uf, "Valor CT-e (R$)": x.v })))
+      : lista.flatMap((n) => n.L.map((x) => ({ NF: n.nf, Situação: SN[n.sit], Transportadora: x.tp, "Nº CT-e": x.cte, "Emissão CT-e": br(x.d), "UF CT-e": x.uf, "Valor CT-e (R$)": x.v, Redespacho: x.rd ? "SIM" : "NÃO",
+          "Carta de correção": n.cc ? n.cc.t : "", "Data da carta": n.cc ? br(n.cc.q) : "", "TP certa": n.certa, "É a TP errada": n.erradas.includes(x.k) ? "SIM" : "", "Frete indevido da nota (R$)": Math.round(n.valor * 100) / 100 })));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(L), "Lista");
+    XLSX.writeFile(wb, `cte_${(SIT[card] ? SIT[card][0] : card).replace(/[^\wÀ-ú]+/g, "_").replace(/^_|_$/g, "").slice(0, 40)}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  }
   function excel() {
     if (!NOTAS.length) return toast("Suba a auditoria de pelo menos um mês.", true);
     const R = new Map(); NOTAS.filter(temErr).forEach((n) => n.erradas.forEach((k) => { const nome = n.nomes[k], r = R.get(nome) || { notas: new Set(), ctes: 0, v: 0 }; const L = n.L.filter((x) => x.k === k); r.notas.add(n.nf); r.ctes += L.length; r.v += L.reduce((s, x) => s + x.v, 0); R.set(nome, r); }));
