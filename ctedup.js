@@ -84,7 +84,7 @@
         <div class="tabela-wrap"><table class="tabela-pedidos" id="cd-meses"></table></div></section>
       <section class="kpis" id="cd-cards"></section>
       <div class="dp-grid">
-        <section class="cartao"><h2>Resumo por transportadora errada</h2><p class="sub">Só notas com a transportadora errada definida (pela carta de correção ou por você).</p><div class="tabela-wrap" style="max-height:440px"><table class="tabela-pedidos" id="cd-resumo"></table></div></section>
+        <section class="cartao"><h2 id="cd-res-tit">Resumo por transportadora errada</h2><p class="sub" id="cd-res-sub">Só notas com a transportadora errada definida (pela carta de correção ou por você).</p><div class="tabela-wrap" style="max-height:440px"><table class="tabela-pedidos" id="cd-resumo"></table></div></section>
         <section class="cartao"><h2>Como cada nota foi classificada</h2><div class="cd-regras" id="cd-regras"></div></section></div>
       <section class="cartao"><div class="cartao-topo" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="cd-titulo">Notas</h2><button id="cd-xl-lista" class="btn contorno" type="button">⬇ Baixar esta lista</button></div><div class="tabela-wrap" style="max-height:680px"><table class="tabela-pedidos" id="cd-lista"></table></div><p id="cd-vazio" class="vazio" hidden>Nada aqui.</p></section>`;
     $("cd-busca").addEventListener("input", (e) => { busca = e.target.value.trim().toLowerCase(); desenhar(); });
@@ -97,7 +97,7 @@
     });
     pag.addEventListener("click", (e) => {
       const c = e.target.closest("[data-cd]"); if (c) { card = c.dataset.cd; desenhar(); if (e.target.closest("[data-cd-xl]")) excelLista(); return; }   // ⬇ do canto baixa o Excel do card (Brenda 21/12)
-      const t = e.target.closest("[data-cd-tpsel]"); if (t) { fTp = fTp === t.dataset.cdTpsel ? "" : t.dataset.cdTpsel; $("cd-tp").value = fTp; card = "indevido"; desenhar(); $("cd-lista").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+      const t = e.target.closest("[data-cd-tpsel]"); if (t) { fTp = fTp === t.dataset.cdTpsel ? "" : t.dataset.cdTpsel; $("cd-tp").value = fTp; desenhar(); $("cd-lista").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
       const a = e.target.closest("[data-cd-apagar]"); if (a) { apagar(a.dataset.cdApagar, a.dataset.cdTipo); return; }
     });
   }
@@ -158,7 +158,7 @@
       const valor = L.filter((x) => erradas.includes(x.k)).reduce((s, x) => s + x.v, 0);
       NOTAS.push({ nf, L: L.sort((a, b) => a.d.localeCompare(b.d)), tps, nomes, cc, sit, erradas, certa, valor, redesp: L.some((x) => x.rd), mes: L.map((x) => x.mes).sort()[0] });
     });
-    const T = [...new Set(NOTAS.flatMap((n) => n.tps.map((k) => n.nomes[k])))].sort();
+    const T = [...new Set(NOTAS.flatMap((n) => n.tps.map((k) => n.nomes[k])).concat(MESMA.map((m) => m.tp)))].sort();
     if ($("cd-tp")) $("cd-tp").innerHTML = `<option value="">Todas</option>` + T.map((t) => `<option${t === fTp ? " selected" : ""}>${esc(t)}</option>`).join("");
     const nAud = [...ARQ.values()].filter((a) => a.tipo === "aud"), nCte = nAud.reduce((s, a) => s + (a.total || 0), 0);
     if ($("cd-info")) $("cd-info").textContent = nAud.length ? `${nAud.length} mês(es) de auditoria · ${fmt(nCte)} CT-e · ${fmt(P.size)} notas · ${fmt([...ARQ.values()].filter((a) => a.tipo === "cc").length)} arquivo(s) de cartas de correção.` : "Suba a auditoria de CT-e de pelo menos um mês.";
@@ -185,13 +185,20 @@
     const kp = (k, n, extra) => `<button class="kpi ${SIT[k][1]}${card === k ? " ativa" : ""}" data-cd="${k}"><span class="kpi-rot">${SIT[k][0]}</span><b class="kpi-num">${fmt(n)}</b><small>${extra || SIT[k][2]}</small><i data-cd-xl title="Baixar o Excel deste card">⬇</i></button>`;
     $("cd-cards").innerHTML = kp("multi", BX.length, `${fmt(BX.reduce((s, x) => s + x.L.length, 0))} CT-e · ${brl(BX.reduce((s, x) => s + x.total, 0))}`) + kp("indevido", grupo.indevido.length, `${brl(grupo.indevido.reduce((s, n) => s + n.valor, 0))} cobrados indevidamente`) + kp("conferir", grupo.conferir.length) + kp("cc_fora", grupo.cc_fora.length)
       + kp("redesp", grupo.redesp.length) + kp("todos", B.length) + kp("mesma", BM.length, `${brl(BM.reduce((s, m) => s + m.extra, 0))} nos CT-e a mais (só informação)`);
-    // resumo por TP errada
-    const R = new Map(); NOTAS.filter(temErr).forEach((n) => n.erradas.forEach((k) => { const nome = n.nomes[k], r = R.get(nome) || { notas: 0, ctes: 0, v: 0 }; const L = n.L.filter((x) => x.k === k);
-      r.notas++; r.ctes += L.length; r.v += L.reduce((s, x) => s + x.v, 0); R.set(nome, r); }));
+    // resumo por transportadora: acompanha o card clicado (Brenda 21/12); clicar na TP filtra a lista
+    const okb = (n) => !busca || [n.nf, ...n.L.map((x) => x.cte + " " + x.tp)].join(" ").toLowerCase().includes(busca);
+    const NA = NOTAS.filter(okb), MA = MESMA.filter(okb);
+    const R = new Map(), soma = (nome, nf, L) => { const r = R.get(nome) || { notas: new Set(), ctes: 0, v: 0 }; r.notas.add(nf); r.ctes += L.length; r.v += L.reduce((s, x) => s + x.v, 0); R.set(nome, r); };
+    const porEmit = (lst) => lst.forEach((n) => { const G = new Map(); n.L.forEach((x) => G.set(x.k, (G.get(x.k) || []).concat([x]))); G.forEach((L, k) => soma(n.nomes ? n.nomes[k] : n.tp, n.nf, L)); });
+    let rt, rs, rc;
+    if (card === "indevido") { NA.filter(temErr).forEach((n) => n.erradas.forEach((k) => soma(n.nomes[k], n.nf, n.L.filter((x) => x.k === k)))); rt = "Resumo por transportadora errada"; rs = "Só notas com a transportadora errada definida (pela carta de correção ou por você)."; rc = "Frete indevido"; }
+    else if (card === "mesma") { porEmit(MA); rt = "Resumo por transportadora · " + SIT.mesma[0]; rs = "Transportadoras que emitiram mais de um CT-e para a mesma nota."; rc = "Valor dos CT-e"; }
+    else { porEmit(card === "multi" ? NA.concat(MA) : card === "todos" ? NA : NA.filter((n) => n.sit === card)); rt = "Resumo por transportadora · " + SIT[card][0].replace(/^\S+\s/, ""); rs = "Transportadoras que emitiram CT-e para as notas deste card (uma nota aparece em cada TP que emitiu CT-e)."; rc = "Valor dos CT-e"; }
+    $("cd-res-tit").textContent = rt; $("cd-res-sub").textContent = rs;
     const RT = [...R].sort((a, b) => b[1].v - a[1].v);
-    $("cd-resumo").innerHTML = `<thead><tr><th>Transportadora errada</th><th>Notas</th><th>CT-e</th><th>Frete indevido</th></tr></thead><tbody>`
-      + (RT.map(([t, r]) => `<tr${t === fTp ? ' class="sel"' : ""}><td><a href="#" data-cd-tpsel="${esc(t)}" onclick="return false">${esc(t)}</a></td><td>${fmt(r.notas)}</td><td>${fmt(r.ctes)}</td><td><b>${brl(r.v)}</b></td></tr>`).join("")
-        + (RT.length ? `<tr><td><b>Total</b></td><td><b>${fmt(RT.reduce((s, [, r]) => s + r.notas, 0))}</b></td><td><b>${fmt(RT.reduce((s, [, r]) => s + r.ctes, 0))}</b></td><td><b>${brl(RT.reduce((s, [, r]) => s + r.v, 0))}</b></td></tr>` : `<tr><td colspan="4" class="vazio">Nenhuma nota com transportadora errada definida ainda.</td></tr>`)) + "</tbody>";
+    $("cd-resumo").innerHTML = `<thead><tr><th>Transportadora${card === "indevido" ? " errada" : ""}</th><th>Notas</th><th>CT-e</th><th>${rc}</th></tr></thead><tbody>`
+      + (RT.map(([t, r]) => `<tr${t === fTp ? ' class="sel"' : ""}><td><a href="#" data-cd-tpsel="${esc(t)}" onclick="return false">${esc(t)}</a></td><td>${fmt(r.notas.size)}</td><td>${fmt(r.ctes)}</td><td><b>${brl(r.v)}</b></td></tr>`).join("")
+        + (RT.length ? `<tr><td><b>Total</b></td><td><b>${fmt(RT.reduce((s, [, r]) => s + r.notas.size, 0))}</b></td><td><b>${fmt(RT.reduce((s, [, r]) => s + r.ctes, 0))}</b></td><td><b>${brl(RT.reduce((s, [, r]) => s + r.v, 0))}</b></td></tr>` : `<tr><td colspan="4" class="vazio">${card === "indevido" ? "Nenhuma nota com transportadora errada definida ainda." : "Nada neste card."}</td></tr>`)) + "</tbody>";
     $("cd-regras").innerHTML = `<ul>
       <li><b>💸 TP errada definida:</b> a nota tem carta de correção apontando uma das transportadoras que emitiram CT-e: essa é a certa, as outras são as erradas e o valor dos CT-e delas é o frete indevido. Você também pode escolher a TP errada à mão na lista.</li>
       <li><b>🔎 Conferir:</b> CT-e de 2+ transportadoras, sem carta de correção e com algum CT-e sem redespacho. Escolha a TP errada (ou "Nenhuma") na coluna da lista.</li>
