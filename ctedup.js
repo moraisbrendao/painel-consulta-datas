@@ -22,6 +22,21 @@
   const chaveTp = (n) => { const t = norm(n); const u = UNE.find(([re]) => re.test(t)); if (u) return u[1]; const w = t.split(" ").filter((p) => p && !PAL.test(p)); return w[0] || t; };
   const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 
+  // Brenda 21/12: filas do pedido nos tickets do detalhamento (tickets_abertos): destaque para Barrar entrega, Devolução de valor, NFD e Reversa
+  const FILAS_ALVO = [[/barr/i, "⛔ Barrar entrega"], [/devolu[cç][aã]o\s+de\s+valor|reembols/i, "💰 Devolução de valor"], [/\bnfd\b|nota\s+fiscal\s+de\s+devolu/i, "🧾 NFD"], [/revers/i, "↩ Reversa"]];
+  let FILAS = new Map(), filasPedidas = new Set();
+  const alvosDe = (nf) => { const L = FILAS.get(nf) || []; return FILAS_ALVO.filter(([re]) => L.some((x) => re.test(x.fila) || re.test(x.tipo))).map(([, r]) => r); };
+  async function lerFilas(nfs) {
+    const falta = nfs.filter((n) => !filasPedidas.has(n)); if (!falta.length) return; falta.forEach((n) => filasPedidas.add(n));
+    for (let i = 0; i < falta.length; i += 200) { const lote = falta.slice(i, i + 200);
+      let { data, error } = await sb().from("tickets_abertos").select("nf,fila,tipo,id_ticket,filas").in("nf", lote);
+      if (error) ({ data } = await sb().from("tickets_abertos").select("nf,fila,tipo,id_ticket").in("nf", lote));
+      (data || []).forEach((t) => { const L = String(t.filas || "").split("\n").filter(Boolean).map((l) => { const p = l.split("\t");
+          return { id: (p[0] || "").trim(), fila: p.slice(1).filter((q) => !/^[§¤]/.test(q)).join(" ").trim(), tipo: (p.find((q) => q.startsWith("§")) || "").slice(1) }; });
+        FILAS.set(t.nf, (FILAS.get(t.nf) || []).concat(L.length ? L : [{ id: String(t.id_ticket || ""), fila: t.fila || "", tipo: t.tipo || "" }])); }); }
+    desenhar();
+  }
+  const CC_IGNORA = new Set(["GI"]);   // Brenda 21/12: carta de correção para a G.I. TRANSPORTES não vale (ignorar)
   let ARQ = new Map(), DEC = new Map(), NOTAS = [], MESMA = [], montado = false, carregado = false, card = "indevido", fTp = "", busca = "", ano = new Date().getFullYear(), lista = [];
 
   // ---------- leitura ----------
@@ -127,7 +142,7 @@
     const P = new Map(), CC = new Map();
     [...ARQ.values()].filter((a) => a.tipo === "aud").forEach((a) => { const E = a.dados.E || [];
       Object.entries(a.dados.N || {}).forEach(([k, L]) => { const arr = P.get(k) || []; L.forEach(([ei, v, d, cte, rd, uf]) => arr.push({ tp: E[ei], k: chaveTp(E[ei]), v, d, cte, rd, uf, mes: a.mes })); P.set(k, arr); }); });
-    [...ARQ.values()].filter((a) => a.tipo === "cc").forEach((a) => Object.entries(a.dados.M || {}).forEach(([k, [q, t]]) => { const o = CC.get(k); if (!o || o.q < q) CC.set(k, { q, t }); }));
+    [...ARQ.values()].filter((a) => a.tipo === "cc").forEach((a) => Object.entries(a.dados.M || {}).forEach(([k, [q, t]]) => { if (CC_IGNORA.has(chaveTp(t))) return; const o = CC.get(k); if (!o || o.q < q) CC.set(k, { q, t }); }));
     NOTAS = []; MESMA = [];
     P.forEach((L, nf) => {
       const tps = [...new Set(L.map((x) => x.k))];
@@ -179,6 +194,7 @@
       <li><b>🔎 Conferir:</b> CT-e de 2+ transportadoras, sem carta de correção e com algum CT-e sem redespacho. Escolha a TP errada (ou "Nenhuma") na coluna da lista.</li>
       <li><b>✉ Carta aponta outra TP:</b> a carta de correção indica uma transportadora que não tem CT-e nessa nota.</li>
       <li><b>🔁 Redespacho:</b> todos os CT-e estão marcados "Redespacho = SIM" na auditoria (normalmente 1ª perna + entrega). Não entram na cobrança, a não ser que você marque.</li>
+      <li>Cartas de correção para a <b>G.I. Transportes</b> são ignoradas.</li>
       <li>Mesma transportadora com nomes diferentes conta como uma só (ex.: Tempo Justo = VM, Via Cargas = Transiga).</li></ul>`;
     // lista
     if (card === "mesma") {
@@ -188,9 +204,10 @@
       $("cd-vazio").hidden = BM.length > 0; lista = BM; return;
     }
     const F = [...grupo[card]].sort((a, b) => b.valor - a.valor || a.nf.localeCompare(b.nf)); lista = F;
+    lerFilas(NOTAS.map((n) => n.nf)).catch(() => {});
     $("cd-titulo").textContent = `${SIT[card][0]}${fTp ? " · " + fTp : ""} (${fmt(F.length)})`;
     const NS = { decidido: "definida por você", cc: "pela carta de correção", cc_fora: "carta aponta outra TP", redesp: "redespacho", conferir: "conferir" };
-    $("cd-lista").innerHTML = `<thead><tr><th>NF</th><th>CT-e emitidos</th><th>Redespacho</th><th>Carta de correção</th><th>TP certa</th><th>TP errada</th><th>Frete indevido</th></tr></thead><tbody>`
+    $("cd-lista").innerHTML = `<thead><tr><th>NF</th><th>CT-e emitidos</th><th>Redespacho</th><th>Carta de correção</th><th>TP certa</th><th>TP errada</th><th>Frete indevido</th><th>Filas do pedido (tickets)</th></tr></thead><tbody>`
       + F.slice(0, 1500).map((n) => { const d = DEC.get(n.nf);
         return `<tr><td><b>${esc(n.nf)}</b><br><small>${esc(MESES[+n.mes.slice(5) - 1] || "")}</small></td>
           <td>${n.L.map((x) => `<div class="${n.erradas.includes(x.k) ? "cd-err" : ""}"><b>${esc(x.tp)}</b> · CT-e ${esc(x.cte)} · ${brl(x.v)} · ${br(x.d)}${x.uf ? " · " + esc(x.uf) : ""}</div>`).join("")}</td>
@@ -199,7 +216,8 @@
           <td>${esc(n.certa)}<br><small>${esc(NS[n.sit] || "")}</small></td>
           <td><select data-cd-dec="${esc(n.nf)}"><option value="">${n.sit === "cc" ? "pela carta: " + esc(n.erradas.map((k) => n.nomes[k]).join(", ")) : "— escolher —"}</option>
             ${n.tps.map((k) => `<option value="${esc(k)}"${d && d.errada === k ? " selected" : ""}>${esc(n.nomes[k])}</option>`).join("")}<option value="nenhuma"${d && d.errada === "nenhuma" ? " selected" : ""}>Nenhuma (está certo)</option></select></td>
-          <td>${n.valor ? `<b style="color:#b42318">${brl(n.valor)}</b>` : ""}</td></tr>`; }).join("") + "</tbody>";
+          <td>${n.valor ? `<b style="color:#b42318">${brl(n.valor)}</b>` : ""}</td>
+          <td>${alvosDe(n.nf).map((a) => `<span class="chip vermelho cd-fila">${esc(a)}</span>`).join(" ")}${(FILAS.get(n.nf) || []).map((x) => `<div><small>${esc(x.fila || "(sem fila)")}${x.tipo ? " · " + esc(x.tipo) : ""}${x.id ? ` · <a href="https://appv2.360multi.com/tickets/${encodeURIComponent(x.id)}" target="_blank" rel="noopener noreferrer">#${esc(x.id)}</a>` : ""}</small></div>`).join("") || (filasPedidas.has(n.nf) ? '<small style="color:#98a2b3">sem ticket aberto</small>' : '<small style="color:#98a2b3">…</small>')}</td></tr>`; }).join("") + "</tbody>";
     $("cd-vazio").hidden = F.length > 0;
   }
 
@@ -210,7 +228,8 @@
     const L = card === "mesma"
       ? lista.flatMap((m) => m.L.map((x) => ({ NF: m.nf, Transportadora: x.tp, "Nº CT-e": x.cte, "Emissão CT-e": br(x.d), "UF CT-e": x.uf, "Valor CT-e (R$)": x.v })))
       : lista.flatMap((n) => n.L.map((x) => ({ NF: n.nf, Situação: SN[n.sit], Transportadora: x.tp, "Nº CT-e": x.cte, "Emissão CT-e": br(x.d), "UF CT-e": x.uf, "Valor CT-e (R$)": x.v, Redespacho: x.rd ? "SIM" : "NÃO",
-          "Carta de correção": n.cc ? n.cc.t : "", "Data da carta": n.cc ? br(n.cc.q) : "", "TP certa": n.certa, "É a TP errada": n.erradas.includes(x.k) ? "SIM" : "", "Frete indevido da nota (R$)": Math.round(n.valor * 100) / 100 })));
+          "Carta de correção": n.cc ? n.cc.t : "", "Data da carta": n.cc ? br(n.cc.q) : "", "TP certa": n.certa, "É a TP errada": n.erradas.includes(x.k) ? "SIM" : "", "Frete indevido da nota (R$)": Math.round(n.valor * 100) / 100,
+          "Barrar / Devolução de valor / NFD / Reversa": alvosDe(n.nf).map((a) => a.replace(/^\S+\s/, "")).join(" | "), "Filas do pedido": (FILAS.get(n.nf) || []).map((x) => x.fila + (x.tipo ? " (" + x.tipo + ")" : "")).join(" | ") })));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(L), "Lista");
     XLSX.writeFile(wb, `cte_${(SIT[card] ? SIT[card][0] : card).replace(/[^\wÀ-ú]+/g, "_").replace(/^_|_$/g, "").slice(0, 40)}_${new Date().toISOString().slice(0, 10)}.xlsx`);
   }
@@ -221,7 +240,8 @@
     const SN = { decidido: "TP errada definida (manual)", cc: "TP errada definida (carta de correção)", cc_fora: "Carta aponta outra TP", redesp: "Redespacho", conferir: "Conferir" };
     const notas = [], ctes = [];
     NOTAS.forEach((n) => { notas.push({ NF: n.nf, Situação: SN[n.sit], "Transportadoras": n.tps.map((k) => n.nomes[k]).join(" | "), Redespacho: n.L.every((x) => x.rd) ? "SIM" : n.redesp ? "em parte" : "NÃO",
-        "Carta de correção": n.cc ? n.cc.t : "", "Data da carta": n.cc ? br(n.cc.q) : "", "TP certa": n.certa, "TP errada": n.erradas.map((k) => n.nomes[k]).join(" | "), "Frete indevido (R$)": Math.round(n.valor * 100) / 100 });
+        "Carta de correção": n.cc ? n.cc.t : "", "Data da carta": n.cc ? br(n.cc.q) : "", "TP certa": n.certa, "TP errada": n.erradas.map((k) => n.nomes[k]).join(" | "), "Frete indevido (R$)": Math.round(n.valor * 100) / 100,
+        "Barrar / Devolução de valor / NFD / Reversa": alvosDe(n.nf).map((a) => a.replace(/^\S+\s/, "")).join(" | "), "Filas do pedido": (FILAS.get(n.nf) || []).map((x) => x.fila + (x.tipo ? " (" + x.tipo + ")" : "")).join(" | ") });
       n.L.forEach((x) => ctes.push({ NF: n.nf, Transportadora: x.tp, "Nº CT-e": x.cte, "Emissão CT-e": br(x.d), "UF CT-e": x.uf, "Valor CT-e (R$)": x.v, Redespacho: x.rd ? "SIM" : "NÃO", "É a TP errada": n.erradas.includes(x.k) ? "SIM" : "", Situação: SN[n.sit] })); });
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(res.length ? res : [{ "Transportadora errada": "(nenhuma definida ainda)" }]), "Resumo por TP");
