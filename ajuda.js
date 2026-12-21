@@ -77,6 +77,12 @@
     ], "A nova data passa a valer como vencimento do pedido. \"🤖 data do SSW\" quer dizer que o robô preencheu pela previsão do SSW; se você mudar à mão, ele não mexe mais."],
 
 
+    ["ctedup", "CT-e duplicado", "Menu 🧾 CT-e duplicado: notas com CT-e emitido por mais de uma transportadora (auditoria de CT-e × cartas de correção) e o frete cobrado indevidamente, por transportadora e por nota.", "Todo mês, quando chegar o fechamento de CT-e.", [
+      "No quadro <b>Arquivos por mês</b>, suba no mês certo a <b>auditoria de CT-e</b> (só a aba Fretes é lida) e o <b>arquivo de cartas de correção</b> (aba SÓ MKT).",
+      "O painel junta todos os meses: uma nota com CT-e de uma transportadora em janeiro e de outra em fevereiro também aparece.",
+      "Com carta de correção apontando uma das transportadoras, ela é a certa e as outras são as erradas. Sem carta, escolha a TP errada na lista (card <b>Conferir</b>).",
+      "O resumo por transportadora errada e o <b>⬇ Excel</b> (abas Resumo por TP, Por nota, CT-e das notas) servem para cobrar via nota de serviço."
+    ], "Os arquivos ficam guardados por mês só com o necessário (sem nome de cliente)."],
     ["debitos", "Débitos", "Menu 💸 Débitos: mostra o que está acontecendo com cada ticket da fila Análise de débitos do Multi360, cruzando com a planilha de Reposições.", "Sempre que exportar a fila Análise de débitos do 360.", [
       "No Multi360, exporte o relatório de tickets da fila <b>Análise de débitos</b> e suba no botão <b>⇪ Subir planilha de débitos</b>. A planilha fica salva para todos.",
       "Cada ticket entra em um card só (a soma bate com o total): NF de reposição em nome da transportadora, em nome do cliente, reposição sem NF ainda, reposição concluída sem NF, reposição não achada e débito de cancelamento.",
@@ -159,7 +165,7 @@
       "Para alguém ver só a Consulta SAC, adicione o e-mail em <b>Logins do SAC</b>.",
     ], ""],
   ];
-  const ICONE = { rotina: "★", gerencial: "▦", entregas: "✓", transp: "🚚", uf: "⌖", canais: "◎", preventivo: "◷", retlink: "🔗", linksrast: "🔐", anymkt: "🔄", debitos: "💸", responsaveis: "👤", reposicao: "↻", alterar: "✎", conferencia: "☑", documentos: "🗎", barrar: "⛔", sac: "☎", logins: "🔑" };
+  const ICONE = { rotina: "★", gerencial: "▦", entregas: "✓", transp: "🚚", uf: "⌖", canais: "◎", preventivo: "◷", retlink: "🔗", linksrast: "🔐", anymkt: "🔄", debitos: "💸", ctedup: "🧾", responsaveis: "👤", reposicao: "↻", alterar: "✎", conferencia: "☑", documentos: "🗎", barrar: "⛔", sac: "☎", logins: "🔑" };
   const sec = ([id, tit, serve, quando, passos, atencao]) => `
     <details class="cartao aj-sec" data-aj="${id}"${id === "rotina" ? " open" : ""}>
       <summary><span class="aj-ic">${ICONE[id] || "•"}</span><b>${tit}</b><span class="sub"> · ${serve}</span></summary>

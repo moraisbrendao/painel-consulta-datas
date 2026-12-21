@@ -1,0 +1,224 @@
+// 🧾 CT-e por mais de uma transportadora (Brenda 21/12, pedido do chefe): junta as auditorias de CT-e (fechamento do Paul, aba Fretes)
+// de todos os meses, cruza com as cartas de correção (aba "SÓ MKT") e mostra as notas com CT-e emitido por mais de uma transportadora,
+// a transportadora errada e o frete cobrado indevidamente (para cobrar via nota de serviço). Resumo por transportadora e por nota.
+// Arquivos guardados por mês na tabela cte_auditoria (parte 137) só com o necessário (sem nome de cliente); decisões em cte_decisao.
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const pag = $("pagina-ctedup"); if (!pag) return;
+  const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (n) => Number(n || 0).toLocaleString("pt-BR");
+  const brl = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const norm = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+  const toast = (msg, erro) => { const t = $("toast"); if (!t) return alert(msg); t.textContent = msg; t.classList.toggle("erro", !!erro); t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 7000); };
+  const sb = () => { const c = window.__sb; if (!c) throw new Error("Entre no painel de novo (sessão expirada)."); return c; };
+  const num = (v) => { if (v == null || v === "") return 0; if (typeof v === "number") return v; const t = String(v).trim(); return Number(/,\d{1,2}$/.test(t) ? t.replace(/\./g, "").replace(",", ".") : t) || 0; };
+  const dataISO = (v) => { if (v == null || v === "") return ""; if (typeof v === "number") return new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10);
+    const s = String(v).trim(), m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : s.slice(0, 10); };
+  const br = (s) => { const m = String(s || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(s || ""); };
+  const nfKey = (n, s) => `${String(n ?? "").replace(/\.0+$/, "").replace(/\D/g, "").replace(/^0+/, "")}-${String(s ?? "").replace(/\.0+$/, "").replace(/\D/g, "").replace(/^0+(?=\d)/, "")}`;
+  // mesma transportadora com nomes diferentes (G.I. TRANSPORTES × G.I. TRANSPORTES LTDA, TRANSVIDAL × TRANSPORTES TRANSVIDAL LTDA…)
+  const PAL = /^(TRANSPORTES?|TRANSPORTADORA|TRANSPS|LOGISTICA|LOGISTICAS|LOG|LTDA|EIRELI|ME|SA|CARGAS|EXPRESS|INTEGRADA|RODOVIARIOS?|E|DE|DO|DA|DOS)$/;
+  const UNE = [[/TEMPO JUSTO|^VM\b/, "VM"], [/VIA CARGAS|TRANSIGA/, "TRANSIGA"], [/^J ?S\b|TRANS ?SUA/, "TRANS SUA"], [/^G ?I\b/, "GI"], [/FARRAPOS/, "FARRAPOS"], [/DOMINALOG/, "DOMINALOG"], [/MAGALU|MAGAZINE/, "MAGALU"]];
+  const chaveTp = (n) => { const t = norm(n); const u = UNE.find(([re]) => re.test(t)); if (u) return u[1]; const w = t.split(" ").filter((p) => p && !PAL.test(p)); return w[0] || t; };
+  const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+
+  let ARQ = new Map(), DEC = new Map(), NOTAS = [], MESMA = [], montado = false, carregado = false, card = "indevido", fTp = "", busca = "", ano = new Date().getFullYear(), lista = [];
+
+  // ---------- leitura ----------
+  function lerAuditoria(buf) {
+    const wb = XLSX.read(buf, { type: "array", sheets: ["Fretes"] });
+    const ws = wb.Sheets.Fretes; if (!ws) throw new Error('Não achei a aba "Fretes" na planilha de auditoria.');
+    const A = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
+    const hi = A.findIndex((r) => r && r.some((c) => norm(c) === "CHAVE NFE")); if (hi < 0) throw new Error('Não achei o cabeçalho (coluna "Chave NFe") na aba Fretes.');
+    const H = A[hi].map(norm), c = (n) => H.indexOf(n);
+    const C = { cte: c("NUMERO"), emissao: c("DATA DE EMISSAO"), emit: c("EMITENTE"), uf: c("UF CTE"), valor: c("VALOR CTE"), nota: c("NOTA"), serie: H.lastIndexOf("SERIE"), redesp: c("REDESPACHO") };
+    for (const [k, v] of Object.entries(C)) if (v < 0 && k !== "redesp" && k !== "uf") throw new Error(`Falta a coluna ${k} na aba Fretes.`);
+    const E = [], Ei = new Map(), N = {}; let n = 0;
+    for (let r = hi + 1; r < A.length; r++) { const x = A[r]; if (!x || x[C.nota] == null || x[C.emit] == null) continue;
+      const em = String(x[C.emit]).trim(); if (!Ei.has(em)) { Ei.set(em, E.length); E.push(em); }
+      const k = nfKey(x[C.nota], x[C.serie]); (N[k] = N[k] || []).push([Ei.get(em), Math.round(num(x[C.valor]) * 100) / 100, dataISO(x[C.emissao]), String(x[C.cte] ?? "").replace(/\.0+$/, ""), /^S/i.test(String(x[C.redesp] ?? "")) ? 1 : 0, String(x[C.uf] ?? "")]); n++; }
+    return { E, N, total: n };
+  }
+  function lerCartas(buf) {
+    const wb = XLSX.read(buf, { type: "array" });
+    const nm = wb.SheetNames.find((s) => /MKT/.test(norm(s))) || wb.SheetNames.find((s) => { const A = XLSX.utils.sheet_to_json(wb.Sheets[s], { header: 1, raw: false, defval: null, sheetRows: 3 }); return A.some((r) => r && r.some((c) => norm(c) === "CORRECAO")); });
+    if (!nm) throw new Error('Não achei a aba "SÓ MKT" (nem uma aba com a coluna CORRECAO).');
+    const A = XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: false, defval: null });
+    const hi = A.findIndex((r) => r && r.some((c) => norm(c) === "CORRECAO")); const H = A[hi].map(norm), c = (n) => H.indexOf(n);
+    const C = { nota: c("NRO NOTA"), serie: c("SERIE"), data: c("DATA EVENTO"), hora: c("HORA EVENTO"), corr: c("CORRECAO") };
+    const M = {}; let n = 0;
+    for (let r = hi + 1; r < A.length; r++) { const x = A[r]; if (!x || !x[C.nota]) continue;
+      const txt = String(x[C.corr] || ""), m = txt.match(/raz[aã]o\s+social\s*(?:transportadora)?\s*:?\s*(.*?)\s*(?:CNPJ|$)/i); if (!m || !m[1].trim()) continue;   // só correção de transportadora
+      const k = nfKey(x[C.nota], x[C.serie]), quando = dataISO(x[C.data]) + " " + String(x[C.hora] || "");
+      if (!M[k] || M[k][0] < quando) M[k] = [quando, m[1].trim()]; n++; }
+    return { aba: nm, M, total: n };
+  }
+
+  // ---------- telas ----------
+  function montar() {
+    if (montado) return; montado = true;
+    pag.innerHTML = `
+      <section class="filtros-cartao filtros-ger" aria-label="Filtros"><span class="filtros-rot">⛉ Filtros</span>
+        <label>Busca<input id="cd-busca" type="search" placeholder="NF, nº do CT-e ou transportadora"></label>
+        <label>Transportadora<select id="cd-tp"><option value="">Todas</option></select></label></section>
+      <div class="titulo-pagina com-acoes"><div><h1>CT-e por mais de uma transportadora</h1>
+        <p class="sub">Junta as auditorias de CT-e (aba <b>Fretes</b>) de todos os meses e cruza com as <b>cartas de correção</b>. Mostra as notas com CT-e de mais de uma transportadora, qual é a errada e o frete cobrado indevidamente, para cobrar via nota de serviço.</p>
+        <p id="cd-info" class="info-base">Carregando…</p></div>
+        <div class="acoes-robo"><button id="cd-xl" class="btn amarelo" type="button">⬇ Excel (resumo + notas)</button></div></div>
+      <section class="cartao"><h2>Arquivos por mês</h2><p class="sub">Em cada mês, suba a <b>auditoria de CT-e</b> (fechamento do Paul) e o <b>arquivo de cartas de correção</b>. Subir de novo troca o arquivo daquele mês.</p>
+        <div class="tabela-wrap"><table class="tabela-pedidos" id="cd-meses"></table></div></section>
+      <section class="kpis" id="cd-cards"></section>
+      <div class="dp-grid">
+        <section class="cartao"><h2>Resumo por transportadora errada</h2><p class="sub">Só notas com a transportadora errada definida (pela carta de correção ou por você).</p><div class="tabela-wrap" style="max-height:440px"><table class="tabela-pedidos" id="cd-resumo"></table></div></section>
+        <section class="cartao"><h2>Como cada nota foi classificada</h2><div class="cd-regras" id="cd-regras"></div></section></div>
+      <section class="cartao"><h2 id="cd-titulo">Notas</h2><div class="tabela-wrap" style="max-height:680px"><table class="tabela-pedidos" id="cd-lista"></table></div><p id="cd-vazio" class="vazio" hidden>Nada aqui.</p></section>`;
+    $("cd-busca").addEventListener("input", (e) => { busca = e.target.value.trim().toLowerCase(); desenhar(); });
+    $("cd-tp").addEventListener("change", (e) => { fTp = e.target.value; desenhar(); });
+    $("cd-xl").addEventListener("click", excel);
+    pag.addEventListener("change", async (e) => {
+      const up = e.target.closest("[data-cd-up]"); if (up) { const f = up.files[0]; up.value = ""; if (f) subir(f, up.dataset.cdUp, up.dataset.cdTipo); return; }
+      const d = e.target.closest("[data-cd-dec]"); if (d) { decidir(d.dataset.cdDec, d.value); return; }
+    });
+    pag.addEventListener("click", (e) => {
+      const c = e.target.closest("[data-cd]"); if (c) { card = c.dataset.cd; desenhar(); return; }
+      const t = e.target.closest("[data-cd-tpsel]"); if (t) { fTp = fTp === t.dataset.cdTpsel ? "" : t.dataset.cdTpsel; $("cd-tp").value = fTp; card = "indevido"; desenhar(); $("cd-lista").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+      const a = e.target.closest("[data-cd-apagar]"); if (a) { apagar(a.dataset.cdApagar, a.dataset.cdTipo); return; }
+    });
+  }
+
+  async function subir(f, mes, tipo) {
+    toast(`Lendo ${f.name}…`);
+    try {
+      const buf = await f.arrayBuffer(), r = tipo === "aud" ? lerAuditoria(buf) : lerCartas(buf);
+      if (!r.total) return toast(tipo === "aud" ? "Não achei CT-e na aba Fretes." : "Não achei correções de transportadora no arquivo.", true);
+      let quem = null; try { quem = (await sb().auth.getUser()).data.user.email; } catch (_) {}
+      const row = { mes, tipo, arquivo: f.name, dados: tipo === "aud" ? { E: r.E, N: r.N } : { M: r.M, aba: r.aba }, total: r.total, enviado_por: quem, enviado_em: new Date().toISOString() };
+      const { error } = await sb().from("cte_auditoria").upsert(row, { onConflict: "mes,tipo" });
+      if (error) return toast(/cte_auditoria|does not exist|schema cache/i.test(error.message) ? "Falta rodar a parte 137 no Supabase." : "Não salvou: " + error.message, true);
+      ARQ.set(mes + "|" + tipo, row); calcular(); desenhar();
+      toast(`${MESES[+mes.slice(5) - 1]}: ${tipo === "aud" ? fmt(r.total) + " CT-e da aba Fretes" : fmt(r.total) + " cartas de correção de transportadora"} salvos.`);
+    } catch (e) { toast("Não consegui ler: " + (e.message || e), true); }
+  }
+  async function apagar(mes, tipo) {
+    if (!confirm(`Tirar o arquivo de ${tipo === "aud" ? "auditoria" : "cartas de correção"} de ${MESES[+mes.slice(5) - 1]}?`)) return;
+    const { error } = await sb().from("cte_auditoria").delete().eq("mes", mes).eq("tipo", tipo); if (error) return toast(error.message, true);
+    ARQ.delete(mes + "|" + tipo); calcular(); desenhar();
+  }
+  async function decidir(nf, v) {
+    let quem = null; try { quem = (await sb().auth.getUser()).data.user.email; } catch (_) {}
+    const { error } = v ? await sb().from("cte_decisao").upsert({ nf, errada: v, por: quem, em: new Date().toISOString() }, { onConflict: "nf" }) : await sb().from("cte_decisao").delete().eq("nf", nf);
+    if (error) return toast(error.message, true);
+    if (v) DEC.set(nf, { nf, errada: v, por: quem }); else DEC.delete(nf); calcular(); desenhar(); toast("Salvo.");
+  }
+
+  async function carregar() {
+    montar(); $("cd-info").textContent = "Lendo os arquivos guardados…";
+    try {
+      const { data, error } = await sb().from("cte_auditoria").select("*"); if (error) throw error;
+      ARQ = new Map((data || []).map((r) => [r.mes + "|" + r.tipo, r]));
+      const d2 = await sb().from("cte_decisao").select("*"); DEC = new Map((d2.data || []).map((r) => [r.nf, r]));
+    } catch (e) { ARQ = new Map(); $("cd-info").textContent = /cte_auditoria|does not exist|schema cache/i.test(e.message || "") ? "Falta rodar a parte 137 no Supabase." : "Não consegui ler: " + (e.message || e); }
+    carregado = true; calcular(); desenhar();
+  }
+
+  // ---------- cruzamento ----------
+  function calcular() {
+    const P = new Map(), CC = new Map();
+    [...ARQ.values()].filter((a) => a.tipo === "aud").forEach((a) => { const E = a.dados.E || [];
+      Object.entries(a.dados.N || {}).forEach(([k, L]) => { const arr = P.get(k) || []; L.forEach(([ei, v, d, cte, rd, uf]) => arr.push({ tp: E[ei], k: chaveTp(E[ei]), v, d, cte, rd, uf, mes: a.mes })); P.set(k, arr); }); });
+    [...ARQ.values()].filter((a) => a.tipo === "cc").forEach((a) => Object.entries(a.dados.M || {}).forEach(([k, [q, t]]) => { const o = CC.get(k); if (!o || o.q < q) CC.set(k, { q, t }); }));
+    NOTAS = []; MESMA = [];
+    P.forEach((L, nf) => {
+      const tps = [...new Set(L.map((x) => x.k))];
+      if (tps.length < 2) { if (L.length > 1 && new Set(L.map((x) => x.cte)).size > 1) MESMA.push({ nf, L, tp: L[0].tp, extra: L.slice(1).reduce((s, x) => s + x.v, 0) }); return; }
+      const cc = CC.get(nf) || null, ccK = cc ? chaveTp(cc.t) : "", dec = DEC.get(nf);
+      const nomes = Object.fromEntries(tps.map((k) => [k, L.find((x) => x.k === k).tp]));
+      let sit, erradas = [], certa = "";
+      if (dec) { sit = "decidido"; erradas = dec.errada === "nenhuma" ? [] : dec.errada.split("|"); certa = tps.filter((k) => !erradas.includes(k)).map((k) => nomes[k]).join(", "); }
+      else if (cc && tps.includes(ccK)) { sit = "cc"; certa = nomes[ccK]; erradas = tps.filter((k) => k !== ccK); }
+      else if (cc) sit = "cc_fora";
+      else if (L.every((x) => x.rd)) sit = "redesp";
+      else sit = "conferir";
+      const valor = L.filter((x) => erradas.includes(x.k)).reduce((s, x) => s + x.v, 0);
+      NOTAS.push({ nf, L: L.sort((a, b) => a.d.localeCompare(b.d)), tps, nomes, cc, sit, erradas, certa, valor, redesp: L.some((x) => x.rd), mes: L.map((x) => x.mes).sort()[0] });
+    });
+    const T = [...new Set(NOTAS.flatMap((n) => n.tps.map((k) => n.nomes[k])))].sort();
+    if ($("cd-tp")) $("cd-tp").innerHTML = `<option value="">Todas</option>` + T.map((t) => `<option${t === fTp ? " selected" : ""}>${esc(t)}</option>`).join("");
+    const nAud = [...ARQ.values()].filter((a) => a.tipo === "aud"), nCte = nAud.reduce((s, a) => s + (a.total || 0), 0);
+    if ($("cd-info")) $("cd-info").textContent = nAud.length ? `${nAud.length} mês(es) de auditoria · ${fmt(nCte)} CT-e · ${fmt(P.size)} notas · ${fmt([...ARQ.values()].filter((a) => a.tipo === "cc").length)} arquivo(s) de cartas de correção.` : "Suba a auditoria de CT-e de pelo menos um mês.";
+  }
+  const SIT = { indevido: ["💸 TP errada definida", "vermelho", "frete cobrado indevidamente: entra no resumo para cobrar"], conferir: ["🔎 Conferir (sem carta)", "ambar", "redespacho NÃO e sem carta de correção: escolha a TP errada"],
+    cc_fora: ["✉ Carta aponta outra TP", "roxo", "a carta de correção indica uma transportadora que não emitiu CT-e"], redesp: ["🔁 Redespacho", "azul", "todos os CT-e marcados como redespacho: provável 1ª perna + entrega"],
+    todos: ["Notas com 2+ transportadoras", "", "todas as notas com CT-e de mais de uma TP"], mesma: ["♊ Mesma TP, 2+ CT-e", "", "mesma transportadora emitiu mais de um CT-e para a nota (só informação)"] };
+  const temErr = (n) => n.erradas.length > 0;
+  function desenhar() {
+    montar();
+    // quadro de meses
+    const linhaArq = (mes, tipo) => { const a = ARQ.get(mes + "|" + tipo), rot = tipo === "aud" ? "Auditoria" : "Carta de correção";
+      return `<td>${a ? `✓ <b>${esc(a.arquivo)}</b><br><small>${fmt(a.total)} ${tipo === "aud" ? "CT-e" : "correções"} · ${a.enviado_em ? new Date(a.enviado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : ""}</small>` : '<small style="color:#98a2b3">—</small>'}</td>
+        <td style="white-space:nowrap"><label class="btn ${a ? "contorno" : "amarelo"} mini">⇪ ${a ? "Trocar" : rot}<input type="file" accept=".xlsx,.xls,.xlsm" data-cd-up="${mes}" data-cd-tipo="${tipo}" hidden></label>${a ? ` <button class="btn contorno mini" type="button" data-cd-apagar="${mes}" data-cd-tipo="${tipo}" title="Tirar">🗑</button>` : ""}</td>`; };
+    const mAte = ano === new Date().getFullYear() ? new Date().getMonth() + 1 : 12;
+    $("cd-meses").innerHTML = `<thead><tr><th>Mês</th><th>Auditoria de CT-e (aba Fretes)</th><th></th><th>Cartas de correção (aba SÓ MKT)</th><th></th></tr></thead><tbody>`
+      + Array.from({ length: mAte }, (_, i) => `${ano}-${String(i + 1).padStart(2, "0")}`).map((m) => `<tr><td><b>${MESES[+m.slice(5) - 1]}</b>/${ano}</td>${linhaArq(m, "aud")}${linhaArq(m, "cc")}</tr>`).join("") + "</tbody>";
+    const ok = (n) => (!fTp || n.tps.some((k) => n.nomes[k] === fTp)) && (!busca || [n.nf, ...n.L.map((x) => x.cte + " " + x.tp)].join(" ").toLowerCase().includes(busca));
+    const B = NOTAS.filter(ok), BM = MESMA.filter((m) => (!fTp || m.tp === fTp) && (!busca || [m.nf, m.tp, ...m.L.map((x) => x.cte)].join(" ").toLowerCase().includes(busca)));
+    const grupo = { indevido: B.filter(temErr), conferir: B.filter((n) => n.sit === "conferir"), cc_fora: B.filter((n) => n.sit === "cc_fora"), redesp: B.filter((n) => n.sit === "redesp"), todos: B };
+    const kp = (k, n, extra) => `<button class="kpi ${SIT[k][1]}${card === k ? " ativa" : ""}" data-cd="${k}"><span class="kpi-rot">${SIT[k][0]}</span><b class="kpi-num">${fmt(n)}</b><small>${extra || SIT[k][2]}</small></button>`;
+    $("cd-cards").innerHTML = kp("indevido", grupo.indevido.length, `${brl(grupo.indevido.reduce((s, n) => s + n.valor, 0))} cobrados indevidamente`) + kp("conferir", grupo.conferir.length) + kp("cc_fora", grupo.cc_fora.length)
+      + kp("redesp", grupo.redesp.length) + kp("todos", B.length) + kp("mesma", BM.length, `${brl(BM.reduce((s, m) => s + m.extra, 0))} nos CT-e a mais (só informação)`);
+    // resumo por TP errada
+    const R = new Map(); NOTAS.filter(temErr).forEach((n) => n.erradas.forEach((k) => { const nome = n.nomes[k], r = R.get(nome) || { notas: 0, ctes: 0, v: 0 }; const L = n.L.filter((x) => x.k === k);
+      r.notas++; r.ctes += L.length; r.v += L.reduce((s, x) => s + x.v, 0); R.set(nome, r); }));
+    const RT = [...R].sort((a, b) => b[1].v - a[1].v);
+    $("cd-resumo").innerHTML = `<thead><tr><th>Transportadora errada</th><th>Notas</th><th>CT-e</th><th>Frete indevido</th></tr></thead><tbody>`
+      + (RT.map(([t, r]) => `<tr${t === fTp ? ' class="sel"' : ""}><td><a href="#" data-cd-tpsel="${esc(t)}" onclick="return false">${esc(t)}</a></td><td>${fmt(r.notas)}</td><td>${fmt(r.ctes)}</td><td><b>${brl(r.v)}</b></td></tr>`).join("")
+        + (RT.length ? `<tr><td><b>Total</b></td><td><b>${fmt(RT.reduce((s, [, r]) => s + r.notas, 0))}</b></td><td><b>${fmt(RT.reduce((s, [, r]) => s + r.ctes, 0))}</b></td><td><b>${brl(RT.reduce((s, [, r]) => s + r.v, 0))}</b></td></tr>` : `<tr><td colspan="4" class="vazio">Nenhuma nota com transportadora errada definida ainda.</td></tr>`)) + "</tbody>";
+    $("cd-regras").innerHTML = `<ul>
+      <li><b>💸 TP errada definida:</b> a nota tem carta de correção apontando uma das transportadoras que emitiram CT-e: essa é a certa, as outras são as erradas e o valor dos CT-e delas é o frete indevido. Você também pode escolher a TP errada à mão na lista.</li>
+      <li><b>🔎 Conferir:</b> CT-e de 2+ transportadoras, sem carta de correção e com algum CT-e sem redespacho. Escolha a TP errada (ou "Nenhuma") na coluna da lista.</li>
+      <li><b>✉ Carta aponta outra TP:</b> a carta de correção indica uma transportadora que não tem CT-e nessa nota.</li>
+      <li><b>🔁 Redespacho:</b> todos os CT-e estão marcados "Redespacho = SIM" na auditoria (normalmente 1ª perna + entrega). Não entram na cobrança, a não ser que você marque.</li>
+      <li>Mesma transportadora com nomes diferentes conta como uma só (ex.: Tempo Justo = VM, Via Cargas = Transiga).</li></ul>`;
+    // lista
+    if (card === "mesma") {
+      $("cd-titulo").textContent = `${SIT.mesma[0]} (${fmt(BM.length)})`;
+      $("cd-lista").innerHTML = `<thead><tr><th>NF</th><th>Transportadora</th><th>CT-e</th><th>Valor dos CT-e a mais</th></tr></thead><tbody>`
+        + BM.slice(0, 1500).map((m) => `<tr><td><b>${esc(m.nf)}</b></td><td>${esc(m.tp)}</td><td>${m.L.map((x) => `${esc(x.cte)} · ${brl(x.v)} · ${br(x.d)}`).join("<br>")}</td><td>${brl(m.extra)}</td></tr>`).join("") + "</tbody>";
+      $("cd-vazio").hidden = BM.length > 0; lista = []; return;
+    }
+    const F = [...grupo[card]].sort((a, b) => b.valor - a.valor || a.nf.localeCompare(b.nf)); lista = F;
+    $("cd-titulo").textContent = `${SIT[card][0]}${fTp ? " · " + fTp : ""} (${fmt(F.length)})`;
+    const NS = { decidido: "definida por você", cc: "pela carta de correção", cc_fora: "carta aponta outra TP", redesp: "redespacho", conferir: "conferir" };
+    $("cd-lista").innerHTML = `<thead><tr><th>NF</th><th>CT-e emitidos</th><th>Redespacho</th><th>Carta de correção</th><th>TP certa</th><th>TP errada</th><th>Frete indevido</th></tr></thead><tbody>`
+      + F.slice(0, 1500).map((n) => { const d = DEC.get(n.nf);
+        return `<tr><td><b>${esc(n.nf)}</b><br><small>${esc(MESES[+n.mes.slice(5) - 1] || "")}</small></td>
+          <td>${n.L.map((x) => `<div class="${n.erradas.includes(x.k) ? "cd-err" : ""}"><b>${esc(x.tp)}</b> · CT-e ${esc(x.cte)} · ${brl(x.v)} · ${br(x.d)}${x.uf ? " · " + esc(x.uf) : ""}</div>`).join("")}</td>
+          <td>${n.L.every((x) => x.rd) ? "SIM" : n.redesp ? "em parte" : "NÃO"}</td>
+          <td>${n.cc ? `${esc(n.cc.t)}<br><small>${esc(br(n.cc.q))}</small>` : '<small style="color:#98a2b3">—</small>'}</td>
+          <td>${esc(n.certa)}<br><small>${esc(NS[n.sit] || "")}</small></td>
+          <td><select data-cd-dec="${esc(n.nf)}"><option value="">${n.sit === "cc" ? "pela carta: " + esc(n.erradas.map((k) => n.nomes[k]).join(", ")) : "— escolher —"}</option>
+            ${n.tps.map((k) => `<option value="${esc(k)}"${d && d.errada === k ? " selected" : ""}>${esc(n.nomes[k])}</option>`).join("")}<option value="nenhuma"${d && d.errada === "nenhuma" ? " selected" : ""}>Nenhuma (está certo)</option></select></td>
+          <td>${n.valor ? `<b style="color:#b42318">${brl(n.valor)}</b>` : ""}</td></tr>`; }).join("") + "</tbody>";
+    $("cd-vazio").hidden = F.length > 0;
+  }
+
+  function excel() {
+    if (!NOTAS.length) return toast("Suba a auditoria de pelo menos um mês.", true);
+    const R = new Map(); NOTAS.filter(temErr).forEach((n) => n.erradas.forEach((k) => { const nome = n.nomes[k], r = R.get(nome) || { notas: new Set(), ctes: 0, v: 0 }; const L = n.L.filter((x) => x.k === k); r.notas.add(n.nf); r.ctes += L.length; r.v += L.reduce((s, x) => s + x.v, 0); R.set(nome, r); }));
+    const res = [...R].sort((a, b) => b[1].v - a[1].v).map(([t, r]) => ({ "Transportadora errada": t, Notas: r.notas.size, "CT-e": r.ctes, "Frete indevido (R$)": Math.round(r.v * 100) / 100 }));
+    const SN = { decidido: "TP errada definida (manual)", cc: "TP errada definida (carta de correção)", cc_fora: "Carta aponta outra TP", redesp: "Redespacho", conferir: "Conferir" };
+    const notas = [], ctes = [];
+    NOTAS.forEach((n) => { notas.push({ NF: n.nf, Situação: SN[n.sit], "Transportadoras": n.tps.map((k) => n.nomes[k]).join(" | "), Redespacho: n.L.every((x) => x.rd) ? "SIM" : n.redesp ? "em parte" : "NÃO",
+        "Carta de correção": n.cc ? n.cc.t : "", "Data da carta": n.cc ? br(n.cc.q) : "", "TP certa": n.certa, "TP errada": n.erradas.map((k) => n.nomes[k]).join(" | "), "Frete indevido (R$)": Math.round(n.valor * 100) / 100 });
+      n.L.forEach((x) => ctes.push({ NF: n.nf, Transportadora: x.tp, "Nº CT-e": x.cte, "Emissão CT-e": br(x.d), "UF CT-e": x.uf, "Valor CT-e (R$)": x.v, Redespacho: x.rd ? "SIM" : "NÃO", "É a TP errada": n.erradas.includes(x.k) ? "SIM" : "", Situação: SN[n.sit] })); });
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(res.length ? res : [{ "Transportadora errada": "(nenhuma definida ainda)" }]), "Resumo por TP");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(notas), "Por nota");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ctes), "CT-e das notas");
+    if (MESMA.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(MESMA.flatMap((m) => m.L.map((x) => ({ NF: m.nf, Transportadora: x.tp, "Nº CT-e": x.cte, "Emissão CT-e": br(x.d), "Valor CT-e (R$)": x.v })))), "Mesma TP 2+ CT-e");
+    XLSX.writeFile(wb, `cte_mais_de_uma_tp_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  }
+
+  new MutationObserver(() => { if (!pag.hidden && window.__sb) carregar(); }).observe(pag, { attributes: true, attributeFilter: ["hidden"] });
+  if (!pag.hidden) setTimeout(carregar, 1500);
+})();
