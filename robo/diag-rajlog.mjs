@@ -7,7 +7,7 @@ const log = (...a) => console.log(...a.map(masc));
 const { RAJLOG_USUARIO: US, RAJLOG_SENHA: SE } = process.env;
 if (!US || !SE) { log("faltam os segredos RAJLOG_USUARIO / RAJLOG_SENHA"); process.exit(0); }
 await entrarSupabase();
-const T = await chamar("conferencia_ssw?select=nf&transportadora=ilike.*rajlog*&situacao=eq.entregue&nf=not.is.null&limit=3").catch((e) => { log("base erro", e.message.slice(0, 80)); return []; });
+let T = await chamar("conferencia_ssw?select=nf&transportadora=ilike.*rajlog*&situacao=eq.entregue&nf=not.is.null&limit=3").catch((e) => { log("base erro", e.message.slice(0, 80)); return []; });
 log("NFs Rajlog entregues na base para testar:", T.length);
 const nav = await chromium.launch(); const ctx = await nav.newContext(); const pg = await ctx.newPage();
 const rede = new Map();
@@ -36,6 +36,15 @@ const lk = await pg.$$eval("a[href]", (as) => as.map((a) => `${a.textContent.tri
 const rastreio = lk.map((x) => x.split("=")).find(([t]) => /rastreio por nf/i.test(t));
 if (rastreio) await pg.goto(new URL(rastreio[1], "https://migmaone.com.br").href, { waitUntil: "networkidle" }).catch(() => {});
 log("tela de rastreio:", new URL(pg.url()).pathname);
+// amostra pela própria lista da Rajlog (api/tower/deliveries): só a estrutura nos logs
+const api = await pg.evaluate(async () => { const r = await fetch("/api/tower/deliveries"); return { st: r.status, j: await r.json().catch(() => null) }; }).catch((e) => ({ st: String(e.message).slice(0, 60) }));
+const arr = api.j ? (Array.isArray(api.j) ? api.j : Object.values(api.j).find(Array.isArray) || []) : [];
+log("deliveries:", api.st, "· topo:", api.j && !Array.isArray(api.j) ? Object.keys(api.j).join(",") : "array", "· itens:", arr.length, "· campos:", arr[0] ? Object.keys(arr[0]).join(",") : "");
+const entregues = arr.filter((x) => /entreg|deliver/i.test(JSON.stringify(Object.values(x).filter((v) => typeof v === "string" && v.length < 30))));
+log("itens com cara de entregue:", entregues.length);
+const nfDe = (x) => { const k = Object.keys(x).find((k) => /^(nf|nota|numero_?nf|invoice|numeroNota|nf_numero)$/i.test(k)); return k ? String(x[k]) : null; };
+T.length = 0; entregues.slice(0, 2).forEach((x) => { const n = nfDe(x); if (n) T.push({ nf: n }); });
+log("NFs da lista para testar:", T.length);
 for (const t of T.slice(0, 2)) {
   const num = String(t.nf).split("-")[0].trim();
   const campo = pg.locator("input[placeholder*=NF i], input[placeholder*=chave i]").first();
@@ -45,6 +54,7 @@ for (const t of T.slice(0, 2)) {
   const txt = await pg.locator("body").innerText();
   log("resultado: entregue?", /entregue/i.test(txt) ? "sim" : "não", "· 'Comprovante de entrega'?", /comprovante de entrega/i.test(txt) ? "sim" : "não", "· não encontrada?", /n[ãa]o (foi )?encontrad|nenhum/i.test(txt) ? "sim" : "não");
   log("imagens:", (await pg.$$eval("img", (es) => es.map((e) => `${(e.getAttribute("src") || "").replace(/^data:([^;,]+).*/, "data:$1").slice(0, 90)} ${e.naturalWidth}x${e.naturalHeight}`))).join(" | "));
+  log("chamadas depois da busca:", [...rede.keys()].filter((k) => /api\//.test(k)).slice(-8).join(" || "));
   log("botões/links do comprovante:", (await pg.$$eval("a, button", (es) => es.filter((e) => /comprovante|baixar|download|ver/i.test(e.textContent)).map((e) => `${e.tagName}|${e.textContent.trim().slice(0, 30)}|${(e.getAttribute("href") || "").slice(0, 90)}`))).join(" | "));
 }
 log("rede (chamadas):"); [...rede].slice(0, 40).forEach(([k, v]) => log("  ", v, "×", k));
