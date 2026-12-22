@@ -83,5 +83,19 @@ for (const t of T.slice(0, 2)) {
   log("todos os botões:", (await pg.$$eval("a, button, [role=button]", (es) => es.map((e) => (e.textContent || "").trim().slice(0, 30)).filter(Boolean))).slice(0, 40).join(" | "));
   log("botões/links do comprovante:", (await pg.$$eval("a, button", (es) => es.filter((e) => /comprovante|baixar|download|ver/i.test(e.textContent)).map((e) => `${e.tagName}|${e.textContent.trim().slice(0, 30)}|${(e.getAttribute("href") || "").slice(0, 90)}`))).join(" | "));
 }
+// procura entregas com comprovante (delivery.proof / ssw.proofUrl) entre as entregues da tabela, pela API da tela
+{ const lk = urlsDeliv.find((u) => /deliveries\/lookup/.test(u)); const emp = lk ? new URL(lk).searchParams.get("empresa") : null; let com = 0, sem = 0;
+  for (const c of entL.slice(0, 15)) { const q = c[0].replace(/\D/g, ""); if (!q || !emp) break;
+    const j = await pg.evaluate(async ([emp, q]) => { const r = await fetch(`/api/tower/deliveries/lookup?empresa=${encodeURIComponent(emp)}&q=${encodeURIComponent(q)}`); const a = await r.json().catch(() => null);
+      const lista = Array.isArray(a) ? a : a && (a.items || a.results || a.deliveries || (a.delivery ? [a.delivery] : a.id ? [a] : [])) || [];
+      const id = lista[0] && (lista[0].id || lista[0].key); if (!id) return { lk: a ? Object.keys(a).join(",") : "?" };
+      const d = await (await fetch(`/api/tower/deliveries/${encodeURIComponent(id)}?empresa=${encodeURIComponent(emp)}`)).json().catch(() => null); return { d }; }, [emp, q]).catch((e) => ({ err: String(e.message).slice(0, 60) }));
+    if (!j.d) { log("lookup sem id:", j.lk || j.err); continue; }
+    const pr = j.d.delivery && j.d.delivery.proof, su = j.d.delivery && j.d.delivery.ssw && j.d.delivery.ssw.proofUrl;
+    if (!pr && !su) { sem++; continue; } com++;
+    const forma = (v) => typeof v === "string" ? v.replace(/^data:([^;,]+).*/, "data:$1").replace(/[0-9a-f]{8,}/gi, "<id>").replace(/\d{3,}/g, "#").slice(0, 120) : typeof v;
+    log("COM comprovante · proof:", pr && typeof pr === "object" ? Object.entries(pr).map(([k, v]) => `${k}=${forma(v)}`).join(" , ") : forma(pr), "· ssw.proofUrl:", forma(su));
+    if (com >= 2) break; await pg.waitForTimeout(800); }
+  log(`entregues olhadas: com comprovante ${com} · sem ${sem}`); }
 log("rede (chamadas):"); [...rede].slice(0, 40).forEach(([k, v]) => log("  ", v, "×", k));
 await nav.close();
