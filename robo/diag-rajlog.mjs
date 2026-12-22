@@ -69,6 +69,18 @@ for (const t of T.slice(0, 2)) {
   log("imagens:", (await pg.$$eval("img", (es) => es.map((e) => `${(e.getAttribute("src") || "").replace(/^data:([^;,]+).*/, "data:$1").slice(0, 90)} ${e.naturalWidth}x${e.naturalHeight}`))).join(" | "));
   log("api depois da busca:", [...new Set(urlsDeliv.slice(-6).map((u) => { const x = new URL(u); return x.pathname.replace(/\/\d+/g, "/#") + "?" + [...x.searchParams.keys()].join("&"); }))].join(" || "));
   log("chamadas depois da busca:", [...rede.keys()].filter((k) => /api\//.test(k)).slice(-8).join(" || "));
+  // detalhe pela API que a própria tela usa: estrutura das chaves + campos com cara de comprovante
+  const detU = [...urlsDeliv].reverse().find((u) => /\/api\/tower\/deliveries\/[^/?]+\?/.test(u) && !/lookup/.test(u));
+  if (detU) { const j = await pg.evaluate(async (u) => { const r = await fetch(u); return { st: r.status, j: await r.json().catch(() => null) }; }, detU).catch(() => null);
+    const chaves = []; const anda = (o, p, n) => { if (n > 4 || !o || typeof o !== "object") return; for (const [k, v] of Object.entries(o)) { const q = p ? p + "." + k : k;
+        if (v && typeof v === "object") { chaves.push(q + (Array.isArray(v) ? "[]" : "{}")); anda(Array.isArray(v) ? v[0] : v, q + (Array.isArray(v) ? "[0]" : ""), n + 1); } else chaves.push(q + ":" + typeof v); } };
+    anda(j && j.j, "", 0);
+    log("detalhe:", j && j.st, "· chaves:", chaves.join(",").slice(0, 2500));
+    const fotos = []; const acha = (o, p, n) => { if (n > 5 || !o || typeof o !== "object") return; for (const [k, v] of Object.entries(o)) { const q = p ? p + "." + k : k;
+        if (typeof v === "string" && (/comprov|pod|foto|imag|canhot|anexo|arquivo|url|file|assin/i.test(k) || /^(https?:|\/api\/|data:image)/.test(v))) fotos.push(`${q}=${v.replace(/^data:([^;,]+).*/, "data:$1 (" + v.length + " chars)").replace(/[0-9a-f]{8,}/gi, "<id>").replace(/\d{3,}/g, "#").slice(0, 120)}`);
+        else if (v && typeof v === "object") acha(v, q, n + 1); } };
+    acha(j && j.j, "", 0); log("campos de comprovante:", fotos.join(" | ") || "nenhum"); }
+  log("todos os botões:", (await pg.$$eval("a, button, [role=button]", (es) => es.map((e) => (e.textContent || "").trim().slice(0, 30)).filter(Boolean))).slice(0, 40).join(" | "));
   log("botões/links do comprovante:", (await pg.$$eval("a, button", (es) => es.filter((e) => /comprovante|baixar|download|ver/i.test(e.textContent)).map((e) => `${e.tagName}|${e.textContent.trim().slice(0, 30)}|${(e.getAttribute("href") || "").slice(0, 90)}`))).join(" | "));
 }
 log("rede (chamadas):"); [...rede].slice(0, 40).forEach(([k, v]) => log("  ", v, "×", k));
