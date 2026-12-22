@@ -45,9 +45,14 @@ async function carregarSenhasDB() {
   for (const x of L || []) { const k = normT(x.transportadora); if (k && x.senha) SENHAS.push([{ nome: x.transportadora, test: (t) => { const n = normT(t); return !!n && (n.includes(k) || k.includes(n)); } }, x.senha]); }
   if ((L || []).length) log("Senhas de rastreio do painel:", L.length);
 }
-const chaveDe = (transp) => (SENHAS.find(([re, s]) => s && re.test(transp || "")) || [, ""])[1];
-// todas as senhas com o nome de quem é (o painel abre o SSW com a mesma senha que o robô usou)
+// Brenda 22/12: VM e Tempo Justo são a mesma transportadora → qualquer nome dos dois usa TODAS as senhas cadastradas para VM ou Tempo Justo
+const GRUPO_VMTJ = /(^|[^a-z])vm([^a-z]|$)|vm\s*transportes|tempo\s*justo/i;
+const nomeSenha = (re, i) => i < NOMES_ENV.length ? NOMES_ENV[i] : (re && re.nome) || "";
+const chavesDe = (transp) => { const t = String(transp || ""), vm = GRUPO_VMTJ.test(t), out = [];
+  SENHAS.forEach(([re, s], i) => { if (s && !out.includes(s) && (re.test(t) || (vm && GRUPO_VMTJ.test(nomeSenha(re, i))))) out.push(s); }); return out; };
+const chaveDe = (transp) => chavesDe(transp)[0] || "";
 const NOMES_ENV = ["Trans Sua", "VM Transportes", "Aceville", "Dominalog", "Flog"];
+// todas as senhas com o nome de quem é (o painel abre o SSW com a mesma senha que o robô usou)
 const todasChaves = () => { const vistos = new Set(), out = []; SENHAS.forEach(([re, s], i) => { if (!s || vistos.has(s)) return; vistos.add(s); out.push({ s, nome: i < NOMES_ENV.length ? NOMES_ENV[i] : re.nome || "" }); }); return out; };
 // transportadoras que não usam SSW (regra da Brenda): nem consulta; nas outras, "Informação não disponível" = CT-e ainda não emitido
 const FORA_SSW = /transiga/i;   // Transiga: rastreio chega por webhook. A Formato tem rastreio próprio (função formato), nunca SSW
@@ -1827,6 +1832,15 @@ async function conferirLote() {
       for (let i = 0; i < itens.length; i += 100) { const parte = itens.slice(i, i + 100), m = await lote(cnpj, chave, [...new Set(parte.map((x) => x.n))]);
         parte.forEach((x) => res.set(x.pedido, { ...(pegaLote(m, x) || { situacao: "sem cte" }), _cnpj: cnpj, _semSenha: !chave && !!chaveDe(x.transportadora) })); } }
     log(`SSW: ${ssw.length - semNf.length} NFs em ${consultas} consultas · ${Math.round((Date.now() - t0) / 1000)} s`);
+    // Brenda 22/12: transportadora com mais de uma senha (VM/Tempo Justo): o que não achou com a 1ª senha tenta com as outras
+    { const g2 = new Map(); let ach2 = 0;
+      for (const x of [...grupos.values()].flat()) { const r0 = res.get(x.pedido); if (!r0 || r0.situacao !== "sem cte" || (x.detalhe && x.detalhe.sem_senha)) continue;
+        chavesDe(x.transportadora).slice(1).forEach((ch) => { const k = x.c1 + "|" + ch; (g2.get(k) || g2.set(k, []).get(k)).push(x); }); }
+      for (const [k, xs] of g2) { const [c, ch] = k.split("|");
+        for (let i = 0; i < xs.length; i += 100) { const parte = xs.slice(i, i + 100).filter((x) => res.get(x.pedido).situacao === "sem cte"); if (!parte.length) continue;
+          const m = await lote(c, ch, [...new Set(parte.map((x) => x.n))]);
+          parte.forEach((x) => { const r = pegaLote(m, x); if (r && r.situacao !== "sem cte") { res.set(x.pedido, { ...r, _cnpj: c, _semSenha: false }); ach2++; } }); } }
+      if (g2.size) log(`Outras senhas da mesma transportadora (VM/Tempo Justo): ${ach2} NFs achadas · ${g2.size} grupo(s)`); }
     // Dominalog/Tempo Justo/Trans Sua/Transvanio/Rajlog (séries 25, 34, 35): "entregue" só vale se quem emitiu o CT-e é a PRÓPRIA transportadora do pedido (Brenda 01/12; Rajlog agora também entrega)
     // (outras transportadoras nessas notas são milk run / first mile). Confere no detalhe do SSW quem está transportando.
     { let ok = 0, nao = 0; const cache = new Map();
@@ -1975,7 +1989,7 @@ if (MODO === "at") {   // Assistência Técnica: peças no 360 + rastreio da Not
   const { chromium } = await import("playwright");
   const nav = await chromium.launch(); const ctx = await nav.newContext({ viewport: { width: 1600, height: 900 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
   try { await (await import("./at.mjs")).rodarAt({ chamar, log, ctx, limite: Number(process.env.SSW_LIMITE) || 150, so: (await import("./multi360.mjs")).PAUSA_360 ? "rastreio" : process.env.TRANSP || "",
-      R: { jadlog, bento, transito, formato, EH_FORMATO, pagina, lerEntrega, cnpjDaSerie, chaveDe, sohTexto, carregarSenhasDB, EH_JADLOG, EH_BENTO, EH_TRANSITO, chamar } }); }
+      R: { jadlog, bento, transito, formato, EH_FORMATO, pagina, lerEntrega, cnpjDaSerie, chaveDe, chavesDe, sohTexto, carregarSenhasDB, EH_JADLOG, EH_BENTO, EH_TRANSITO, chamar } }); }
   catch (e) { log("at: erro " + String(e.message).split("\n")[0].replace(/\d{4,}/g, "#").slice(0, 160)); process.exitCode = 1; }
   finally { await nav.close(); }
 }
@@ -2069,7 +2083,7 @@ if (MODO === "barrar" || MODO === "barrar-portal") {   // Barrar entrega: confer
   const B = await import("./barrar.mjs");
   try {
     if (MODO === "barrar") await B.conferirBarrar({ chamar, log, ctx, subirArquivo, limite: Number(process.env.SSW_LIMITE) || 400,   /* 14/12: portal fora (reCAPTCHA) → sem limite de 60; confere a planilha toda */
-      R: { jadlog, bento, transito, formato, EH_FORMATO, pagina, lerEntrega, cnpjDaSerie, chaveDe, sohTexto, carregarSenhasDB, EH_JADLOG, EH_BENTO, EH_TRANSITO, chamar } });
+      R: { jadlog, bento, transito, formato, EH_FORMATO, pagina, lerEntrega, cnpjDaSerie, chaveDe, chavesDe, sohTexto, carregarSenhasDB, EH_JADLOG, EH_BENTO, EH_TRANSITO, chamar } });
     else await B.aplicarBarrar({ chamar, log, ctx, soTicket: process.env.TRANSP === "ticket", soAuto: process.env.TRANSP === "auto", soLink: process.env.TRANSP === "link" });
   } finally { await nav.close(); }
 }
@@ -2079,7 +2093,7 @@ if (MODO === "comprovante") {   // Severino › Comprovante de entrega (Brenda 1
   const C = await import("./comprovante.mjs");
   await gravarEstado("andamento:comprovante", { robo: "Comprovante de entrega", rodando: true, inicio: new Date().toISOString() }).catch(() => {});
   try { await C.conferirComprovantes({ chamar, log, subirArquivo, limite: Number(process.env.SSW_LIMITE) || 400,
-      R: { jadlog, bento, transito, formato, EH_FORMATO, pagina, lerEntrega, cnpjDaSerie, chaveDe, sohTexto, carregarSenhasDB, EH_JADLOG, EH_BENTO, EH_TRANSITO, chamar, formatoComprovante } }); }
+      R: { jadlog, bento, transito, formato, EH_FORMATO, pagina, lerEntrega, cnpjDaSerie, chaveDe, chavesDe, sohTexto, carregarSenhasDB, EH_JADLOG, EH_BENTO, EH_TRANSITO, chamar, formatoComprovante } }); }
   catch (e) { log("comprovante: erro " + String(e.message).split("\n")[0].replace(/\d{4,}/g, "#").slice(0, 160)); }
   finally { await gravarEstado("andamento:comprovante", { robo: "Comprovante de entrega", rodando: false, fim: new Date().toISOString() }).catch(() => {}); }
 }
@@ -2092,7 +2106,7 @@ if (MODO === "naoloc" || MODO === "naoloc-teste" || MODO === "diag-naoloc") {   
   try {
     if (MODO === "diag-naoloc" && /^dlog/.test(process.env.TRANSP || "")) await N.diagDlog({ chamar, log }); else if (MODO === "diag-naoloc" && process.env.TRANSP === "feitos") await N.diagFeitos({ chamar, log }); else if (MODO === "diag-naoloc") await N.diagNaoloc({ chamar, log, ctx });
     else await N.rodarNaoloc({ chamar, log, ctx, subirArquivo, teste: MODO === "naoloc-teste", limite: Number(process.env.SSW_LIMITE) || 200,
-      R: { jadlog, bento, transito, formato, EH_FORMATO, pagina, lerEntrega, cnpjDaSerie, chaveDe, sohTexto, carregarSenhasDB, EH_JADLOG, EH_BENTO, EH_TRANSITO, chamar } });
+      R: { jadlog, bento, transito, formato, EH_FORMATO, pagina, lerEntrega, cnpjDaSerie, chaveDe, chavesDe, sohTexto, carregarSenhasDB, EH_JADLOG, EH_BENTO, EH_TRANSITO, chamar } });
   } catch (e) { log(MODO + ": erro " + String(e.message).split("\n")[0].replace(/\d{4,}/g, "#").slice(0, 160)); }
   finally { await nav.close(); }
 }
@@ -2110,7 +2124,7 @@ if (MODO === "repo-pre-solicitar") {   // Reposição pré: cria o ticket no por
   const { chromium } = await import("playwright");
   const nav = await chromium.launch(); const ctx = await nav.newContext({ viewport: { width: 1600, height: 900 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
   try { await (await import("./repo-pre.mjs")).solicitarRepoPre({ chamar, log, ctx, teste: /^teste/.test(process.env.TRANSP || ""), hash: (String(process.env.TRANSP || "").match(/^teste:h:([0-9a-f]{16})$/) || [])[1] || "",
-      R: { jadlog, bento, transito, formato, EH_FORMATO, pagina, lerEntrega, cnpjDaSerie, chaveDe, sohTexto, carregarSenhasDB, EH_JADLOG, EH_BENTO, EH_TRANSITO, chamar } }); }
+      R: { jadlog, bento, transito, formato, EH_FORMATO, pagina, lerEntrega, cnpjDaSerie, chaveDe, chavesDe, sohTexto, carregarSenhasDB, EH_JADLOG, EH_BENTO, EH_TRANSITO, chamar } }); }
   catch (e) { log("repo-pre-solicitar: erro " + String(e.message).split("\n")[0].replace(/\d{4,}/g, "#").slice(0, 160)); process.exitCode = 1; }
   try { await (await import("./repo-pre.mjs")).conferirDebitos({ chamar, log, ctx }); } catch (e) { log("débitos: " + String(e.message).slice(0, 80)); }
   finally { await nav.close(); }
@@ -2148,7 +2162,7 @@ if (MODO === "repo-pre") {   // Reposição pré: analisa os casos Novo de todos
   const { chromium } = await import("playwright");
   const nav = await chromium.launch(); const ctx = await nav.newContext({ viewport: { width: 1600, height: 900 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
   try { await (await import("./repo-pre.mjs")).rodarRepoPre({ chamar, log, ctx, limite: Number(process.env.SSW_LIMITE) || 40, reler: process.env.TRANSP === "reler",
-      R: { jadlog, bento, transito, formato, EH_FORMATO, pagina, lerEntrega, cnpjDaSerie, chaveDe, sohTexto, carregarSenhasDB, EH_JADLOG, EH_BENTO, EH_TRANSITO, chamar } }); }
+      R: { jadlog, bento, transito, formato, EH_FORMATO, pagina, lerEntrega, cnpjDaSerie, chaveDe, chavesDe, sohTexto, carregarSenhasDB, EH_JADLOG, EH_BENTO, EH_TRANSITO, chamar } }); }
   catch (e) { log("repo-pre: erro " + String(e.message).split("\n")[0].replace(/\d{4,}/g, "#").slice(0, 160)); process.exitCode = 1; }
   try { await (await import("./repo-pre.mjs")).conferirDebitos({ chamar, log, ctx }); } catch (e) { log("débitos: " + String(e.message).slice(0, 80)); }
   finally { await nav.close(); }

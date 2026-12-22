@@ -193,9 +193,12 @@ export async function rastrear(it, R) {
     try {
       if (k === "ssw") {
         const [num, ser] = it.nf.split("-"), c = cnpjDaSerie(ser); if (!c) continue;
-        const pg = await pagina("https://ssw.inf.br/2/resultSSW", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ cnpj: c, NR: num, chave: chaveDe(tp) || "" }).toString() });
-        await new Promise((ok) => setTimeout(ok, 2500));
-        if (pg.status !== 200) continue;
+        // Brenda 22/12: VM/Tempo Justo (e quem tiver mais de uma senha) → tenta cada senha até achar a nota
+        const chs = (R.chavesDe ? R.chavesDe(tp) : [chaveDe(tp)]).filter(Boolean); let pg = null;
+        for (const ch of chs.length ? chs : [""]) { pg = await pagina("https://ssw.inf.br/2/resultSSW", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ cnpj: c, NR: num, chave: ch }).toString() });
+          await new Promise((ok) => setTimeout(ok, 2500));
+          if (pg.status === 200 && !/^(sem cte|sem nf|sem permissao)$/.test(lerEntrega(pg.txt).situacao || "")) break; }
+        if (!pg || pg.status !== 200) continue;
         r = lerEntrega(pg.txt); txt = sohTexto(pg.txt).join("\n"); html = pg.txt;
         const det = (pg.txt.match(/opx\('(\/2\/ssw_SSWDetalhado\?[^']+)'\)/) || [])[1];
         if (det) { const d = await pagina("https://ssw.inf.br" + det.replace(/&amp;/g, "&")).catch(() => null); await new Promise((ok) => setTimeout(ok, 2500));
