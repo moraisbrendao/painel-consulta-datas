@@ -94,7 +94,14 @@ for (const t of T.slice(0, 2)) {
     const pr = j.d.delivery && j.d.delivery.proof, su = j.d.delivery && j.d.delivery.ssw && j.d.delivery.ssw.proofUrl;
     if (!pr && !su) { sem++; continue; } com++;
     const forma = (v) => typeof v === "string" ? v.replace(/^data:([^;,]+).*/, "data:$1").replace(/[0-9a-f]{8,}/gi, "<id>").replace(/\d{3,}/g, "#").slice(0, 120) : typeof v;
-    log("COM comprovante · proof:", pr && typeof pr === "object" ? Object.entries(pr).map(([k, v]) => `${k}=${forma(v)}`).join(" , ") : forma(pr), "· ssw.proofUrl:", forma(su));
+    log("COM comprovante · campos do proof:", pr && typeof pr === "object" ? Object.entries(pr).map(([k, v]) => `${k}:${typeof v}${k === "hasPhoto" ? "=" + v : ""}`).join(" , ") : typeof pr, "· ssw.proofUrl:", typeof su);
+    if (pr && pr.hasPhoto) { const imgs = []; const h = (r) => { const t = r.request().resourceType(); if (["image", "xhr", "fetch"].includes(t)) imgs.push(`${t} ${r.request().method()} ${new URL(r.url()).pathname.replace(/[0-9a-f]{8,}/gi, "<id>").replace(/\d{3,}/g, "#")} → ${r.status()} ${(r.headers()["content-type"] || "").split(";")[0]} ${r.headers()["content-length"] || ""}`); };
+      pg.on("response", h); const campo = pg.locator("input[placeholder*=NF i], input[placeholder*=chave i]").first();
+      await campo.fill(q); await Promise.all([pg.waitForLoadState("networkidle").catch(() => {}), pg.locator("button:has-text('Rastrear')").first().click().catch(() => campo.press("Enter"))]); await pg.waitForTimeout(5000);
+      log("  imagens na tela:", (await pg.$$eval("img", (es) => es.map((e) => `${(e.getAttribute("src") || "").replace(/^data:([^;,]+).*/, "data:$1").replace(/[0-9a-f]{8,}/gi, "<id>").replace(/\d{3,}/g, "#").slice(0, 100)} ${e.naturalWidth}x${e.naturalHeight}`))).join(" | "));
+      const ver = pg.locator("a:has-text('Ver comprovante'), button:has-text('Ver comprovante')").first();
+      if (await ver.count()) { log("  botão Ver comprovante: href", ((await ver.getAttribute("href")) || "").replace(/[0-9a-f]{8,}/gi, "<id>").replace(/\d{3,}/g, "#").slice(0, 100)); }
+      log("  rede da tela:", imgs.slice(-15).join(" || ")); pg.off("response", h); }
     if (com >= 2) break; await pg.waitForTimeout(800); }
   log(`entregues olhadas: com comprovante ${com} · sem ${sem}`); }
 log("rede (chamadas):"); [...rede].slice(0, 40).forEach(([k, v]) => log("  ", v, "×", k));
