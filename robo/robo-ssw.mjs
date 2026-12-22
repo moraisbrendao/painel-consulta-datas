@@ -793,7 +793,7 @@ if (MODO === "diag-uf") {   // Brenda 10/12: contagens por UF e mês de criaçã
 if (MODO === "diag-rajlog") { await import("./diag-rajlog.mjs"); process.exit(0); }
 if (MODO === "diag-bento-comp") {   // Bento Brasil: o resultado da consulta de NF traz algum campo/link de comprovante? (só nomes de campos e formatos)
   await entrarSupabase();
-  const L = await chamar("base_pedidos?select=nf&transportadora=ilike.*bento*&status_intelipost=ilike.entreg*&nf=not.is.null&order=data_entrega.desc.nullslast&limit=3").catch(() => []);
+  const L = await chamar("conferencia_ssw?select=nf&transportadora=ilike.*bento*&situacao=eq.entregue&nf=not.is.null&limit=3").catch(() => []);
   log("NFs Bento entregues para testar:", L.length);
   for (const l of L) {
     const num = String(l.nf).split("-")[0].trim();

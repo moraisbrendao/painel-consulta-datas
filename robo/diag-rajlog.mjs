@@ -7,7 +7,7 @@ const log = (...a) => console.log(...a.map(masc));
 const { RAJLOG_USUARIO: US, RAJLOG_SENHA: SE } = process.env;
 if (!US || !SE) { log("faltam os segredos RAJLOG_USUARIO / RAJLOG_SENHA"); process.exit(0); }
 await entrarSupabase();
-const T = await chamar("base_pedidos?select=nf,status_intelipost&transportadora=ilike.*rajlog*&status_intelipost=ilike.entreg*&nf=not.is.null&order=data_entrega.desc.nullslast&limit=3").catch((e) => { log("base erro", e.message.slice(0, 80)); return []; });
+const T = await chamar("conferencia_ssw?select=nf&transportadora=ilike.*rajlog*&situacao=eq.entregue&nf=not.is.null&limit=3").catch((e) => { log("base erro", e.message.slice(0, 80)); return []; });
 log("NFs Rajlog entregues na base para testar:", T.length);
 const nav = await chromium.launch(); const ctx = await nav.newContext(); const pg = await ctx.newPage();
 const rede = new Map();
