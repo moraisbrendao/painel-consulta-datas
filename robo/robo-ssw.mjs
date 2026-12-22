@@ -791,6 +791,23 @@ if (MODO === "diag-uf") {   // Brenda 10/12: contagens por UF e mês de criaçã
   process.exit(0);
 }
 if (MODO === "diag-rajlog") { await import("./diag-rajlog.mjs"); process.exit(0); }
+if (MODO === "diag-bento-comp") {   // Bento Brasil: o resultado da consulta de NF traz algum campo/link de comprovante? (só nomes de campos e formatos)
+  await entrarSupabase();
+  const L = await chamar("base_pedidos?select=nf&transportadora=ilike.*bento*&status_intelipost=ilike.entreg*&nf=not.is.null&order=data_entrega.desc.nullslast&limit=3").catch(() => []);
+  log("NFs Bento entregues para testar:", L.length);
+  for (const l of L) {
+    const num = String(l.nf).split("-")[0].trim();
+    const r = await pagina("https://sistema.bentobrasil.com.br/consultaNotas.php", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ nr: "00349443000192", nrNota: num }).toString() });
+    const todos = []; for (const m of r.txt.matchAll(/(?:dados\s*=\s*|arrayDados\.push\(\s*)'([\s\S]*?)'\s*\)?\s*;?/g)) { try { const v = JSON.parse(m[1]); (Array.isArray(v) ? v : [v]).forEach((x) => x && todos.push(x)); } catch {} }
+    const d = todos.filter((x) => x.dtemissao).sort((a, b) => String(b.dtemissao).localeCompare(String(a.dtemissao)))[0] || {};
+    log(`status ${r.status} · resultados ${todos.length} · campos: ${Object.keys(d).join(",")}`);
+    log("  campos com cara de comprovante:", Object.entries(d).filter(([k, v]) => /img|imag|comprov|canhot|foto|arq|url|link|anex|digit|baixa|assin|receb/i.test(k) || /\.(jpe?g|png|pdf)|https?:/i.test(String(v))).map(([k, v]) => `${k}=${String(v).replace(/\d/g, "9").replace(/[A-Za-zÀ-ú]{3,}/g, (w) => /^(http|https|jpg|jpeg|png|pdf|php|www|com|br)$/i.test(w) ? w : "x").slice(0, 80)}`).join(" | ") || "nenhum");
+    log("  links/imagens na página:", [...r.txt.matchAll(/(?:href|src)=["']([^"']+)["']/gi)].map((m) => m[1].replace(/\d{3,}/g, "#").slice(0, 80)).filter((u) => !/\.(css|js)(\?|$)/i.test(u)).slice(0, 20).join(" | "));
+    log("  palavras:", ["canhot", "comprov", "imagem", "foto", "digitaliz", "anexo", "assinatura", "recebedor"].map((w) => `${w}:${(r.txt.match(new RegExp(w, "gi")) || []).length}`).join(" "));
+    await new Promise((ok) => setTimeout(ok, 2000));
+  }
+  process.exit(0);
+}
 if (MODO === "diag-canal") {   // Brenda 04/12: números agregados de um canal (input transp = regex do canal, padrão MADEIRA) para responder cobrança. Só contagens.
   await entrarSupabase();
   const alvo = new RegExp(process.env.TRANSP || "MADEIRA", "i"), hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
