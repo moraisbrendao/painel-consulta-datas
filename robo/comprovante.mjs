@@ -60,7 +60,7 @@ export async function conferirComprovantes({ chamar, log, subirArquivo, R, limit
         }
         const r = await rastrear({ ...x, transp_pedido: alvo }, R);
         campos.rastreio = { situacao: r.situacao || null, fonte: r.fonte || null, evento: r.evento || null, data_evento: r.data_evento || null, transp: r.transp || null, alvo };
-        conta(`rastreio ${r.fonte || "nenhum"}: ${r.situacao || "—"}${/permiss|sem cte/.test(r.situacao || "") ? " (" + alvo.split(/\s+/).slice(0, 2).join(" ") + ")" : ""}`);
+        conta(`rastreio ${r.fonte || "nenhum"}: ${r.situacao || "—"}`);
         let img = null;
         if (r.fonte === "SSW" && r._html) img = await baixarComprovante(r._html, R).catch((e) => { campos.comprovante_msg = "O SSW tem o link do comprovante, mas não abriu (" + String(e.message).slice(0, 80) + ")."; conta("link do comprovante com erro"); return null; });
         if (img) {

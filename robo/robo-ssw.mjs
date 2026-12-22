@@ -858,7 +858,9 @@ if (MODO === "diag-bento-comp") {   // Bento Brasil: o resultado da consulta de 
 }
 if (MODO === "diag-senhas") {   // quantas senhas diferentes cada grupo usa (só contagens, nunca a senha)
   await entrarSupabase(); await carregarSenhasDB();
-  for (const t of ["VM Transportes", "Tempo Justo Transportes", "TEMPO JUSTO - Filial SP", "Trans Sua Log", "Aceville", "Flog Transportes"]) log(`${t}: ${chavesDe(t).length} senha(s) diferente(s)`);
+  const L = await chamar("senhas_rastreio?select=transportadora").catch(() => []);
+  log(`cadastradas: ${L.length} · com "vanio" no nome: ${L.filter((x) => /vanio/i.test(x.transportadora || "")).length} · com "silvan" no nome: ${L.filter((x) => /silvan/i.test(x.transportadora || "")).length}`);
+  for (const t of ["Transvanio", "VM Transportes", "Tempo Justo Transportes", "TEMPO JUSTO - Filial SP", "Trans Sua Log", "Aceville", "Flog Transportes"]) log(`${t}: ${chavesDe(t).length} senha(s) diferente(s)`);
   process.exit(0);
 }
 if (MODO === "diag-canal") {   // Brenda 04/12: números agregados de um canal (input transp = regex do canal, padrão MADEIRA) para responder cobrança. Só contagens.
