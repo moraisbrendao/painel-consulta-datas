@@ -856,6 +856,11 @@ if (MODO === "diag-bento-comp") {   // Bento Brasil: o resultado da consulta de 
   }
   process.exit(0);
 }
+if (MODO === "diag-senhas") {   // quantas senhas diferentes cada grupo usa (só contagens, nunca a senha)
+  await entrarSupabase(); await carregarSenhasDB();
+  for (const t of ["VM Transportes", "Tempo Justo Transportes", "TEMPO JUSTO - Filial SP", "Trans Sua Log", "Aceville", "Flog Transportes"]) log(`${t}: ${chavesDe(t).length} senha(s) diferente(s)`);
+  process.exit(0);
+}
 if (MODO === "diag-canal") {   // Brenda 04/12: números agregados de um canal (input transp = regex do canal, padrão MADEIRA) para responder cobrança. Só contagens.
   await entrarSupabase();
   const alvo = new RegExp(process.env.TRANSP || "MADEIRA", "i"), hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
