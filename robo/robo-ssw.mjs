@@ -936,6 +936,51 @@ if (MODO === "diag-repohist") {   // detalhamento (aba Reposições) guardado: d
   const R = await chamar("repo360?select=data_solic&order=data_solic.desc.nullslast&limit=1").catch(() => []); log("repo360 (detalhamento_reposicoes360) mais novo:", R[0] && R[0].data_solic);
   process.exit(0);
 }
+if (MODO === "diag-canal") {   // análise de um canal (input transp = regex do canal): só contagens agregadas, nada de dado de cliente
+  await entrarSupabase();
+  const reC = new RegExp(process.env.TRANSP || "madeira", "i"), z = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const cols = "pedido,canal,origem,status_intelipost,micro_status,prev_original,prev_atual,range_atrasos,dias_atraso,data_criacao,data_entrega,data_expedicao,status_prazo,transportadora,uf,ultima_atualizacao";
+  let ch = []; for (let de = 0; ; de += 8000) { const ps = await Promise.all(Array.from({ length: 8 }, (_, j) => chamar(`base_pedidos?select=pedido&order=pedido&limit=1000&offset=${de + j * 1000}`)));
+    ps.forEach((p) => { ch = ch.concat(p.map((x) => x.pedido)); }); if (ps.some((p) => p.length < 1000)) break; }
+  const cortes = [null]; for (let k = 999; k < ch.length; k += 1000) cortes.push(ch[k]); cortes.push(undefined);
+  let B = []; for (let i = 0; i < cortes.length - 1; i += 6) { const ps = await Promise.all(cortes.slice(i, i + 6).map((a, j) => { const b = cortes[i + j + 1]; if (b === undefined && a === undefined) return [];
+      return chamar(`base_pedidos?select=${cols}&order=pedido&limit=1000${a != null ? "&pedido=gt." + encodeURIComponent(a) : ""}${b != null ? "&pedido=lte." + encodeURIComponent(b) : ""}`).catch(() => []); }));
+    ps.forEach((p) => { B = B.concat(p); }); }
+  const nrm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
+  const hoje = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10), d90 = new Date(Date.now() - 3 * 36e5 - 90 * 864e5).toISOString().slice(0, 10);
+  const dd = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+  const canais = {}; B.forEach((r) => { if (reC.test(r.canal || "")) canais[r.canal] = (canais[r.canal] || 0) + 1; });
+  log(`base ${z(B.length)} linhas · hoje ${hoje} · canais que batem: ${JSON.stringify(canais)}`);
+  const C = B.filter((r) => reC.test(r.canal || "")).map((r) => { const st = nrm(r.status_intelipost), rg = nrm(r.range_atrasos), prom = r.prev_original || r.prev_atual || null;
+    const fech = st.startsWith("ENTREGUE") || st.startsWith("CANCELADO"), d = prom ? dd(hoje, String(prom).slice(0, 10)) : null;
+    const venc = rg ? rg.startsWith("VENCIDO") : d !== null && d < 0, atr = !fech && venc;
+    const ent = st.startsWith("ENTREGUE"), canc = st.startsWith("CANCELADO"), fora = ent && (nrm(r.status_prazo).includes("FORA DO PRAZO") || (r.data_entrega && prom && String(r.data_entrega).slice(0, 10) > String(prom).slice(0, 10)));
+    return { drop: /DROP/.test(nrm(r.origem)), origem: r.origem || "(vazio)", cri: String(r.data_criacao || "").slice(0, 10), fech, atr, ent, canc, fora, d, diasAtr: atr ? Math.max(1, +r.dias_atraso || (d !== null ? -d : 1)) : 0,
+      tp: r.transportadora || "—", uf: r.uf || "—", micro: r.micro_status || "—", st: r.status_intelipost || "—", parado: r.ultima_atualizacao ? dd(String(r.ultima_atualizacao).slice(0, 10), hoje) : null, risco: !fech && (d === 0 || d === 1), semExp: !r.data_expedicao };
+  });
+  const semCri = C.filter((x) => !x.cri).length; log(`canal: ${z(C.length)} pedidos na base (${semCri} sem data de criação) · origens: ${JSON.stringify(C.reduce((m, x) => (m[x.origem] = (m[x.origem] || 0) + 1, m), {}))}`);
+  const P90 = C.filter((x) => x.cri && x.cri >= d90);
+  const bloco = (nome, L) => { const D = L.filter((x) => x.drop), pc = (a, b) => b ? (a / b * 100).toFixed(1).replace(".", ",") + "%" : "-";
+    const ab = L.filter((x) => !x.fech), abD = ab.filter((x) => x.drop), at = L.filter((x) => x.atr), atD = at.filter((x) => x.drop);
+    const en = L.filter((x) => x.ent), enD = en.filter((x) => x.drop), fo = en.filter((x) => x.fora), foD = fo.filter((x) => x.drop);
+    log(`== ${nome}: pedidos ${L.length} · drop ${D.length} (${pc(D.length, L.length)})`);
+    log(`   em aberto ${ab.length} · drop ${abD.length} (${pc(abD.length, ab.length)}) · cancelados ${L.filter((x) => x.canc).length} (drop ${D.filter((x) => x.canc).length})`);
+    log(`   atrasados ${at.length} · drop ${atD.length} (${pc(atD.length, at.length)}) · taxa de atraso dos abertos: drop ${pc(atD.length, abD.length)} × não drop ${pc(at.length - atD.length, ab.length - abD.length)}`);
+    log(`   risco (vence hoje/amanhã) ${ab.filter((x) => x.risco).length} · drop ${abD.filter((x) => x.risco).length}`);
+    log(`   entregues ${en.length} · fora do prazo ${fo.length} (${pc(fo.length, en.length)}) · drop: ${enD.length} entregues, ${foD.length} fora (${pc(foD.length, enD.length)}) · não drop fora ${pc(fo.length - foD.length, en.length - enD.length)}`);
+    const md = (A) => A.length ? (A.reduce((s, x) => s + x.diasAtr, 0) / A.length).toFixed(1) : "-";
+    log(`   dias médios de atraso: drop ${md(atD)} × não drop ${md(at.filter((x) => !x.drop))}`);
+    const cnt = (A, f) => Object.entries(A.reduce((m, x) => (m[f(x)] = (m[f(x)] || 0) + 1, m), {})).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${k}: ${v}`).join(" | ");
+    log(`   atrasados drop por transportadora: ${cnt(atD, (x) => x.tp)}`); log(`   atrasados não drop por transportadora: ${cnt(at.filter((x) => !x.drop), (x) => x.tp)}`);
+    log(`   atrasados drop por micro status: ${cnt(atD, (x) => x.micro)}`); log(`   atrasados drop por UF: ${cnt(atD, (x) => x.uf)}`);
+    log(`   abertos drop por transportadora: ${cnt(abD, (x) => x.tp)}`); log(`   abertos drop por status: ${cnt(abD, (x) => x.st)}`);
+    log(`   abertos drop parados 5+ dias: ${abD.filter((x) => x.parado >= 5).length} · sem expedição: ${abD.filter((x) => x.semExp).length} · não drop parados 5+: ${ab.filter((x) => !x.drop && x.parado >= 5).length}`);
+    const fx = (A) => [[1, 3], [4, 7], [8, 15], [16, 9999]].map(([a, b]) => `${a}-${b > 999 ? "+" : b}d: ${A.filter((x) => x.diasAtr >= a && x.diasAtr <= b).length}`).join(" · ");
+    log(`   faixa de atraso drop: ${fx(atD)} · não drop: ${fx(at.filter((x) => !x.drop))}`);
+  };
+  bloco("últimos 90 dias (data de criação)", P90); bloco("base inteira do canal", C);
+  process.exit(0);
+}
 if (MODO === "diag-cte") {   // aba CT-e duplicado: o que está gravado (só mês/tipo/total/tamanho e tempos)
   await entrarSupabase();
   let t = Date.now(); try { const x = await chamar("cte_auditoria?select=mes,tipo,total,enviado_em,arquivo"); log(`cte_auditoria linhas ${x.length} em ${((Date.now() - t) / 1000).toFixed(1)} s`); x.forEach((r) => log(`  ${r.mes} ${r.tipo} total ${r.total} em ${r.enviado_em}`)); } catch (e) { log("lista ERRO " + String(e.message).slice(-200)); }
