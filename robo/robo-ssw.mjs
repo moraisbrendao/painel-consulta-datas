@@ -174,6 +174,32 @@ async function formatoLogin() {   // login pelo navegador (o site só aceita o l
   } catch (e) { formatoFalhou = true; log("Formato: não consegui abrir o navegador para o login:", String(e.message).slice(0, 80)); return null; }
   finally { if (nav) await nav.close().catch(() => {}); }
 }
+// Comprovante de entrega da Formato (Brenda 22/12): menu Consulta NF → digita a NF → a imagem do canhoto aparece embaixo da tela.
+// Baixa as imagens da página do resultado com o cookie da sessão e fica com a maior (os ícones são pequenos). Logs: só formatos de caminho, sem números.
+async function formatoComprovante(nf) {
+  const ck = await formatoLogin(); if (!ck) return { erro: "login da Formato falhou" };
+  const num = String(nf || "").split("-")[0].trim().replace(/^0+(?=\d)/, "");
+  const base = "https://www.transformato.com.br/consnota.asp";
+  const r = await pagina(base, { method: "POST", headers: { Cookie: formatoCk, "Content-Type": "application/x-www-form-urlencoded", Referer: base }, body: new URLSearchParams({ nota: num, submit: "Listar" }).toString() });
+  if (r.status !== 200 || /name=["']?password/i.test(r.txt)) return { erro: "consulta NF " + r.status };
+  const sit = lerFormato(r.txt);
+  const srcs = (html, de) => [...html.matchAll(/<img[^>]+src=["']([^"']+)["']/gi)].map((m) => new URL(m[1].replace(/&amp;/g, "&"), de).href);
+  let cand = srcs(r.txt, base);
+  const links = [...r.txt.matchAll(/<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]{0,200}?)<\/a>/gi)].filter((m) => /comprov|canhot|imagem|foto|digitaliz/i.test(m[1] + m[2])).map((m) => new URL(m[1].replace(/&amp;/g, "&"), base).href);
+  for (const u of links.slice(0, 3)) { if (/\.(jpe?g|png|gif|bmp|webp)(\?|$)/i.test(u)) { cand.push(u); continue; }
+    const p = await pagina(u, { headers: { Cookie: formatoCk, Referer: base } }).catch(() => null); if (p && p.status === 200) cand.push(...srcs(p.txt, p.url || u)); }
+  cand = [...new Set(cand)].filter((u) => /^https?:/i.test(u));
+  let best = null;
+  for (const u of cand.slice(0, 12)) {
+    const g = await fetch(u, { redirect: "follow", headers: { "User-Agent": "Mozilla/5.0", Cookie: formatoCk, Referer: base } }).catch(() => null); if (!g || !g.ok) continue;
+    const tipo = (g.headers.get("content-type") || "").split(";")[0].trim(); if (!/^image\//.test(tipo)) continue;
+    const buf = Buffer.from(await g.arrayBuffer()); if (!best || buf.length > best.buf.length) best = { buf, tipo, cam: new URL(u).pathname.replace(/\d+/g, "#") };
+    await new Promise((ok) => setTimeout(ok, 500));
+  }
+  const info = `${cand.length} imagem(ns) na página${best ? ", maior " + Math.round(best.buf.length / 1024) + " KB em " + best.cam : ""}`;
+  if (!best || best.buf.length < 15000) return { sit, info, img: null };
+  return { sit, info, img: { buf: best.buf, tipo: best.tipo } };
+}
 // Follow-Up das Entregas: 1 consulta traz todas as notas dos últimos 180 dias (nota, CT-e, coleta, previsão, entregue, data, ocorrência, status)
 let formatoRel = null;
 async function formatoRelatorio() {
@@ -2053,7 +2079,7 @@ if (MODO === "comprovante") {   // Severino › Comprovante de entrega (Brenda 1
   const C = await import("./comprovante.mjs");
   await gravarEstado("andamento:comprovante", { robo: "Comprovante de entrega", rodando: true, inicio: new Date().toISOString() }).catch(() => {});
   try { await C.conferirComprovantes({ chamar, log, subirArquivo, limite: Number(process.env.SSW_LIMITE) || 400,
-      R: { jadlog, bento, transito, formato, EH_FORMATO, pagina, lerEntrega, cnpjDaSerie, chaveDe, sohTexto, carregarSenhasDB, EH_JADLOG, EH_BENTO, EH_TRANSITO, chamar } }); }
+      R: { jadlog, bento, transito, formato, EH_FORMATO, pagina, lerEntrega, cnpjDaSerie, chaveDe, sohTexto, carregarSenhasDB, EH_JADLOG, EH_BENTO, EH_TRANSITO, chamar, formatoComprovante } }); }
   catch (e) { log("comprovante: erro " + String(e.message).split("\n")[0].replace(/\d{4,}/g, "#").slice(0, 160)); }
   finally { await gravarEstado("andamento:comprovante", { robo: "Comprovante de entrega", rodando: false, fim: new Date().toISOString() }).catch(() => {}); }
 }

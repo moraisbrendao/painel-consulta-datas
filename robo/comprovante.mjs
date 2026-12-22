@@ -43,6 +43,18 @@ export async function conferirComprovantes({ chamar, log, subirArquivo, R, limit
     try {
       if (!alvo) { campos.rastreio = { situacao: null, fonte: null, sem_transp: true }; campos.tem_comprovante = false; campos.comprovante_msg = "Planilha sem transportadora (nem redespacho)."; conta("sem transportadora"); }
       else {
+        // Formato (Brenda 22/12): o canhoto fica na Consulta NF do site da Formato (login do cliente)
+        if (R.formatoComprovante && R.EH_FORMATO.test(alvo)) {
+          const f = await R.formatoComprovante(x.nf);
+          campos.rastreio = { situacao: (f.sit && f.sit.situacao) || null, fonte: "Formato", evento: (f.sit && f.sit.ultimo_evento) || null, data_evento: (f.sit && f.sit.data_evento) || null, transp: "Formato", alvo };
+          conta(`Formato: ${f.erro ? "erro" : (f.sit && f.sit.situacao) || "—"}`); if (f.info) log("  Formato:", f.info);
+          if (f.img) { const ext = f.img.tipo === "image/png" ? "png" : f.img.tipo === "image/gif" ? "gif" : "jpg";
+            campos.comprovante_path = await subirArquivo("barrar", `comprovantes/${hash(x.nf + "|" + Date.now())}.${ext}`, f.img.buf, f.img.tipo);
+            campos.tem_comprovante = true; campos.comprovante_msg = "Comprovante na Consulta NF da Formato."; conta("COM comprovante"); }
+          else { campos.tem_comprovante = false; campos.comprovante_msg = f.erro ? "Formato: " + f.erro + "." : (f.sit && f.sit.situacao === "sem cte") ? "A Formato não achou a nota na Consulta NF." : "A Consulta NF da Formato ainda não mostra o comprovante."; conta("sem comprovante"); }
+          await chamar(`comprovante_entrega?nf=eq.${encodeURIComponent(x.nf)}`, "PATCH", campos).catch((e) => { log("gravar:", String(e.message).slice(0, 100)); conta("erro ao gravar"); });
+          await new Promise((ok) => setTimeout(ok, 1500)); continue;
+        }
         const r = await rastrear({ ...x, transp_pedido: alvo }, R);
         campos.rastreio = { situacao: r.situacao || null, fonte: r.fonte || null, evento: r.evento || null, data_evento: r.data_evento || null, transp: r.transp || null, alvo };
         conta(`rastreio ${r.fonte || "nenhum"}: ${r.situacao || "—"}`);
