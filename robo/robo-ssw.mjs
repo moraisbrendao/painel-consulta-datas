@@ -205,6 +205,54 @@ async function formatoComprovante(nf) {
   if (!best || best.buf.length < 15000) return { sit, info, img: null };
   return { sit, info, img: { buf: best.buf, tipo: best.tipo } };
 }
+// Comprovante de entrega da Rajlog (Brenda 22/12): migmaone.com.br (login do cliente, segredos RAJLOG_USUARIO/RAJLOG_SENHA).
+// Mesma API que a tela "Rastreio por NF" usa: lookup da NF → detalhe (delivery.proof.hasPhoto) → /api/tower/deliveries/<id>/proof = foto (jpeg).
+let rajNav = null, rajPg = null, rajEmp = null, rajFalhou = false;
+async function rajlogLogin() {
+  if (rajPg || rajFalhou) return rajPg;
+  const US = process.env.RAJLOG_USUARIO || "", SE = process.env.RAJLOG_SENHA || "";
+  if (!US || !SE) { rajFalhou = true; log("Rajlog: faltam os segredos RAJLOG_USUARIO / RAJLOG_SENHA."); return null; }
+  try {
+    const { chromium } = await import("playwright");
+    rajNav = await chromium.launch(); const pg = await (await rajNav.newContext()).newPage();
+    pg.on("request", (q) => { if (!rajEmp && /\/api\/tower\//.test(q.url())) { const e = new URL(q.url()).searchParams.get("empresa"); if (e) rajEmp = e; } });
+    await pg.goto("https://migmaone.com.br/tower/entregas", { waitUntil: "networkidle", timeout: 60000 });
+    if (await pg.locator("input[type=password]").count()) {
+      await pg.locator("input[type=email], input[name*=user i], input[name*=login i], input[name*=email i], input[type=text]").first().fill(US);
+      await pg.locator("input[type=password]").first().fill(SE);
+      const bt = pg.locator("button[type=submit], input[type=submit]").first();
+      await Promise.all([pg.waitForLoadState("networkidle").catch(() => {}), (await bt.count()) ? bt.click() : pg.locator("input[type=password]").first().press("Enter")]);
+      await pg.waitForTimeout(4000);
+    }
+    if (await pg.locator("input[type=password]:visible").count()) { rajFalhou = true; log("Rajlog: o login não entrou; não tento de novo nesta rodada."); return null; }
+    if (!rajEmp) { await pg.goto("https://migmaone.com.br/tower/entregas", { waitUntil: "networkidle", timeout: 60000 }).catch(() => {}); await pg.waitForTimeout(3000); }
+    if (!rajEmp) { rajFalhou = true; log("Rajlog: não achei o código da empresa na tela."); return null; }
+    return (rajPg = pg);
+  } catch (e) { rajFalhou = true; log("Rajlog: não consegui abrir o navegador:", String(e.message).slice(0, 80)); return null; }
+}
+async function rajlogComprovante(nf) {
+  const pg = await rajlogLogin(); if (!pg) return { erro: "login da Rajlog falhou" };
+  const num = String(nf || "").split("-")[0].trim().replace(/^0+(?=\d)/, ""), ser = String(nf || "").split("-")[1] || "";
+  const r = await pg.evaluate(async ([emp, q, ser]) => {
+    const a = await (await fetch(`/api/tower/deliveries/lookup?empresa=${encodeURIComponent(emp)}&q=${encodeURIComponent(q)}`)).json().catch(() => null);
+    let lista = Array.isArray(a) ? a : a && (a.items || a.results || a.deliveries || (a.delivery ? [a.delivery] : a.id ? [a] : [])) || [];
+    if (ser) { const m = lista.filter((x) => String(x.invoiceSeries || "").replace(/^0+/, "") === ser.replace(/^0+/, "")); if (m.length) lista = m; }
+    const x = lista[0]; const id = x && (x.id || x.key); if (!id) return { achou: false };
+    const d = await (await fetch(`/api/tower/deliveries/${encodeURIComponent(id)}?empresa=${encodeURIComponent(emp)}`)).json().catch(() => null);
+    const dv = (d && d.delivery) || {}, pr = dv.proof || null;
+    const out = { achou: true, status: dv.status || null, entregue: dv.deliveredAt || null, temFoto: !!(pr && pr.hasPhoto) };
+    if (!out.temFoto) return out;
+    const f = await fetch(`/api/tower/deliveries/${encodeURIComponent(id)}/proof?empresa=${encodeURIComponent(emp)}`); if (!f.ok) return { ...out, erroFoto: f.status };
+    const tipo = (f.headers.get("content-type") || "image/jpeg").split(";")[0]; const b = new Uint8Array(await f.arrayBuffer()); let bin = ""; for (let i = 0; i < b.length; i += 8192) bin += String.fromCharCode(...b.subarray(i, i + 8192));
+    return { ...out, tipo, b64: btoa(bin) };
+  }, [rajEmp, num, ser]).catch((e) => ({ erro: String(e.message).slice(0, 80) }));
+  if (r.erro) return { erro: r.erro };
+  const sit = !r.achou ? { situacao: "sem cte" } : r.entregue ? { situacao: "entregue", data_evento: String(r.entregue).slice(0, 10), ultimo_evento: "ENTREGUE" } : { situacao: "nao entregue", ultimo_evento: String(r.status || "").toUpperCase().slice(0, 40) };
+  if (!r.b64) return { sit, img: null, info: r.erroFoto ? "foto respondeu " + r.erroFoto : null };
+  const buf = Buffer.from(r.b64, "base64"); if (buf.length < 5000) return { sit, img: null, info: "foto vazia" };
+  return { sit, img: { buf, tipo: /^image\//.test(r.tipo) ? r.tipo : "image/jpeg" } };
+}
+async function rajlogFechar() { if (rajNav) await rajNav.close().catch(() => {}); rajNav = rajPg = null; }
 // Follow-Up das Entregas: 1 consulta traz todas as notas dos últimos 180 dias (nota, CT-e, coleta, previsão, entregue, data, ocorrência, status)
 let formatoRel = null;
 async function formatoRelatorio() {
@@ -2111,9 +2159,9 @@ if (MODO === "comprovante") {   // Severino › Comprovante de entrega (Brenda 1
   const C = await import("./comprovante.mjs");
   await gravarEstado("andamento:comprovante", { robo: "Comprovante de entrega", rodando: true, inicio: new Date().toISOString() }).catch(() => {});
   try { await C.conferirComprovantes({ chamar, log, subirArquivo, limite: Number(process.env.SSW_LIMITE) || 400,
-      R: { jadlog, bento, transito, formato, EH_FORMATO, pagina, lerEntrega, cnpjDaSerie, chaveDe, chavesDe, sohTexto, carregarSenhasDB, EH_JADLOG, EH_BENTO, EH_TRANSITO, chamar, formatoComprovante } }); }
+      R: { jadlog, bento, transito, formato, EH_FORMATO, pagina, lerEntrega, cnpjDaSerie, chaveDe, chavesDe, sohTexto, carregarSenhasDB, EH_JADLOG, EH_BENTO, EH_TRANSITO, chamar, formatoComprovante, rajlogComprovante } }); }
   catch (e) { log("comprovante: erro " + String(e.message).split("\n")[0].replace(/\d{4,}/g, "#").slice(0, 160)); }
-  finally { await gravarEstado("andamento:comprovante", { robo: "Comprovante de entrega", rodando: false, fim: new Date().toISOString() }).catch(() => {}); }
+  finally { await rajlogFechar(); await gravarEstado("andamento:comprovante", { robo: "Comprovante de entrega", rodando: false, fim: new Date().toISOString() }).catch(() => {}); }
 }
 if (MODO === "naoloc" || MODO === "naoloc-teste" || MODO === "diag-naoloc") {   // Alterar pedidos › Nota não localizada (robo/naoloc.mjs)
   await entrarSupabase();

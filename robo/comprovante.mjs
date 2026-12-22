@@ -34,7 +34,7 @@ export async function conferirComprovantes({ chamar, log, subirArquivo, R, limit
   const info = (await chamar("comprovante_info?select=enviado_em&limit=1").catch(() => []))[0] || {};
   const envio = Date.parse(info.enviado_em || "") || 0;
   // reconfere: nunca conferida, planilha nova, ou mais de 6 h (o comprovante pode aparecer depois)
-  const falta = L.filter((x) => !x.conferido_em || (R.EH_FORMATO && R.EH_FORMATO.test(String(x.transp_pedido || "")) && !(x.rastreio && x.rastreio.fonte === "Formato" && !/^Formato: /.test(x.comprovante_msg || ""))) || Date.parse(x.conferido_em) < envio || Date.now() - Date.parse(x.conferido_em) > 6 * 3600e3).slice(0, limite);
+  const falta = L.filter((x) => !x.conferido_em || (R.EH_FORMATO && R.EH_FORMATO.test(String(x.transp_pedido || "")) && !(x.rastreio && x.rastreio.fonte === "Formato" && !/^Formato: /.test(x.comprovante_msg || ""))) || (/rajlog/i.test(String(x.transp_pedido || "")) && !(x.rastreio && x.rastreio.fonte === "Rajlog" && !/^Rajlog: /.test(x.comprovante_msg || ""))) || Date.parse(x.conferido_em) < envio || Date.now() - Date.parse(x.conferido_em) > 6 * 3600e3).slice(0, limite);
   log(`Comprovante de entrega: ${L.length} nota(s) sem comprovante na planilha · ${falta.length} para olhar agora`);
   const soma = {}; const conta = (k) => { soma[k] = (soma[k] || 0) + 1; };
   for (const x of falta) {
@@ -44,14 +44,17 @@ export async function conferirComprovantes({ chamar, log, subirArquivo, R, limit
       if (!alvo) { campos.rastreio = { situacao: null, fonte: null, sem_transp: true }; campos.tem_comprovante = false; campos.comprovante_msg = "Planilha sem transportadora (nem redespacho)."; conta("sem transportadora"); }
       else {
         // Formato (Brenda 22/12): o canhoto fica na Consulta NF do site da Formato (login do cliente)
-        if (R.formatoComprovante && R.EH_FORMATO.test(alvo)) {
-          const f = await R.formatoComprovante(x.nf);
-          campos.rastreio = { situacao: (f.sit && f.sit.situacao) || null, fonte: "Formato", evento: (f.sit && f.sit.ultimo_evento) || null, data_evento: (f.sit && f.sit.data_evento) || null, transp: "Formato", alvo };
-          conta(`Formato: ${f.erro ? "erro" : (f.sit && f.sit.situacao) || "—"}`); if (f.info) log("  Formato:", f.info);
+        // Rajlog (Brenda 22/12): foto do comprovante no Rastreio por NF do migmaone (login do cliente)
+        const ehRaj = /rajlog/i.test(alvo) && R.rajlogComprovante;
+        if ((R.formatoComprovante && R.EH_FORMATO.test(alvo)) || ehRaj) {
+          const nomeF = ehRaj ? "Rajlog" : "Formato";
+          const f = ehRaj ? await R.rajlogComprovante(x.nf) : await R.formatoComprovante(x.nf);
+          campos.rastreio = { situacao: (f.sit && f.sit.situacao) || null, fonte: nomeF, evento: (f.sit && f.sit.ultimo_evento) || null, data_evento: (f.sit && f.sit.data_evento) || null, transp: nomeF, alvo };
+          conta(`${nomeF}: ${f.erro ? "erro" : (f.sit && f.sit.situacao) || "—"}`); if (f.info) log(`  ${nomeF}:`, f.info);
           if (f.img) { const ext = f.img.tipo === "image/png" ? "png" : f.img.tipo === "image/gif" ? "gif" : "jpg";
             campos.comprovante_path = await subirArquivo("barrar", `comprovantes/${hash(x.nf + "|" + Date.now())}.${ext}`, f.img.buf, f.img.tipo);
-            campos.tem_comprovante = true; campos.comprovante_msg = "Comprovante na Consulta NF da Formato."; conta("COM comprovante"); }
-          else { campos.tem_comprovante = false; campos.comprovante_msg = f.erro ? "Formato: " + f.erro + "." : (f.sit && f.sit.situacao === "sem cte") ? "A Formato não achou a nota na Consulta NF." : "A Consulta NF da Formato ainda não mostra o comprovante."; conta("sem comprovante"); }
+            campos.tem_comprovante = true; campos.comprovante_msg = ehRaj ? "Comprovante no Rastreio por NF da Rajlog (migmaone)." : "Comprovante na Consulta NF da Formato."; conta("COM comprovante"); }
+          else { campos.tem_comprovante = false; campos.comprovante_msg = f.erro ? nomeF + ": " + f.erro + "." : (f.sit && f.sit.situacao === "sem cte") ? `A ${nomeF} não achou a nota no rastreio.` : `O rastreio da ${nomeF} ainda não mostra o comprovante.`; conta("sem comprovante"); }
           await chamar(`comprovante_entrega?nf=eq.${encodeURIComponent(x.nf)}`, "PATCH", campos).catch((e) => { log("gravar:", String(e.message).slice(0, 100)); conta("erro ao gravar"); });
           await new Promise((ok) => setTimeout(ok, 1500)); continue;
         }
