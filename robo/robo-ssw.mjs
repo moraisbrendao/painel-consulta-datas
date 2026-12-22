@@ -790,6 +790,7 @@ if (MODO === "diag-uf") {   // Brenda 10/12: contagens por UF e mês de criaçã
   log(`(todas as UFs, criados em ${mes}: ${todosMes})`);
   process.exit(0);
 }
+if (MODO === "diag-rajlog") { await import("./diag-rajlog.mjs"); process.exit(0); }
 if (MODO === "diag-canal") {   // Brenda 04/12: números agregados de um canal (input transp = regex do canal, padrão MADEIRA) para responder cobrança. Só contagens.
   await entrarSupabase();
   const alvo = new RegExp(process.env.TRANSP || "MADEIRA", "i"), hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
