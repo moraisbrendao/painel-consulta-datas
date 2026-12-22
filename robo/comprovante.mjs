@@ -34,7 +34,7 @@ export async function conferirComprovantes({ chamar, log, subirArquivo, R, limit
   const info = (await chamar("comprovante_info?select=enviado_em&limit=1").catch(() => []))[0] || {};
   const envio = Date.parse(info.enviado_em || "") || 0;
   // reconfere: nunca conferida, planilha nova, ou mais de 6 h (o comprovante pode aparecer depois)
-  const falta = L.filter((x) => !x.conferido_em || (R.EH_FORMATO && R.EH_FORMATO.test(String(x.transp_pedido || "")) && !(x.rastreio && x.rastreio.fonte === "Formato" && !/^Formato: /.test(x.comprovante_msg || ""))) || (/rajlog/i.test(String(x.transp_pedido || "")) && !(x.rastreio && x.rastreio.fonte === "Rajlog" && !/^Rajlog: /.test(x.comprovante_msg || ""))) || Date.parse(x.conferido_em) < envio || Date.now() - Date.parse(x.conferido_em) > 6 * 3600e3).slice(0, limite);
+  const falta = L.filter((x) => process.env.TRANSP === "forcar" || !x.conferido_em || (R.EH_FORMATO && R.EH_FORMATO.test(String(x.transp_pedido || "")) && !(x.rastreio && x.rastreio.fonte === "Formato" && !/^Formato: /.test(x.comprovante_msg || ""))) || (/rajlog/i.test(String(x.transp_pedido || "")) && !(x.rastreio && x.rastreio.fonte === "Rajlog" && !/^Rajlog: /.test(x.comprovante_msg || ""))) || Date.parse(x.conferido_em) < envio || Date.now() - Date.parse(x.conferido_em) > 6 * 3600e3).slice(0, limite);
   log(`Comprovante de entrega: ${L.length} nota(s) sem comprovante na planilha · ${falta.length} para olhar agora`);
   const soma = {}; const conta = (k) => { soma[k] = (soma[k] || 0) + 1; };
   for (const x of falta) {
