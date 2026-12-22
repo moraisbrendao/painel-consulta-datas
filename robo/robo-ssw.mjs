@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 // Robô da conferência SSW: lê a previsão de entrega no rastreio público do SSW (ssw.inf.br)
 // pela NF (sem a série) + CNPJ do remetente (escolhido pela série da NF).
 // Registro público (Actions): só contagens, nomes de campos e datas — nunca nome, endereço ou NF.
@@ -48,8 +49,12 @@ async function carregarSenhasDB() {
 // Brenda 22/12: VM e Tempo Justo são a mesma transportadora → qualquer nome dos dois usa TODAS as senhas cadastradas para VM ou Tempo Justo
 const GRUPO_VMTJ = /(^|[^a-z])vm([^a-z]|$)|vm\s*transportes|tempo\s*justo/i;
 const nomeSenha = (re, i) => i < NOMES_ENV.length ? NOMES_ENV[i] : (re && re.nome) || "";
-const chavesDe = (transp) => { const t = String(transp || ""), vm = GRUPO_VMTJ.test(t), out = [];
-  SENHAS.forEach(([re, s], i) => { if (s && !out.includes(s) && (re.test(t) || (vm && GRUPO_VMTJ.test(nomeSenha(re, i))))) out.push(s); }); return out; };
+// Brenda 22/12: Transvanio aparece também com o nome do dono na planilha (nome de pessoa: comparado só por hash, nunca escrito aqui)
+const hashNome = (t) => createHash("sha256").update(normT(t).split(" ")[0] || "").digest("hex").slice(0, 16);
+const GRUPO_TRANSVANIO = { test: (t) => /transvanio/i.test(String(t || "")) || hashNome(t) === "f15078a826ecaa8c" };
+const GRUPOS_TP = [GRUPO_VMTJ, GRUPO_TRANSVANIO];
+const chavesDe = (transp) => { const t = String(transp || ""), gs = GRUPOS_TP.filter((g) => g.test(t)), out = [];
+  SENHAS.forEach(([re, s], i) => { if (s && !out.includes(s) && (re.test(t) || gs.some((g) => g.test(nomeSenha(re, i))))) out.push(s); }); return out; };
 const chaveDe = (transp) => chavesDe(transp)[0] || "";
 const NOMES_ENV = ["Trans Sua", "VM Transportes", "Aceville", "Dominalog", "Flog"];
 // todas as senhas com o nome de quem é (o painel abre o SSW com a mesma senha que o robô usou)
