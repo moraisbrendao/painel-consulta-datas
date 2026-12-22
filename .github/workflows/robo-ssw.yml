@@ -121,6 +121,8 @@ jobs:
           BARRAR_SENHA: ${{ secrets.BARRAR_SENHA }}
           FORMATO_USUARIO: ${{ secrets.FORMATO_USUARIO }}
           FORMATO_SENHA: ${{ secrets.FORMATO_SENHA }}
+          RAJLOG_USUARIO: ${{ secrets.RAJLOG_USUARIO }}
+          RAJLOG_SENHA: ${{ secrets.RAJLOG_SENHA }}
           JADLOG_TOKEN: ${{ secrets.JADLOG_TOKEN || secrets.TOKEN }}
           JADLOG_USUARIO: ${{ secrets.JADLOG_USUARIO || secrets.USUARIO_JADLOG }}
           JADLOG_CODIGO: ${{ secrets.JADLOG_CODIGO_CLIENTE || secrets.CODIGO_CLIENTE_JADLOG }}
