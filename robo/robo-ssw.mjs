@@ -1090,6 +1090,73 @@ if (MODO === "diag-canal") {   // análise de um canal (input transp = regex do 
   bloco("últimos 90 dias (data de criação)", P90); bloco("base inteira do canal", C);
   process.exit(0);
 }
+if (MODO === "diag-drop") {   // Brenda 23/12: raio-x de TODO o dropshipping (só contagens; fornecedor vira posição no ranking, nunca nome)
+  await entrarSupabase();
+  const z = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const cols = "pedido,nf,canal,origem,status_intelipost,micro_status,prev_original,prev_atual,range_atrasos,dias_atraso,data_criacao,data_entrega,data_expedicao,sem_expedicao,status_prazo,transportadora,uf,ultima_atualizacao,forn:extra->>fornecedor";
+  let ch = []; for (let de = 0; ; de += 8000) { const ps = await Promise.all(Array.from({ length: 8 }, (_, j) => chamar(`base_pedidos?select=pedido&order=pedido&limit=1000&offset=${de + j * 1000}`)));
+    ps.forEach((p) => { ch = ch.concat(p.map((x) => x.pedido)); }); if (ps.some((p) => p.length < 1000)) break; }
+  const cortes = [null]; for (let k = 999; k < ch.length; k += 1000) cortes.push(ch[k]); cortes.push(undefined);
+  let B = []; for (let i = 0; i < cortes.length - 1; i += 6) { const ps = await Promise.all(cortes.slice(i, i + 6).map((a, j) => { const b = cortes[i + j + 1]; if (b === undefined && a === undefined) return [];
+      return chamar(`base_pedidos?select=${cols}&order=pedido&limit=1000${a != null ? "&pedido=gt." + encodeURIComponent(a) : ""}${b != null ? "&pedido=lte." + encodeURIComponent(b) : ""}`).catch(() => []); }));
+    ps.forEach((p) => { B = B.concat(p); }); }
+  let T = []; for (let de = 0; ; de += 1000) { const p = await chamar(`tratativas?select=pedido,nova_data,observacao,atualizado_em&order=pedido&limit=1000&offset=${de}`).catch(() => []); T = T.concat(p); if (p.length < 1000) break; }
+  let S = []; for (let de = 0; ; de += 1000) { const p = await chamar(`scallia_eventos?select=pedido,nf,serie,marco,data_evento&order=pedido,marco,nf&limit=1000&offset=${de}`).catch(() => []); S = S.concat(p); if (p.length < 1000) break; }
+  const nrm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
+  const nfK = (v) => String(v || "").split("-")[0].replace(/\D/g, "").replace(/^0+/, "");
+  const tm = new Map(T.map((t) => [String(t.pedido), t]));
+  const sc = new Map(); S.forEach((e) => { for (const k of [e.nf && "N" + nfK(e.nf), e.pedido && "P" + nrm(e.pedido)]) { if (!k) continue; const a = sc.get(k) || {}; a[String(e.marco).toLowerCase()] = String(e.data_evento || "").slice(0, 10); sc.set(k, a); } });
+  const hoje = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10), d90 = new Date(Date.now() - 3 * 36e5 - 90 * 864e5).toISOString().slice(0, 10);
+  const dd = (a, b) => (a && b ? Math.round((Date.parse(String(b).slice(0, 10)) - Date.parse(String(a).slice(0, 10))) / 864e5) : null);
+  const R = B.map((r) => { const st = nrm(r.status_intelipost), ms = nrm(r.micro_status), rg = nrm(r.range_atrasos), prom = r.prev_original || r.prev_atual || null;
+    const ent = st.startsWith("ENTREGUE"), canc = st.startsWith("CANCELADO"), fech = ent || canc, d = prom ? dd(hoje, prom) : null;
+    const atr = !fech && (rg ? rg.startsWith("VENCIDO") : d !== null && d < 0);
+    const semExp = !r.data_expedicao || nrm(r.sem_expedicao).startsWith("S");
+    const semMov = /^(DESPACHADO|EMISSAO DO CT-?E)/.test(ms);
+    const etapa = fech ? (ent ? "entregue" : "cancelado") : semExp ? "1 sem expedição" : semMov ? "2 expedido sem movimento da TP" : /SAIU|ROTA/.test(ms) ? "4 saiu para entrega" : /FALHA|AVARI|DEVOLU|RECUS|ENDERECO|AUSENTE|MUDOU|INSUCESSO|NAO ENTREGUE|EXTRAVI|ROUB|SINISTR/.test(ms) ? "5 problema/insucesso" : "3 em trânsito";
+    const s = sc.get("N" + nfK(r.nf)) || sc.get("P" + nrm(r.pedido)) || null, t = tm.get(String(r.pedido));
+    return { drop: /DROP/.test(nrm(r.origem)), canal: r.canal || "—", tp: r.transportadora || "—", uf: r.uf || "—", forn: r.forn || "", cri: String(r.data_criacao || "").slice(0, 10), exp: r.data_expedicao, entD: r.data_entrega,
+      ent, canc, fech, atr, d, etapa, micro: r.micro_status || "—", parado: r.ultima_atualizacao ? dd(r.ultima_atualizacao, hoje) : null, idade: dd(r.data_criacao, hoje),
+      fora: ent && (nrm(r.status_prazo).includes("FORA DO PRAZO") || (r.data_entrega && prom && String(r.data_entrega).slice(0, 10) > String(prom).slice(0, 10))), s, t,
+      tNova: !!(t && t.nova_data && String(t.nova_data) >= hoje), tObs: !!(t && String(t.observacao || "").trim()), tDias: t && t.atualizado_em ? dd(t.atualizado_em, hoje) : null };
+  });
+  const D = R.filter((x) => x.drop), N = R.filter((x) => !x.drop);
+  const pc = (a, b) => (b ? (a / b * 100).toFixed(1).replace(".", ",") + "%" : "-");
+  const med = (A) => { const v = A.filter((x) => x !== null && x >= 0).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : "-"; };
+  const cnt = (A, f, n = 10) => Object.entries(A.reduce((m, x) => (m[f(x)] = (m[f(x)] || 0) + 1, m), {})).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k}: ${v}`).join(" | ");
+  log(`base ${z(B.length)} · drop ${z(D.length)} (${pc(D.length, R.length)}) · tratativas ${z(T.length)} · avisos Scallia ${z(S.length)} · hoje ${hoje}`);
+  const ab = (A) => A.filter((x) => !x.fech);
+  for (const [nome, A] of [["DROP", D], ["NÃO DROP", N]]) { const a = ab(A), at = a.filter((x) => x.atr), en = A.filter((x) => x.ent && x.cri >= d90);
+    log(`== ${nome}: total ${z(A.length)} · abertos ${z(a.length)} · atrasados ${z(at.length)} (${pc(at.length, a.length)} dos abertos) · vence hoje/amanhã ${a.filter((x) => x.d === 0 || x.d === 1).length}`);
+    log(`   entregues (criados 90d) ${z(en.length)} · fora do prazo ${pc(en.filter((x) => x.fora).length, en.length)} · mediana dias criação→expedição ${med(en.map((x) => dd(x.cri, x.exp)))} · expedição→entrega ${med(en.map((x) => dd(x.exp, x.entD)))} · criação→entrega ${med(en.map((x) => dd(x.cri, x.entD)))}`);
+    log(`   abertos por etapa: ${cnt(a, (x) => x.etapa)}`); log(`   atrasados por etapa: ${cnt(at, (x) => x.etapa)}`);
+    log(`   abertos parados (dias sem atualização) 0-2: ${a.filter((x) => x.parado !== null && x.parado <= 2).length} · 3-7: ${a.filter((x) => x.parado >= 3 && x.parado <= 7).length} · 8-14: ${a.filter((x) => x.parado >= 8 && x.parado <= 14).length} · 15+: ${a.filter((x) => x.parado >= 15).length} · sem data ${a.filter((x) => x.parado === null).length}`);
+  }
+  const a = ab(D), at = a.filter((x) => x.atr);
+  log(`== DROP por canal (abertos / atrasados / taxa): ` + Object.entries(D.reduce((m, x) => { const c = m[x.canal] = m[x.canal] || [0, 0, 0]; c[0]++; if (!x.fech) c[1]++; if (x.atr) c[2]++; return m; }, {})).sort((p, q) => q[1][1] - p[1][1]).slice(0, 12).map(([k, [t, o, r]]) => `${k}: tot ${t} ab ${o} atr ${r} (${pc(r, o)})`).join(" | "));
+  log(`== DROP por transportadora (ab / atr / taxa): ` + Object.entries(a.reduce((m, x) => { const c = m[x.tp] = m[x.tp] || [0, 0]; c[0]++; if (x.atr) c[1]++; return m; }, {})).sort((p, q) => q[1][0] - p[1][0]).slice(0, 12).map(([k, [o, r]]) => `${k}: ${o}/${r} (${pc(r, o)})`).join(" | "));
+  log(`   atrasados drop por UF: ${cnt(at, (x) => x.uf)}`); log(`   abertos drop por micro status: ${cnt(a, (x) => x.micro, 12)}`);
+  log(`   idade dos abertos drop (dias desde criação) 0-7: ${a.filter((x) => x.idade <= 7).length} · 8-15: ${a.filter((x) => x.idade >= 8 && x.idade <= 15).length} · 16-30: ${a.filter((x) => x.idade >= 16 && x.idade <= 30).length} · 31-60: ${a.filter((x) => x.idade >= 31 && x.idade <= 60).length} · 60+: ${a.filter((x) => x.idade > 60).length}`);
+  const sx = a.filter((x) => x.etapa.startsWith("1")); log(`   sem expedição: ${sx.length} · idade mediana ${med(sx.map((x) => x.idade))} d · atrasados ${sx.filter((x) => x.atr).length}`);
+  const sm = a.filter((x) => x.etapa.startsWith("2")); log(`   expedido sem movimento da TP: ${sm.length} · dias desde expedição mediana ${med(sm.map((x) => dd(x.exp, hoje)))} · 3+ dias ${sm.filter((x) => dd(x.exp, hoje) >= 3).length} · 7+ dias ${sm.filter((x) => dd(x.exp, hoje) >= 7).length} · atrasados ${sm.filter((x) => x.atr).length}`);
+  // fornecedor: só posição (F1, F2…), nunca o nome
+  const comF = D.filter((x) => x.forn); log(`== fornecedor preenchido em ${comF.length} de ${D.length} drop (${pc(comF.length, D.length)}) · abertos com fornecedor ${a.filter((x) => x.forn).length}/${a.length} · fornecedores distintos ${new Set(comF.map((x) => x.forn)).size}`);
+  const fr = Object.entries(a.reduce((m, x) => { if (!x.forn) return m; const c = m[x.forn] = m[x.forn] || [0, 0, 0, 0]; c[0]++; if (x.atr) c[1]++; if (x.etapa.startsWith("1")) c[2]++; if (x.etapa.startsWith("2")) c[3]++; return m; }, {})).sort((p, q) => q[1][1] - p[1][1] || q[1][0] - p[1][0]);
+  log(`   ranking por atrasados (F# = posição; ab/atr/sem exp/sem mov): ` + fr.slice(0, 15).map(([, [o, r, s1, s2]], i) => `F${i + 1}: ${o}/${r}/${s1}/${s2}`).join(" | "));
+  const top5 = fr.slice(0, 5).reduce((s, [, c]) => s + c[1], 0); log(`   os 5 primeiros fornecedores somam ${top5} de ${at.filter((x) => x.forn).length} atrasados com fornecedor (${pc(top5, at.filter((x) => x.forn).length)})`);
+  const enF = D.filter((x) => x.ent && x.forn && x.cri >= d90); const fe = Object.values(enF.reduce((m, x) => { const c = m[x.forn] = m[x.forn] || [0, 0]; c[0]++; if (x.fora) c[1]++; return m; }, {})).filter((c) => c[0] >= 10);
+  log(`   fornecedores com 10+ entregas em 90d: ${fe.length} · fora do prazo por fornecedor: ${fe.map((c) => c[1] / c[0]).sort((p, q) => q - p).map((v) => pc(v, 1)).join(", ")}`);
+  // Scallia
+  const comS = a.filter((x) => x.s); log(`== Scallia: abertos drop com aviso ${comS.length}/${a.length} (${pc(comS.length, a.length)}) · último marco: ${cnt(comS, (x) => Object.keys(x.s).sort((p, q) => ({ faturado: 1, coletado: 2, entregue: 3, cancelado: 4 }[q] || 0) - ({ faturado: 1, coletado: 2, entregue: 3, cancelado: 4 }[p] || 0))[0])}`);
+  const fat = comS.filter((x) => x.s.faturado && !x.s.coletado && !x.s.entregue); log(`   faturado sem coleta: ${fat.length} · dias desde faturado mediana ${med(fat.map((x) => dd(x.s.faturado, hoje)))} · 3+ ${fat.filter((x) => dd(x.s.faturado, hoje) >= 3).length} · 7+ ${fat.filter((x) => dd(x.s.faturado, hoje) >= 7).length}`);
+  const col = comS.filter((x) => x.s.coletado && !x.s.entregue); log(`   coletado (Scallia) e ainda aberto: ${col.length} · desses a TP sem movimento ${col.filter((x) => x.etapa.startsWith("2")).length} · sem expedição na base ${col.filter((x) => x.etapa.startsWith("1")).length} · dias desde coleta mediana ${med(col.map((x) => dd(x.s.coletado, hoje)))}`);
+  log(`   Scallia diz entregue mas base aberta: ${comS.filter((x) => x.s.entregue).length} · Scallia cancelado e base aberta: ${comS.filter((x) => x.s.cancelado && !x.s.entregue).length}`);
+  const entS = D.filter((x) => x.ent && x.s && x.s.faturado && x.s.coletado && x.cri >= d90); log(`   entregues 90d com faturado+coleta no Scallia: ${entS.length} · mediana faturado→coleta ${med(entS.map((x) => dd(x.s.faturado, x.s.coletado)))} d · coleta→entrega ${med(entS.map((x) => dd(x.s.coletado, x.entD)))} d`);
+  // tratativa
+  log(`== tratativa dos atrasados drop: ${at.length} · com nova data futura ${at.filter((x) => x.tNova).length} · com observação ${at.filter((x) => x.tObs).length} · sem nada ${at.filter((x) => !x.tNova && !x.tObs).length} · mexida há 3+ dias ${at.filter((x) => x.t && x.tDias >= 3).length}`);
+  log(`   faixa de atraso drop 1-3: ${at.filter((x) => -x.d <= 3).length} · 4-7: ${at.filter((x) => -x.d >= 4 && -x.d <= 7).length} · 8-15: ${at.filter((x) => -x.d >= 8 && -x.d <= 15).length} · 16+: ${at.filter((x) => -x.d >= 16).length}`);
+  process.exit(0);
+}
 if (MODO === "diag-cte") {   // aba CT-e duplicado: o que está gravado (só mês/tipo/total/tamanho e tempos)
   await entrarSupabase();
   let t = Date.now(); try { const x = await chamar("cte_auditoria?select=mes,tipo,total,enviado_em,arquivo"); log(`cte_auditoria linhas ${x.length} em ${((Date.now() - t) / 1000).toFixed(1)} s`); x.forEach((r) => log(`  ${r.mes} ${r.tipo} total ${r.total} em ${r.enviado_em}`)); } catch (e) { log("lista ERRO " + String(e.message).slice(-200)); }
