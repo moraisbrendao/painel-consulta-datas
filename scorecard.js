@@ -18,21 +18,21 @@
   const abrir = (tit, L) => window.__abrirListaCard && window.__abrirListaCard(`${tit} (${L.length})`, L);
   const LISTAS = new Map(); let nL = 0; const guarda = (L) => { const k = "s" + ++nL; LISTAS.set(k, L); return k; };
   const cel = (txt, L, tit, cls = "num") => (L && L.length ? `<td class="${cls} clic" data-scl="${guarda(L)}" data-sct="${esc(tit)}">${txt}</td>` : `<td class="${cls}">${txt}</td>`);
-  let mes = "", linhas = [], hist = null, histCarregando = false, ult = [], ordem = "nota";
-  try { ordem = localStorage.getItem("painel.sc.ordem") || "nota"; } catch (_) {}
+  let mes = "", linhas = [], hist = null, histCarregando = false, ult = [], ordem = "perf";
+  try { ordem = localStorage.getItem("painel.sc.ordem") || "perf"; } catch (_) {}
 
   function montar() {
     if ($("sc-box")) return true;
     const ancora = $("t-cards"); if (!ancora) return false;
     ancora.insertAdjacentHTML("afterend", `<section class="cartao" id="sc-box">
       <div class="cartao-topo"><div><h2>📋 Scorecard mensal das transportadoras</h2>
-        <p class="sub">Uma nota de 0 a 100 por transportadora, para cobrar com dados, levar na reunião mensal e decidir quem ganha ou perde volume. Todos os pedidos da base, pela <b>data de criação</b> (sem cancelados). Os filtros do topo valem aqui.</p></div>
+        <p class="sub">O SLA do mês de cada transportadora na régua da Multi (95%+ ótimo, 90–95% atenção, abaixo de 90% crítico), para cobrar com dados, levar na reunião mensal e decidir quem ganha ou perde volume. Todos os pedidos da base, pela <b>data de criação</b> (sem cancelados). Os filtros do topo valem aqui.</p></div>
         <div class="acoes-robo"><label class="lbl-linha">Mês <select id="sc-mes"></select></label>
           <button class="btn" id="sc-excel" type="button">⬇ Excel</button></div></div>
       <div class="kpis tpa-kpis" id="sc-k"></div>
       <div class="tabela-wrap tabela-alta"><table class="tabela-range" id="sc-tab"><thead><tr>
-        <th data-sco="nome" class="ord">Transportadora</th><th data-sco="nota" class="num ord" title="40% performance + 30% nova data cumprida + 20% abertos sem atraso + 10% abertos em movimento">Nota</th><th>Classificação</th>
-        <th data-sco="ped" class="num ord">Pedidos</th><th data-sco="perf" class="num ord" title="(entregues no prazo + em aberto no prazo) ÷ pedidos do mês">Performance</th><th class="num" title="Diferença da performance para o mês anterior">vs mês ant.</th>
+        <th data-sco="nome" class="ord">Transportadora</th><th data-sco="nota" class="num ord" title="40% SLA + 30% nova data cumprida + 20% abertos sem atraso + 10% abertos em movimento">Nota</th><th>Classificação</th>
+        <th data-sco="ped" class="num ord">Pedidos</th><th data-sco="perf" class="num ord" title="(entregues no prazo + em aberto no prazo) ÷ pedidos do mês · 95%+ ótimo, 90–95% atenção, abaixo de 90% crítico">SLA</th><th class="num" title="Diferença do SLA para o mês anterior">vs mês ant.</th>
         <th data-sco="sla" class="num ord" title="Entregues no prazo ÷ entregues">Entregues no prazo</th><th data-sco="atr" class="num ord">Atrasados em aberto</th><th class="num" title="Média de dias de atraso: entregues com atraso (entrega − prometido) e abertos atrasados">Atraso médio (dias)</th>
         <th class="num" title="Mediana de dias entre a expedição e a entrega">Expedição → entrega</th><th data-sco="par" class="num ord" title="Em aberto, expedidos, 7+ dias sem atualização no rastreio">Parados 7+ dias</th>
         <th data-sco="nd" class="num ord" title="Das novas datas informadas que já venceram, quantas foram cumpridas (entregue até a data)">Nova data cumprida</th><th class="num" title="Atrasados em aberto sem nova data válida (≥ hoje)">Atrasados sem retorno</th>
@@ -85,7 +85,8 @@
       return { ...x, n, perf, sla, nd, ndT, nota, atrMed: x.atrDias.length ? x.atrDias.reduce((s, v) => s + v, 0) / x.atrDias.length : null, exMed: md(x.exEnt) };
     });
   }
-  const classe = (x) => x.n < 20 ? ["cinza", "Pouco volume"] : x.nota >= 90 ? ["verde", "Manter / pode ganhar volume"] : x.nota >= 75 ? ["ambar", "Atenção: plano de melhoria"] : ["vermelho", "Crítica: cobrar e reduzir volume"];
+  // régua da Multi (Brenda 23/12): SLA 95%+ ótimo · 90% a 95% atenção · abaixo de 90% crítico
+  const classe = (x) => x.n < 20 ? ["cinza", "Pouco volume"] : x.perf === null ? ["cinza", "—"] : x.perf >= 95 ? ["verde", "Ótimo"] : x.perf >= 90 ? ["ambar", "Atenção"] : ["vermelho", "Crítico"];
   function desenhar() {
     if (!montar()) return;
     const meses = [...new Set(linhas.filter((r) => r.criado).map((r) => String(r.criado).slice(0, 7)))].sort().reverse().slice(0, 12);
@@ -101,32 +102,32 @@
     ult = A.sort((a, b) => (a.n < 20) - (b.n < 20) || ord(a, b) || b.n - a.n);
     const tot = { n: 0, ok: 0, ent: 0, entOk: 0, atr: 0 }; A.forEach((x) => { tot.n += x.n; tot.ok += x.entOk.length + x.abOk.length; tot.ent += x.ent.length; tot.entOk += x.entOk.length; tot.atr += x.atr.length; });
     const cont = (c) => A.filter((x) => x.n >= 20 && classe(x)[0] === c).length;
-    $("sc-k").innerHTML = [["Performance geral", pT(pct(tot.ok, tot.n)), `${fmt(tot.n)} pedidos de ${mesRot(mes)}`, ""], ["Críticas", fmt(cont("vermelho")), "nota abaixo de 75", "vermelho"],
-      ["Atenção", fmt(cont("ambar")), "nota de 75 a 89", "laranja"], ["Boas", fmt(cont("verde")), "nota 90 ou mais", "azul"]]
+    $("sc-k").innerHTML = [["SLA geral", pT(pct(tot.ok, tot.n)), `${fmt(tot.n)} pedidos de ${mesRot(mes)}`, ""], ["Críticas", fmt(cont("vermelho")), "SLA abaixo de 90%", "vermelho"],
+      ["Atenção", fmt(cont("ambar")), "SLA de 90% a 95%", "laranja"], ["Ótimas", fmt(cont("verde")), "SLA de 95% ou mais", "azul"]]
       .map(([r, v, s, c]) => `<div class="kpi ${c}"><span class="kpi-rot">${r}</span><b class="kpi-num">${v}</b><small>${s}</small></div>`).join("");
     $("sc-l").innerHTML = ult.map((x) => { const [c, rot] = classe(x), p = P.get(x.t), dv = p && p.perf !== null && x.perf !== null ? x.perf - p.perf : null;
       return `<tr><td>${esc(x.t)} <button class="link" data-sctx="${esc(x.t)}" title="Copiar texto de cobrança/reunião desta transportadora">⧉</button></td>
-        <td class="num"><b class="sc-nota ${c}">${x.nota ?? "—"}</b></td><td><span class="chip ${c}">${rot}</span></td>
-        ${cel(fmt(x.n), x.ped, `${x.t} · pedidos de ${mesRot(mes)}`)}<td class="num">${pT(x.perf)}</td>
+        <td class="num"><b class="sc-nota">${x.nota ?? "—"}</b></td><td><span class="chip ${c}">${rot}</span></td>
+        ${cel(fmt(x.n), x.ped, `${x.t} · pedidos de ${mesRot(mes)}`)}<td class="num"><b class="sc-nota ${c}">${pT(x.perf)}</b></td>
         <td class="num ${dv === null ? "" : dv < -0.05 ? "sc-pior" : dv > 0.05 ? "sc-melhor" : ""}">${dv === null ? "—" : (dv > 0 ? "▲ +" : dv < 0 ? "▼ " : "") + d1(dv) + " p.p."}</td>
         ${cel(pT(x.sla), x.ent.filter((r) => r._sit === "ent_atraso"), `${x.t} · entregues com atraso`)}${cel(fmt(x.atr.length), x.atr, `${x.t} · atrasados em aberto`)}
         <td class="num">${d1(x.atrMed)}</td><td class="num">${x.exMed ?? "—"}</td>${cel(fmt(x.par.length), x.par, `${x.t} · parados 7+ dias`)}
         ${cel(x.ndT ? `${pT(x.nd)} <span class="s">(${fmt(x.ndOk.length)}/${fmt(x.ndT)})</span>` : "—", x.ndQ, `${x.t} · nova data NÃO cumprida`)}${cel(fmt(x.semRet.length), x.semRet, `${x.t} · atrasados sem retorno`)}</tr>`; }).join("")
       || `<tr><td colspan="13" class="vazio">Nenhum pedido neste mês com os filtros do topo.</td></tr>`;
-    $("sc-info").innerHTML = `Nota = 40% performance + 30% nova data cumprida + 20% abertos sem atraso + 10% abertos em movimento (sem nova data vencida no mês, a performance entra no lugar). Classificação: 90+ boa · 75–89 atenção · abaixo de 75 crítica · menos de 20 pedidos no mês = pouco volume. Clique nos números para ver os pedidos.`
+    $("sc-info").innerHTML = `SLA = (entregues no prazo + em aberto no prazo) ÷ pedidos do mês. Classificação pelo SLA: 95% ou mais ótimo · 90% a 95% atenção · abaixo de 90% crítico · menos de 20 pedidos no mês = pouco volume. Nota (apoio para comparar) = 40% SLA + 30% nova data cumprida + 20% abertos sem atraso + 10% abertos em movimento. Clique nos números para ver os pedidos.`
       + (hist ? "" : " <b>Carregando o histórico de novas datas…</b>");
     if (!hist) carregarHist();
   }
   function texto(x) {
     const [, rot] = classe(x);
-    return `${x.t} · Scorecard ${mesRot(mes)} (Multimóveis)\n\nNota: ${x.nota ?? "—"} de 100 (${rot})\nPedidos no mês: ${fmt(x.n)}\nPerformance: ${pT(x.perf)}\nEntregues no prazo: ${pT(x.sla)}\n`
+    return `${x.t} · Scorecard ${mesRot(mes)} (Multimóveis)\n\nSLA: ${pT(x.perf)} (${rot}; meta 95%)\nPedidos no mês: ${fmt(x.n)}\nNota geral: ${x.nota ?? "—"} de 100\nEntregues no prazo: ${pT(x.sla)}\n`
       + `Atrasados em aberto: ${fmt(x.atr.length)} (${fmt(x.semRet.length)} sem retorno de nova data)\nAtraso médio: ${d1(x.atrMed)} dias\nParados 7+ dias sem atualização: ${fmt(x.par.length)}\n`
       + `Novas datas cumpridas: ${x.ndT ? `${pT(x.nd)} (${fmt(x.ndOk.length)} de ${fmt(x.ndT)})` : "—"}\n\nPrecisamos de retorno com nova data para todos os atrasados em até 24h e de um plano de ação para os pontos acima.`;
   }
   function copiar(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => window.__toast ? window.__toast("Texto copiado.") : alert("Texto copiado."), () => prompt("Copie o texto:", t)); }
   function excel() {
     if (!window.XLSX || !ult.length) return;
-    const cab = ["Transportadora", "Nota", "Classificação", "Pedidos", "Performance %", "Entregues no prazo %", "Atrasados em aberto", "Atrasados sem retorno", "Atraso médio (dias)", "Expedição → entrega (mediana)", "Parados 7+ dias", "Nova data cumprida %", "Novas datas vencidas", "Novas datas cumpridas"];
+    const cab = ["Transportadora", "Nota", "Classificação", "Pedidos", "SLA %", "Entregues no prazo %", "Atrasados em aberto", "Atrasados sem retorno", "Atraso médio (dias)", "Expedição → entrega (mediana)", "Parados 7+ dias", "Nova data cumprida %", "Novas datas vencidas", "Novas datas cumpridas"];
     const r1 = (v) => (v === null || v === undefined ? "" : Math.round(v * 10) / 10);
     const res = [cab].concat(ult.map((x) => [x.t, x.nota ?? "", classe(x)[1], x.n, r1(x.perf), r1(x.sla), x.atr.length, x.semRet.length, r1(x.atrMed), x.exMed ?? "", x.par.length, r1(x.nd), x.ndT, x.ndOk.length]));
     const ped = [["Transportadora", "Pedido", "NF", "Canal", "UF", "Cidade", "Situação", "Prometido", "Entrega", "Dias de atraso", "Micro status"]];
