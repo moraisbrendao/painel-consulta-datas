@@ -4708,7 +4708,7 @@ ${extra}
     ["aguardando", "Aguardando 1º movimento", "cinza"],
     ["atraso", "Atrasado em trânsito", "ambar"], ["prazo", "No prazo", "verde"]];
   const D_NOME = Object.fromEntries(D_DIAG.map(([k, n]) => [k, n])), D_COR = Object.fromEntries(D_DIAG.map(([k, , c]) => [k, c]));
-  const dSel = { card: "agir", diag: "", transp: "" };
+  const dSel = { card: "agir", diag: "", transp: "", et: "" };
   let dLista = [], dPagina = 1, dDetTentou = false;
   // pedidos desmembrados (partes 60 e 63): relatório "Consulta" do Promob — Pedido (Promob), Item, Descrição, Qtde, Ordem de compra (= Pedido Anymarket), Data de emissão.
   // Desmembrado = a mesma ordem de compra virou mais de um pedido Promob (cada um com a sua nota).
@@ -4884,9 +4884,74 @@ ${extra}
     e.target.closest(".multi").querySelectorAll(".multi-op").forEach((op) => (op.hidden = q && !norm(op.textContent).includes(q)));
   });
   document.addEventListener("click", (e) => { if (!e.target.closest("#d-filtros .multi")) document.querySelectorAll("#d-filtros .multi-painel").forEach((x) => (x.hidden = true)); });
+  // ---------- Torre de controle do drop (Brenda 23/12): fluxo por etapa, tempo na etapa e responsável ----------
+  // Etapa = micro status atual. Entrada na etapa = 1ª troca de micro status para essa etapa no histórico (pedido_mudancas, parte 51).
+  // "Acima do normal" = mais dias na etapa do que 75% dos pedidos daquela transportadora levaram nela (histórico; sem amostra → padrão).
+  const DT_ET = [["fat", "1 · Faturado, sem expedição", "Multimóveis / fornecedor"], ["col", "2 · Aguardando coleta", "Transportadora"], ["tr", "3 · Transferência", "Transportadora"],
+    ["um", "4 · Última milha", "Transportadora"], ["rota", "5 · Em rota", "Transportadora"], ["prob", "⚠ Problema na entrega", "Transportadora + SAC"], ["baixa", "6 · Entregue, falta baixa", "Logística"]];
+  const DT_NOME = Object.fromEntries(DT_ET.map(([k, n]) => [k, n])), DT_RESP = Object.fromEntries(DT_ET.map(([k, , r]) => [k, r]));
+  const DT_PADRAO = { fat: 3, col: 3, tr: 7, um: 3, rota: 2, prob: 2, baixa: 1 };
+  const dtEtapaMs = (ms) => { const t = norm(ms);
+    if (/ENTREGUE/.test(t) && !/NAO ENTREGUE|SAIU|PARA ENTREGA/.test(t)) return "baixa";
+    if (/FALHA|AVARI|DEVOLU|RECUS|ENDERECO|AUSENTE|MUDOU|INSUCESSO|NAO ENTREGUE|EXTRAVI|ROUB|SINISTR|CARGA ERRADA|AGUARDANDO INSTRU|RETIDA|BLOQUEI/.test(t)) return "prob";
+    if (/SAIU PARA ENTREGA|EM ROTA|ROTA DE ENTREGA/.test(t)) return "rota";
+    if (/FILIAL DESTINO|AGENDA|UNIDADE DE ENTREGA|DISPONIVEL PARA|BASE DE ENTREGA/.test(t)) return "um";
+    if (/^(DESPACHADO|EMISSAO DO CT-?E)/.test(t)) return "col";
+    return "tr"; };
+  const dtEtapa = (p) => p._dd === "entregue" ? "baixa" : (!p.data_expedicao || norm(p.sem_expedicao).startsWith("S")) ? "fat" : dtEtapaMs(p.micro_status);
+  let dtHist = null, dtTentou = false, dtLim = new Map(), dtDesde = "";
+  const dtDias = (a) => (a ? Math.max(0, Math.floor((Date.now() - Date.parse(a)) / 864e5)) : null);
+  async function carregarHistDrop(peds) {
+    const H = new Map(), lotes = []; for (let i = 0; i < peds.length; i += 150) lotes.push(peds.slice(i, i + 150));
+    let i = 0; const um = async () => { while (i < lotes.length) { const l = lotes[i++];
+      for (let t = 0; t < 3; t++) { const { data, error } = await sb.from("pedido_mudancas").select("pedido,antes,depois,quando").eq("campo", "micro_status").in("pedido", l).order("quando").limit(5000);
+        if (!error) { (data || []).forEach((m) => { const a = H.get(m.pedido) || []; a.push(m); H.set(m.pedido, a); }); break; } } } };
+    await Promise.all([um(), um(), um(), um()]);
+    // segmentos por pedido e limites (p75) por transportadora × etapa
+    const dur = new Map(), poe = (k, v) => { const a = dur.get(k) || []; a.push(v); dur.set(k, a); };
+    let menor = "";
+    const bm = new Map(base.map((x) => [x.pedido, x]));
+    H.forEach((L, ped) => { const p = bm.get(ped); const tp = p ? gProdK(p.transportadora) : "";
+      let cur = L.length ? dtEtapaMs(L[0].antes) : null, ini = null; const segs = [];
+      L.forEach((m) => { if (!menor || m.quando < menor) menor = m.quando; const et = dtEtapaMs(m.depois); if (et !== cur) { if (cur) segs.push({ et: cur, ini, fim: m.quando }); cur = et; ini = m.quando; } });
+      segs.forEach((s) => { if (!s.ini) return; const d = (Date.parse(s.fim) - Date.parse(s.ini)) / 864e5; poe(tp + "|" + s.et, d); poe("|" + s.et, d); });
+      H.set(ped, { segs, cur, ini }); });
+    const p75 = (a) => { const v = [...a].sort((x, y) => x - y); return v[Math.floor(v.length * 0.75)]; };
+    dtLim = new Map(); dur.forEach((a, k) => { if (a.length >= 5) dtLim.set(k, Math.max(1, Math.ceil(p75(a)))); });
+    dtDesde = menor; dtHist = H;
+  }
+  function dtPrep(p) {
+    const et = dtEtapa(p), h = dtHist && dtHist.get(p.pedido);
+    let ini = h && h.cur === et && h.ini ? h.ini : null, aprox = false;
+    if (!ini) { aprox = true; ini = et === "fat" ? p.data_criacao : et === "col" ? p.data_expedicao : (h && h.segs.length ? h.segs[h.segs.length - 1].fim : p.data_expedicao); }
+    const tp = gProdK(p.transportadora), lim = dtLim.get(tp + "|" + et) || dtLim.get("|" + et) || DT_PADRAO[et], dias = dtDias(ini);
+    p._et = et; p._etDias = dias; p._etLim = lim; p._etAprox = aprox; p._etAcima = dias !== null && dias > lim;
+  }
+  const dtRot = (v) => ({ semum: "Sem chegar na última milha", atr: "Em atraso", semprev: "Sem previsão confirmada" })[v] || (v.startsWith("+") ? DT_NOME[v.slice(1)] + " · acima do normal" : DT_NOME[v] || v);
+  const dtSemPrev = (p) => p._atrasoG && dSemNova(p);
+  const DT_FILTRO = { semum: (p) => ["col", "tr"].includes(p._et) && p._etAcima, atr: (p) => p._atrasoG, semprev: dtSemPrev, acima: (p) => p._etAcima };
+  const dtPassa = (p) => !dSel.et || (DT_FILTRO[dSel.et] ? DT_FILTRO[dSel.et](p) : dSel.et.startsWith("+") ? p._et === dSel.et.slice(1) && p._etAcima : p._et === dSel.et);
+  function desenharTorre(A) {
+    if (!dtTentou && base.length) { dtTentou = true; $("dt-info").textContent = "Lendo o histórico de etapas…"; carregarHistDrop(base.filter(ehDrop).map((p) => p.pedido)).then(() => desenharDrop(true)).catch(() => { dtHist = new Map(); desenharDrop(true); }); }
+    const k = [["", "Pedidos em aberto", "carteira ativa", "", A.length], ["atr", "Em atraso", "prazo do canal vencido", "vermelho", A.filter(DT_FILTRO.atr).length],
+      ["semum", "Sem chegar na última milha", "coleta ou transferência acima do normal", "laranja", A.filter(DT_FILTRO.semum).length],
+      ["semprev", "Sem previsão confirmada", "atrasado sem nova data · cobrar", "roxo", A.filter(DT_FILTRO.semprev).length]];
+    $("dt-k").innerHTML = k.map(([f, r, s, c, n]) => `<button class="kpi ${c} ${dSel.et === f ? "ativa" : ""}" data-dtf="${f}"><span class="kpi-rot">${r}</span><b class="kpi-num">${fmt(n)}</b><small>${s}</small></button>`).join("");
+    const med = (a) => { const v = a.filter((x) => x !== null).sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : "—"; };
+    $("dt-f").innerHTML = DT_ET.map(([e, n, r]) => { const xs = A.filter((p) => p._et === e); if (!xs.length && e === "prob") return "";
+      const ac = xs.filter((p) => p._etAcima).length;
+      return `<button type="button" class="dt-et ${dSel.et === e ? "sel" : ""}" data-dtf="${e}"><span class="dt-n">${esc(n)}</span><b>${fmt(xs.length)}</b>
+        <span class="s">${fmt(xs.filter((p) => p._atrasoG).length)} atrasados · ${med(xs.map((p) => p._etDias))} dias na etapa (mediana)</span>
+        <span class="dt-ac ${ac ? "" : "zero"} ${dSel.et === "+" + e ? "sel" : ""}" data-dtf="+${e}">${fmt(ac)} acima do normal</span><span class="dt-r">${esc(r)}</span></button>`; }).join("");
+    const mt = new Map(); A.forEach((p) => { const t = gProdK(p.transportadora) || "—", x = mt.get(t) || { t, n: 0 }; x.n++; x[p._et] = (x[p._et] || 0) + 1; if (p._etAcima) x["+" + p._et] = (x["+" + p._et] || 0) + 1; mt.set(t, x); });
+    $("dt-t-cab").innerHTML = `<th>Transportadora</th><th class="num">Em aberto</th>` + DT_ET.map(([e, n]) => `<th class="num" title="${esc(n)} · em vermelho: acima do normal">${esc(n.replace(/^\d · /, ""))}</th>`).join("");
+    $("dt-t").innerHTML = [...mt.values()].sort((a, b) => b.n - a.n).map((x) => `<tr><td>${esc(x.t)}</td><td class="num">${fmt(x.n)}</td>` + DT_ET.map(([e]) => `<td class="num">${x[e] ? `<button class="link" data-dtt="${esc(x.t)}" data-dte="${e}">${fmt(x[e])}</button>${x["+" + e] ? ` <span class="dt-verm" title="acima do normal">(${fmt(x["+" + e])})</span>` : ""}` : ""}</td>`).join("") + "</tr>").join("")
+      || `<tr><td colspan="9" class="vazio">Nenhum pedido.</td></tr>`;
+    $("dt-info").textContent = !dtHist ? "Lendo o histórico de etapas…" : `Histórico de etapas desde ${dtDesde ? new Date(dtDesde).toLocaleDateString("pt-BR") : "—"} · ${fmt(A.filter((p) => !p._etAprox).length)} de ${fmt(A.length)} pedidos com a data exata de entrada na etapa (os outros usam a expedição ou a última troca de etapa). "Normal" = prazo em que 75% dos pedidos da transportadora passam pela etapa; sem histórico, padrão ${Object.entries(DT_PADRAO).slice(0, 5).map(([e, d]) => `${DT_NOME[e].replace(/^\d · /, "")} ${d}d`).join(", ")}.`;
+  }
   function desenharDrop(soSeAberta) {
     const D = base.filter(ehDrop);
-    D.forEach((p) => { p._dd = dDiag(p); });
+    D.forEach((p) => { p._dd = dDiag(p); dtPrep(p); });
     const atrasados = D.filter(D_CARD.agir).length;
     $("menu-drop").hidden = !atrasados; $("menu-drop").textContent = fmt(atrasados);
     if (soSeAberta && paginaAtual !== "drop") return;
@@ -4906,7 +4971,9 @@ ${extra}
       const dc = String(p.data_criacao || "").slice(0, 10); if (dDe && (!dc || dc < dDe)) return false; if (dAte && (!dc || dc > dAte)) return false;
       if (menos !== "diag" && dSel.diag && p._dd !== dSel.diag) return false;
       if (menos !== "card" && !D_CARD[dSel.card](p)) return false;
+      if (menos !== "et" && menos !== "card" && !dtPassa(p)) return false;
       return true; };
+    desenharTorre(D.filter((p) => passa(p, "card")));
     const B = D.filter((p) => passa(p, "card"));
     document.querySelectorAll("#d-cards .kpi[data-d]").forEach((b) => { b.querySelector(".kpi-num").textContent = fmt(B.filter(D_CARD[b.dataset.d]).length); b.classList.toggle("ativa", dSel.card === b.dataset.d); });
     // diagnóstico
@@ -4923,11 +4990,11 @@ ${extra}
     const ord = (p) => D_ORDEM.indexOf(p._dd);
     dLista = D.filter((p) => passa(p)).sort((a, b) => ord(a) - ord(b) || (b._parado || 0) - (a._parado || 0) || String(a._venc || "9").localeCompare(String(b._venc || "9")));
     const card = { agir: "Atrasados sem nova data", extravio: "Possível extravio", coleta: "Atrasado sem coleta", repocorr: "Com reposição ou ocorrência", desm: "Desmembrados (mais de uma nota)", abertos: "Todos em aberto" }[dSel.card];
-    $("d-sel").hidden = !(dSel.diag || dSel.transp);
-    $("d-sel").innerHTML = [dSel.diag && `<span class="chip-sel">${esc(D_NOME[dSel.diag])} <button class="link" data-dx="diag" title="Tirar">✕</button></span>`, dSel.transp && `<span class="chip-sel">${esc(dSel.transp)} <button class="link" data-dx="transp" title="Tirar">✕</button></span>`].filter(Boolean).join("");
+    $("d-sel").hidden = !(dSel.diag || dSel.transp || dSel.et);
+    $("d-sel").innerHTML = [dSel.diag && `<span class="chip-sel">${esc(D_NOME[dSel.diag])} <button class="link" data-dx="diag" title="Tirar">✕</button></span>`, dSel.transp && `<span class="chip-sel">${esc(dSel.transp)} <button class="link" data-dx="transp" title="Tirar">✕</button></span>`, dSel.et && `<span class="chip-sel">${esc(dtRot(dSel.et))} <button class="link" data-dx="et" title="Tirar">✕</button></span>`].filter(Boolean).join("");
     const cont = (k) => D.filter((p) => passa(p, "card") && p._dd === k).length;
     $("d-abertos-sub").textContent = `${fmt(cont("aguardando"))} aguardando coleta no prazo · ${fmt(cont("prazo"))} em trânsito no prazo`;
-    $("d-lista-titulo").textContent = `${[card, dSel.diag && D_NOME[dSel.diag], dSel.transp, forn].filter(Boolean).join(" · ")} (${fmt(dLista.length)})`;
+    $("d-lista-titulo").textContent = `${[dSel.et ? "Torre: " + dtRot(dSel.et) : card, dSel.diag && D_NOME[dSel.diag], dSel.transp, forn].filter(Boolean).join(" · ")} (${fmt(dLista.length)})`;
     $("d-info").textContent = D.length ? `${fmt(D.length)} pedidos de dropshipping em aberto · ${fmt(D.filter((p) => p._atrasoG).length)} atrasados · base de ${info ? new Date(info.enviado_em).toLocaleDateString("pt-BR") : "—"}${scInfo ? " · " + scInfo : ""}${dsInfo ? ` · desmembrados: ${dsInfo.arquivo || "relatório"} de ${new Date(dsInfo.enviado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })} (${fmt(D.filter((p) => dDesm(p)).length)} pedidos desmembrados)` : ""}${detNF ? "" : " · carregando ocorrências e reposições…"}`
       : base.length ? "Nenhum pedido com origem Dropshipping na base em aberto." : "Carregando…";
     desenharDRel();
@@ -4936,6 +5003,7 @@ ${extra}
   function dChip(p) {
     const d = dDet(p) || {}, ids = String(d.repo_ticket || "").split(",").filter(Boolean);
     return `<span class="chip ${D_COR[p._dd]}">${D_NOME[p._dd]}</span>`
+      + (p._et ? `<div class="s ${p._etAcima ? "dt-verm" : ""}" title="Responsável: ${esc(DT_RESP[p._et])} · normal até ${p._etLim} dias${p._etAprox ? " · entrada na etapa aproximada" : ""}">Etapa: ${esc(DT_NOME[p._et].replace(/^\d · /, ""))} há ${p._etDias ?? "?"} dia${p._etDias === 1 ? "" : "s"}${p._etAprox ? "*" : ""}${p._etAcima ? " · acima do normal" : ""}</div>` : "")
       + (p._parado !== null ? `<div class="s">${fmt(p._parado)} dia${p._parado === 1 ? "" : "s"} sem movimento</div>` : "")
       + (d.ocorr_status ? `<div class="s" title="${esc(d.ocorr_msg || "")}">Ocorrência: ${esc(d.ocorr_status)}</div>` : "")
       + (ids.length ? `<div class="s tk-links">Reposição ${ids.map((id) => `<a href="https://appv2.360multi.com/tickets/${encodeURIComponent(id)}" target="_blank" rel="noopener noreferrer">#${esc(id)}</a>`).join(" ")}${d.repo_fila ? " · " + esc(d.repo_fila) : ""}</div>` : "")
@@ -4954,12 +5022,14 @@ ${extra}
   $("pagina-drop").addEventListener("click", (e) => {
     const sa = e.target.closest(".sc-abrir"); if (sa) { e.preventDefault(); const p = dLista.find((x) => String(x.pedido) === sa.dataset.p); if (p) scJanela(p); return; }
     const dx = e.target.closest("[data-dx]"); if (dx) { dSel[dx.dataset.dx] = ""; return dMudou(); }
+    const tf = e.target.closest("[data-dtf]"); if (tf) { e.stopPropagation(); const v = tf.dataset.dtf; dSel.et = dSel.et === v ? "" : v; dSel.card = "abertos"; dMudou(); return; }
+    const tt = e.target.closest("[data-dtt]"); if (tt) { dSel.transp = tt.dataset.dtt; dSel.et = tt.dataset.dte; dSel.card = "abertos"; dMudou(); return $("d-lista-titulo").scrollIntoView({ behavior: "smooth", block: "start" }); }
     const dd = e.target.closest("tr[data-dd]"); if (dd) { dSel.diag = dSel.diag === dd.dataset.dd ? "" : dd.dataset.dd; if (dSel.diag) dSel.card = "abertos"; dMudou(); return $("d-lista-titulo").scrollIntoView({ behavior: "smooth", block: "start" }); }
     const dt = e.target.closest("tr[data-dt]"); if (dt) { dSel.transp = dSel.transp === dt.dataset.dt ? "" : dt.dataset.dt; dMudou(); return $("d-lista-titulo").scrollIntoView({ behavior: "smooth", block: "start" }); }
     const pb = e.target.closest("#d-paginacao button[data-p]"); if (pb) { dPagina += Number(pb.dataset.p); desenharDLista(); $("d-lista-titulo").scrollIntoView({ block: "start" }); }
   });
   let dEspera; $("d-busca").addEventListener("input", () => { clearTimeout(dEspera); dEspera = setTimeout(dMudou, 250); });
-  $("d-limpar").addEventListener("click", () => { dSel.card = "agir"; dSel.diag = ""; dSel.transp = ""; $("d-busca").value = ""; $("d-de").value = ""; $("d-ate").value = ""; Object.values(dMS).forEach((x) => x.clear()); dMudou(); });
+  $("d-limpar").addEventListener("click", () => { dSel.card = "agir"; dSel.diag = ""; dSel.transp = ""; dSel.et = ""; $("d-busca").value = ""; $("d-de").value = ""; $("d-ate").value = ""; Object.values(dMS).forEach((x) => x.clear()); dMudou(); });
   $("d-linhas").addEventListener("click", (e) => { if (e.target.closest("input, select, textarea, a, button")) return; const tr = e.target.closest("tr[data-pedido]"); if (tr) abrirDetalhe(tr.dataset.pedido); });
   $("d-linhas").addEventListener("change", async (e) => {
     const inp = e.target.closest("[data-d-campo]"); if (!inp) return; const tr = inp.closest("tr[data-pedido]");
@@ -4968,10 +5038,10 @@ ${extra}
   $("d-exportar").addEventListener("click", () => {
     if (!dLista.length) return toast("Nada para exportar.", true);
     const linhas = [["Pedido Intelipost", "NF", "Canal", "Fornecedor", "Transportadora", "UF", "Cidade", "Micro status", "Expedição", "Prometido ao cliente", "Atrasado", "Dias sem movimento", "Diagnóstico",
-      "Tem ticket", "Fila do ticket", "Ticket(s)", "Tipo / motivo do ticket", "Tem ocorrência", "Ocorrência", "Reposição (tickets)", "Fila da reposição", "Previsão SSW", "Scallia (último aviso)", "Nova data", "Observação", "Atualizado por", "Link de rastreio", "Desmembrado", "Outras notas do pedido"]]
+      "Tem ticket", "Fila do ticket", "Ticket(s)", "Tipo / motivo do ticket", "Tem ocorrência", "Ocorrência", "Reposição (tickets)", "Fila da reposição", "Previsão SSW", "Scallia (último aviso)", "Etapa (torre)", "Dias na etapa", "Normal até (dias)", "Acima do normal", "Responsável", "Nova data", "Observação", "Atualizado por", "Link de rastreio", "Desmembrado", "Outras notas do pedido"]]
       .concat(dLista.map((p) => { const d = dDet(p) || {}, t = p._t || {}, tk = ticketDe(p) || {};
         return [p.pedido, p.nf, p.canal, dForn(p), p.transportadora, p.uf, p.cidade, p.micro_status, br(p.data_expedicao), br(p._venc), p._atrasoG ? "Sim" : "Não", p._parado ?? "", D_NOME[p._dd],
-          tk.fila || tk.id_ticket ? "Sim" : "Não", tk.fila || "", tk.id_ticket || "", [tk.tipo, tk.motivo].filter(Boolean).join(" · "), d.ocorr_status ? "Sim" : "Não", d.ocorr_status || "", d.repo_ticket || "", d.repo_fila || "", br((ssw.get(p.pedido) || {}).previsao), ((s) => (s ? `${s.marco}${s.data_evento ? " " + br(String(s.data_evento).slice(0, 10)) : ""}${s.transportadora ? " · " + s.transportadora : ""}` : ""))(dScallia(p)), br(t.nova_data), t.observacao || "", t.atualizado_por || "", p.link_rastreio || "", ...((ds) => [ds ? "Sim" : "", ds ? ds.outras.map(dsTexto).join("; ") : ""])(dDesm(p))]; }));
+          tk.fila || tk.id_ticket ? "Sim" : "Não", tk.fila || "", tk.id_ticket || "", [tk.tipo, tk.motivo].filter(Boolean).join(" · "), d.ocorr_status ? "Sim" : "Não", d.ocorr_status || "", d.repo_ticket || "", d.repo_fila || "", br((ssw.get(p.pedido) || {}).previsao), ((s) => (s ? `${s.marco}${s.data_evento ? " " + br(String(s.data_evento).slice(0, 10)) : ""}${s.transportadora ? " · " + s.transportadora : ""}` : ""))(dScallia(p)), p._et ? DT_NOME[p._et].replace(/^\d · /, "") : "", p._etDias ?? "", p._etLim ?? "", p._etAcima ? "Sim" : "Não", DT_RESP[p._et] || "", br(t.nova_data), t.observacao || "", t.atualizado_por || "", p.link_rastreio || "", ...((ds) => [ds ? "Sim" : "", ds ? ds.outras.map(dsTexto).join("; ") : ""])(dDesm(p))]; }));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(linhas), "Dropshipping");
     XLSX.writeFile(wb, `dropshipping_${hojeISO()}.xlsx`);
   });

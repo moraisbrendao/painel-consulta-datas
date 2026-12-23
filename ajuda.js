@@ -58,6 +58,7 @@
     ], ""],
 
     ["drop", "Dropshipping", "Controle só dos pedidos com origem Dropshipping na base: em aberto, atrasados, parados no rastreio, provável extravio, reposição, ocorrência e outros problemas.", "Todo dia, para cobrar a transportadora e o fornecedor do dropshipping.", [
+      "<b>Torre de controle</b> (no alto): cada pedido na etapa em que está hoje (Faturado → Aguardando coleta → Transferência → Última milha → Em rota → Entregue, falta baixa), há quantos dias e de quem é a ação. \"Acima do normal\" = passou do tempo em que 75% dos pedidos daquela transportadora passam pela etapa. Clique num card, etapa ou número da tabela Etapa × transportadora para filtrar a lista.",
       "Clique num card (ou numa linha das tabelas Diagnóstico e Por transportadora) para filtrar a lista.",
       "A coluna <b>Diagnóstico</b> diz o que provavelmente aconteceu: já coletado, atrasado e 15 dias ou mais sem movimento = provável extravio; mais de 7 dias = parado. Ainda \"Despachado\" (sem movimento da transportadora) e atrasado = atrasado sem coleta.",
       "Use <b>Ver rastreio</b> para conferir na transportadora; grave a nova data e a observação na própria linha (valem em todas as abas).",

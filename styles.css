@@ -2339,3 +2339,16 @@ body.rep-claro #rp-chamados .ch-bi { --ch-bg: #f3f4f7; --ch-pn: #fff; --ch-pn2: 
 #pagina-ctedup #cd-lista td { vertical-align: top; }
 #pagina-ctedup .cd-err { color: #b42318; } #pagina-ctedup .cd-err b { text-decoration: underline; }
 #pagina-ctedup .cd-regras ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; color: #344054; }
+
+/* Torre de controle do drop */
+#d-torre .dt-fluxo { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 10px 0 14px; }
+#d-torre .dt-et { position: relative; display: flex; flex-direction: column; gap: 3px; text-align: left; background: #f6f7fb; border: 1px solid #dfe3ee; border-radius: 10px; padding: 10px 10px 8px; cursor: pointer; font: inherit; }
+#d-torre .dt-et:not(:last-child)::after { content: "›"; position: absolute; right: -8px; top: 38%; color: #9aa3b8; font-size: 18px; }
+#d-torre .dt-et.sel { background: #fff4c2; border-color: #f0c419; }
+#d-torre .dt-et b { font-size: 24px; }
+#d-torre .dt-n { font-weight: 600; font-size: 12.5px; }
+#d-torre .dt-ac { color: #c62828; font-weight: 600; font-size: 12px; border-radius: 6px; padding: 1px 4px; align-self: flex-start; }
+#d-torre .dt-ac.zero { color: #8a93a6; font-weight: 400; }
+#d-torre .dt-ac.sel { background: #ffd7d7; }
+#d-torre .dt-r { font-size: 11px; color: #5a6478; border-top: 1px dashed #d5dae6; padding-top: 3px; margin-top: 2px; }
+.dt-verm { color: #c62828; }

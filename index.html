@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=701">
+  <link rel="stylesheet" href="styles.css?v=702">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -546,6 +546,15 @@
         </div>
         <div class="acoes-robo"><label class="btn amarelo" title="Relatório Consulta do Promob (Pedido, Item, Descrição, Qtde, Ordem de compra, Data de emissão): mostra as outras partes dos pedidos desmembrados">⇪ Subir pedidos desmembrados<input id="d-arq-desm" type="file" accept=".xlsx,.xlsm,.xls,.csv" hidden></label><button id="d-exportar" class="btn contorno">Baixar Excel</button></div>
       </div>
+      <section class="cartao" id="d-torre">
+        <div class="cartao-topo"><div><h2>🗼 Torre de controle · onde o pedido está travado</h2>
+          <p class="sub">Cada pedido em aberto na etapa em que está hoje, há quantos dias e de quem é a ação. Clique num card, numa etapa ou em "acima do normal" para ver a lista abaixo.</p></div></div>
+        <div class="kpis tpa-kpis" id="dt-k"></div>
+        <div class="dt-fluxo" id="dt-f"></div>
+        <h3 class="tpa-h3">Etapa × transportadora <span class="s">(entre parênteses, em vermelho: acima do normal)</span></h3>
+        <div class="tabela-wrap tabela-alta"><table class="tabela-range"><thead><tr id="dt-t-cab"></tr></thead><tbody id="dt-t"></tbody></table></div>
+        <p class="sub tpa-nota" id="dt-info"></p>
+      </section>
       <section class="kpis c-kpis-acao" id="d-cards">
         <button class="kpi vermelho" data-d="agir"><span class="kpi-rot">1 · Atrasados sem nova data</span><b class="kpi-num"></b><small>cobrar a transportadora e informar a nova data</small><i>↗</i></button>
         <button class="kpi vermelho" data-d="extravio"><span class="kpi-rot">2 · Possível extravio</span><b class="kpi-num"></b><small>atrasado e parado há 15+ dias no rastreio</small><i>↗</i></button>
@@ -2117,42 +2126,42 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=701"></script>
-  <script src="mapa-brasil.js?v=701"></script>
-  <script src="cidades-br.js?v=701"></script>
-  <script src="transp-analises.js?v=701"></script>
-  <script src="vence-hoje.js?v=701"></script>
-  <script src="colunas.js?v=701"></script>
-  <script src="reclame.js?v=701"></script>
-  <script src="debitos.js?v=701"></script>
-  <script src="debplan.js?v=701"></script>
-  <script src="ctedup.js?v=701"></script>
-  <script src="atraso10.js?v=701"></script>
-  <script src="troca-notas.js?v=701"></script>
-  <script src="app.js?v=701"></script>
-  <script src="ordenar.js?v=701"></script>
-  <script src="menu.js?v=701"></script>
-  <script src="ajuda.js?v=701"></script>
-  <script src="documentos.js?v=701"></script>
-  <script src="barrar.js?v=701"></script>
-  <script src="naoloc.js?v=701"></script>
-  <script src="faltas.js?v=701"></script>
-  <script src="repopre.js?v=701"></script>
-  <script src="at.js?v=701"></script>
-  <script src="motor.js?v=701"></script>
-  <script src="retornos-semana.js?v=701"></script>
-  <script src="links.js?v=701"></script>
-  <script src="retlink.js?v=701"></script>
-  <script src="linksrast.js?v=701"></script>
-  <script src="integracoes.js?v=701"></script>
-  <script src="cobranca-massa.js?v=701"></script>
-  <script src="gargalos.js?v=701"></script>
-  <script src="filas.js?v=701"></script>
-  <script src="repo360.js?v=701"></script>
-  <script src="filtros.js?v=701"></script>
-  <script src="alerta-link.js?v=701"></script>
-  <script src="chamados.js?v=701"></script>
-  <script src="comprovante.js?v=701"></script>
-  <script src="fechados.js?v=701"></script>
+  <script src="config.js?v=702"></script>
+  <script src="mapa-brasil.js?v=702"></script>
+  <script src="cidades-br.js?v=702"></script>
+  <script src="transp-analises.js?v=702"></script>
+  <script src="vence-hoje.js?v=702"></script>
+  <script src="colunas.js?v=702"></script>
+  <script src="reclame.js?v=702"></script>
+  <script src="debitos.js?v=702"></script>
+  <script src="debplan.js?v=702"></script>
+  <script src="ctedup.js?v=702"></script>
+  <script src="atraso10.js?v=702"></script>
+  <script src="troca-notas.js?v=702"></script>
+  <script src="app.js?v=702"></script>
+  <script src="ordenar.js?v=702"></script>
+  <script src="menu.js?v=702"></script>
+  <script src="ajuda.js?v=702"></script>
+  <script src="documentos.js?v=702"></script>
+  <script src="barrar.js?v=702"></script>
+  <script src="naoloc.js?v=702"></script>
+  <script src="faltas.js?v=702"></script>
+  <script src="repopre.js?v=702"></script>
+  <script src="at.js?v=702"></script>
+  <script src="motor.js?v=702"></script>
+  <script src="retornos-semana.js?v=702"></script>
+  <script src="links.js?v=702"></script>
+  <script src="retlink.js?v=702"></script>
+  <script src="linksrast.js?v=702"></script>
+  <script src="integracoes.js?v=702"></script>
+  <script src="cobranca-massa.js?v=702"></script>
+  <script src="gargalos.js?v=702"></script>
+  <script src="filas.js?v=702"></script>
+  <script src="repo360.js?v=702"></script>
+  <script src="filtros.js?v=702"></script>
+  <script src="alerta-link.js?v=702"></script>
+  <script src="chamados.js?v=702"></script>
+  <script src="comprovante.js?v=702"></script>
+  <script src="fechados.js?v=702"></script>
 </body>
 </html>
