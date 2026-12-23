@@ -2355,3 +2355,9 @@ body.rep-claro #rp-chamados .ch-bi { --ch-bg: #f3f4f7; --ch-pn: #fff; --ch-pn2: 
 #d-torre .kpi, #d-torre .dt-et { position: relative; }
 #d-torre .dt-xl { position: absolute; top: 6px; right: 8px; font-size: 14px; color: #5a6478; cursor: pointer; padding: 0 4px; border-radius: 5px; z-index: 1; }
 #d-torre .dt-xl:hover { background: #fff; color: #1a2a5a; box-shadow: 0 0 0 1px #cfd5e3; }
+
+/* Scorecard mensal */
+#sc-box .sc-nota { display: inline-block; min-width: 34px; text-align: center; border-radius: 8px; padding: 2px 6px; color: #fff; background: #8a93a6; }
+#sc-box .sc-nota.verde { background: #2e7d32; } #sc-box .sc-nota.ambar { background: #e08a00; } #sc-box .sc-nota.vermelho { background: #c62828; }
+#sc-box .sc-pior { color: #c62828; } #sc-box .sc-melhor { color: #2e7d32; }
+#sc-box th.ord { cursor: pointer; } #sc-box td.clic { cursor: pointer; text-decoration: underline dotted; }
