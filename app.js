@@ -4912,17 +4912,19 @@ ${extra}
     let menor = "";
     const bm = new Map(base.map((x) => [x.pedido, x]));
     H.forEach((L, ped) => { const p = bm.get(ped); const tp = p ? gProdK(p.transportadora) : "";
-      let cur = L.length ? dtEtapaMs(L[0].antes) : null, ini = null; const segs = [];
+      // 1ª linha sem "antes" = 1ª vez que o pedido apareceu na base: a entrada real na etapa pode ser anterior (não entra no cálculo do normal)
+      let cur = L.length && L[0].antes ? dtEtapaMs(L[0].antes) : null, ini = null; const segs = [];
       L.forEach((m) => { if (!menor || m.quando < menor) menor = m.quando; const et = dtEtapaMs(m.depois); if (et !== cur) { if (cur) segs.push({ et: cur, ini, fim: m.quando }); cur = et; ini = m.quando; } });
-      segs.forEach((s) => { if (!s.ini) return; const d = (Date.parse(s.fim) - Date.parse(s.ini)) / 864e5; poe(tp + "|" + s.et, d); poe("|" + s.et, d); });
-      H.set(ped, { segs, cur, ini }); });
+      const semAntes = L.length && !L[0].antes; if (semAntes && segs[0]) segs[0].incerto = true;
+      segs.forEach((s) => { if (!s.ini || s.incerto) return; const d = (Date.parse(s.fim) - Date.parse(s.ini)) / 864e5; poe(tp + "|" + s.et, d); poe("|" + s.et, d); });
+      H.set(ped, { segs, cur, ini, incerto: semAntes && !segs.length }); });
     const p75 = (a) => { const v = [...a].sort((x, y) => x - y); return v[Math.floor(v.length * 0.75)]; };
     dtLim = new Map(); dur.forEach((a, k) => { if (a.length >= 5) dtLim.set(k, Math.max(1, Math.ceil(p75(a)))); });
     dtDesde = menor; dtHist = H;
   }
   function dtPrep(p) {
     const et = dtEtapa(p), h = dtHist && dtHist.get(p.pedido);
-    let ini = h && h.cur === et && h.ini ? h.ini : null, aprox = false;
+    let ini = h && h.cur === et && h.ini ? h.ini : null, aprox = !!(h && h.incerto);
     if (!ini) { aprox = true; ini = et === "fat" ? p.data_criacao : et === "col" ? p.data_expedicao : (h && h.segs.length ? h.segs[h.segs.length - 1].fim : p.data_expedicao); }
     const tp = gProdK(p.transportadora), lim = dtLim.get(tp + "|" + et) || dtLim.get("|" + et) || DT_PADRAO[et], dias = dtDias(ini);
     p._et = et; p._etDias = dias; p._etLim = lim; p._etAprox = aprox; p._etAcima = dias !== null && dias > lim;
