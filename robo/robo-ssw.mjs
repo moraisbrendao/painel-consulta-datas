@@ -1090,6 +1090,16 @@ if (MODO === "diag-canal") {   // análise de um canal (input transp = regex do 
   bloco("últimos 90 dias (data de criação)", P90); bloco("base inteira do canal", C);
   process.exit(0);
 }
+if (MODO === "diag-drophist") {   // histórico de micro status dos drop abertos (só contagens)
+  await entrarSupabase();
+  let P = []; for (let de = 0; ; de += 1000) { const p = await chamar(`base_pedidos?select=pedido,origem,status_intelipost&origem=ilike.*drop*&order=pedido&limit=1000&offset=${de}`).catch((e) => { log("erro " + String(e.message).slice(-80)); return []; }); P = P.concat(p); if (p.length < 1000) break; }
+  P = P.filter((r) => !/^(ENTREGUE|CANCELADO)/i.test(r.status_intelipost || "")); log(`drop abertos ${P.length}`);
+  let n = 0, com = new Set(), menor = "", t = Date.now();
+  for (let i = 0; i < P.length; i += 150) { const l = P.slice(i, i + 150).map((r) => '"' + String(r.pedido).replace(/"/g, "") + '"').join(",");
+    const x = await chamar(`pedido_mudancas?select=pedido,quando&campo=eq.micro_status&pedido=in.(${encodeURIComponent(l)})&limit=5000`).catch(() => []); n += x.length; x.forEach((m) => { com.add(m.pedido); if (!menor || m.quando < menor) menor = m.quando; }); }
+  log(`mudanças de micro status ${n} · pedidos com histórico ${com.size} · desde ${String(menor).slice(0, 10)} · ${((Date.now() - t) / 1000).toFixed(1)} s`);
+  process.exit(0);
+}
 if (MODO === "diag-drop") {   // Brenda 23/12: raio-x de TODO o dropshipping (só contagens; fornecedor vira posição no ranking, nunca nome)
   await entrarSupabase();
   const z = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
