@@ -2352,3 +2352,6 @@ body.rep-claro #rp-chamados .ch-bi { --ch-bg: #f3f4f7; --ch-pn: #fff; --ch-pn2: 
 #d-torre .dt-ac.sel { background: #ffd7d7; }
 #d-torre .dt-r { font-size: 11px; color: #5a6478; border-top: 1px dashed #d5dae6; padding-top: 3px; margin-top: 2px; }
 .dt-verm { color: #c62828; }
+#d-torre .kpi, #d-torre .dt-et { position: relative; }
+#d-torre .dt-xl { position: absolute; top: 6px; right: 8px; font-size: 14px; color: #5a6478; cursor: pointer; padding: 0 4px; border-radius: 5px; z-index: 1; }
+#d-torre .dt-xl:hover { background: #fff; color: #1a2a5a; box-shadow: 0 0 0 1px #cfd5e3; }

@@ -4932,17 +4932,20 @@ ${extra}
   const dtRot = (v) => ({ semum: "Sem chegar na última milha", atr: "Em atraso", semprev: "Sem previsão confirmada" })[v] || (v.startsWith("+") ? DT_NOME[v.slice(1)] + " · acima do normal" : DT_NOME[v] || v);
   const dtSemPrev = (p) => p._atrasoG && dSemNova(p);
   const DT_FILTRO = { semum: (p) => ["col", "tr"].includes(p._et) && p._etAcima, atr: (p) => p._atrasoG, semprev: dtSemPrev, acima: (p) => p._etAcima };
-  const dtPassa = (p) => !dSel.et || (DT_FILTRO[dSel.et] ? DT_FILTRO[dSel.et](p) : dSel.et.startsWith("+") ? p._et === dSel.et.slice(1) && p._etAcima : p._et === dSel.et);
+  const dtCasa = (p, v) => !v || (DT_FILTRO[v] ? DT_FILTRO[v](p) : v.startsWith("+") ? p._et === v.slice(1) && p._etAcima : p._et === v);
+  const dtPassa = (p) => dtCasa(p, dSel.et);
+  let dtA = [];
   function desenharTorre(A) {
+    dtA = A;
     if (!dtTentou && base.length) { dtTentou = true; $("dt-info").textContent = "Lendo o histórico de etapas…"; carregarHistDrop(base.filter(ehDrop).map((p) => p.pedido)).then(() => desenharDrop(true)).catch(() => { dtHist = new Map(); desenharDrop(true); }); }
     const k = [["", "Pedidos em aberto", "carteira ativa", "", A.length], ["atr", "Em atraso", "prazo do canal vencido", "vermelho", A.filter(DT_FILTRO.atr).length],
       ["semum", "Sem chegar na última milha", "coleta ou transferência acima do normal", "laranja", A.filter(DT_FILTRO.semum).length],
       ["semprev", "Sem previsão confirmada", "atrasado sem nova data · cobrar", "roxo", A.filter(DT_FILTRO.semprev).length]];
-    $("dt-k").innerHTML = k.map(([f, r, s, c, n]) => `<button class="kpi ${c} ${dSel.et === f ? "ativa" : ""}" data-dtf="${f}"><span class="kpi-rot">${r}</span><b class="kpi-num">${fmt(n)}</b><small>${s}</small></button>`).join("");
+    $("dt-k").innerHTML = k.map(([f, r, s, c, n]) => `<button class="kpi ${c} ${dSel.et === f ? "ativa" : ""}" data-dtf="${f}"><span class="dt-xl" data-dtx="${f}" title="Baixar o Excel destes pedidos">⬇</span><span class="kpi-rot">${r}</span><b class="kpi-num">${fmt(n)}</b><small>${s}</small></button>`).join("");
     const med = (a) => { const v = a.filter((x) => x !== null).sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : "—"; };
     $("dt-f").innerHTML = DT_ET.map(([e, n, r]) => { const xs = A.filter((p) => p._et === e); if (!xs.length && e === "prob") return "";
       const ac = xs.filter((p) => p._etAcima).length;
-      return `<button type="button" class="dt-et ${dSel.et === e ? "sel" : ""}" data-dtf="${e}"><span class="dt-n">${esc(n)}</span><b>${fmt(xs.length)}</b>
+      return `<button type="button" class="dt-et ${dSel.et === e ? "sel" : ""}" data-dtf="${e}"><span class="dt-xl" data-dtx="${e}" title="Baixar o Excel destes pedidos">⬇</span><span class="dt-n">${esc(n)}</span><b>${fmt(xs.length)}</b>
         <span class="s">${fmt(xs.filter((p) => p._atrasoG).length)} atrasados · ${med(xs.map((p) => p._etDias))} dias na etapa (mediana)</span>
         <span class="dt-ac ${ac ? "" : "zero"} ${dSel.et === "+" + e ? "sel" : ""}" data-dtf="+${e}">${fmt(ac)} acima do normal</span><span class="dt-r">${esc(r)}</span></button>`; }).join("");
     const mt = new Map(); A.forEach((p) => { const t = gProdK(p.transportadora) || "—", x = mt.get(t) || { t, n: 0 }; x.n++; x[p._et] = (x[p._et] || 0) + 1; if (p._etAcima) x["+" + p._et] = (x["+" + p._et] || 0) + 1; mt.set(t, x); });
@@ -5024,6 +5027,7 @@ ${extra}
   $("pagina-drop").addEventListener("click", (e) => {
     const sa = e.target.closest(".sc-abrir"); if (sa) { e.preventDefault(); const p = dLista.find((x) => String(x.pedido) === sa.dataset.p); if (p) scJanela(p); return; }
     const dx = e.target.closest("[data-dx]"); if (dx) { dSel[dx.dataset.dx] = ""; return dMudou(); }
+    const tx = e.target.closest("[data-dtx]"); if (tx) { e.stopPropagation(); const v = tx.dataset.dtx; return dExcel(dtA.filter((p) => dtCasa(p, v)), "drop_" + (v ? dtRot(v) : "em aberto").normalize("NFD").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "").toLowerCase()); }
     const tf = e.target.closest("[data-dtf]"); if (tf) { e.stopPropagation(); const v = tf.dataset.dtf; dSel.et = dSel.et === v ? "" : v; dSel.card = "abertos"; dMudou(); return; }
     const tt = e.target.closest("[data-dtt]"); if (tt) { dSel.transp = tt.dataset.dtt; dSel.et = tt.dataset.dte; dSel.card = "abertos"; dMudou(); return $("d-lista-titulo").scrollIntoView({ behavior: "smooth", block: "start" }); }
     const dd = e.target.closest("tr[data-dd]"); if (dd) { dSel.diag = dSel.diag === dd.dataset.dd ? "" : dd.dataset.dd; if (dSel.diag) dSel.card = "abertos"; dMudou(); return $("d-lista-titulo").scrollIntoView({ behavior: "smooth", block: "start" }); }
@@ -5037,7 +5041,8 @@ ${extra}
     const inp = e.target.closest("[data-d-campo]"); if (!inp) return; const tr = inp.closest("tr[data-pedido]");
     await gravar(tr.dataset.pedido, inp.dataset.dCampo, inp.value, tr.querySelector(".quem"));
   });
-  $("d-exportar").addEventListener("click", () => {
+  $("d-exportar").addEventListener("click", () => dExcel(dLista, "dropshipping"));
+  function dExcel(dLista, nomeArq) {
     if (!dLista.length) return toast("Nada para exportar.", true);
     const linhas = [["Pedido Intelipost", "NF", "Canal", "Fornecedor", "Transportadora", "UF", "Cidade", "Micro status", "Expedição", "Prometido ao cliente", "Atrasado", "Dias sem movimento", "Diagnóstico",
       "Tem ticket", "Fila do ticket", "Ticket(s)", "Tipo / motivo do ticket", "Tem ocorrência", "Ocorrência", "Reposição (tickets)", "Fila da reposição", "Previsão SSW", "Scallia (último aviso)", "Etapa (torre)", "Dias na etapa", "Normal até (dias)", "Acima do normal", "Responsável", "Nova data", "Observação", "Atualizado por", "Link de rastreio", "Desmembrado", "Outras notas do pedido"]]
@@ -5045,8 +5050,8 @@ ${extra}
         return [p.pedido, p.nf, p.canal, dForn(p), p.transportadora, p.uf, p.cidade, p.micro_status, br(p.data_expedicao), br(p._venc), p._atrasoG ? "Sim" : "Não", p._parado ?? "", D_NOME[p._dd],
           tk.fila || tk.id_ticket ? "Sim" : "Não", tk.fila || "", tk.id_ticket || "", [tk.tipo, tk.motivo].filter(Boolean).join(" · "), d.ocorr_status ? "Sim" : "Não", d.ocorr_status || "", d.repo_ticket || "", d.repo_fila || "", br((ssw.get(p.pedido) || {}).previsao), ((s) => (s ? `${s.marco}${s.data_evento ? " " + br(String(s.data_evento).slice(0, 10)) : ""}${s.transportadora ? " · " + s.transportadora : ""}` : ""))(dScallia(p)), p._et ? DT_NOME[p._et].replace(/^\d · /, "") : "", p._etDias ?? "", p._etLim ?? "", p._etAcima ? "Sim" : "Não", DT_RESP[p._et] || "", br(t.nova_data), t.observacao || "", t.atualizado_por || "", p.link_rastreio || "", ...((ds) => [ds ? "Sim" : "", ds ? ds.outras.map(dsTexto).join("; ") : ""])(dDesm(p))]; }));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(linhas), "Dropshipping");
-    XLSX.writeFile(wb, `dropshipping_${hojeISO()}.xlsx`);
-  });
+    XLSX.writeFile(wb, `${nomeArq}_${hojeISO()}.xlsx`);
+  }
 
   // ---------------- retornos em massa (modelo: Pedido Intelipost, NF, Transportadora, Nova Data, Observação) ----------------
   // Coluna Nova Data: só data -> Nova data. Coluna Observação: texto -> Observação. Fica salvo até o pedido sair como entregue/cancelado.
