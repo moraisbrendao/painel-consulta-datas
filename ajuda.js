@@ -189,7 +189,7 @@
         <button id="aj-imprimir" class="btn contorno" type="button">Imprimir / PDF</button>
       </div>
     </div>
-    ${A.filter((x) => !["alterar", "barrar", "nl"].includes(x[0])).map(sec).join("")}`;   // Brenda 10/12: telas dos robôs fora
+    ${A.filter((x) => !["alterar", "barrar", "nl", "ctedup"].includes(x[0])).map(sec).join("")}`;   // Brenda 10/12: telas dos robôs fora
   const busca = el.querySelector("#aj-busca");
   busca.addEventListener("input", () => {
     const q = busca.value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
