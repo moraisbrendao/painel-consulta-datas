@@ -2860,9 +2860,10 @@ ${extra}
   function xlsxEstilo() { if (_xs) return _xs; return (_xs = new Promise((ok) => { const antes = window.XLSX, sc = document.createElement("script");
     sc.src = "https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js";
     sc.onload = () => { const xs = window.XLSX; window.XLSX = antes; ok(xs && xs.utils ? xs : antes); }; sc.onerror = () => { _xs = null; ok(antes); }; document.head.appendChild(sc); })); }
-  async function baixarGLista() {
-    if (!gLista.length) return toast("Nada para exportar.", true);
-    const lista = gLista.slice(), hoje = hojeISO();
+  window.__excelG = (L, nome) => baixarGLista(L, nome);   // scorecard.js (Brenda 23/12): mesmo relatório da Visão Gerencial
+  async function baixarGLista(listaX, nomeX) {
+    const lista = (Array.isArray(listaX) ? listaX : gLista).slice(), hoje = hojeISO();
+    if (!lista.length) return toast("Nada para exportar.", true);
     carregando("Montando o Excel…");
     let ex, det;
     let filasNF = new Map();
@@ -2898,7 +2899,7 @@ ${extra}
         const h = ws[XS.utils.encode_cell({ r: 0, c: ci })]; if (h) h.s = { font: { bold: true } }; } }
     XS.utils.book_append_sheet(wb, ws, "Pedidos");
     carregando("");
-    XS.writeFile(wb, `multimoveis-${(gSelecao ? gSelecao.titulo : G_NOME[gCard]).normalize("NFD").replace(/[^\w]+/g, "-").replace(/-+$/, "").toLowerCase()}_${hoje}.xlsx`);
+    XS.writeFile(wb, `multimoveis-${(typeof nomeX === "string" ? nomeX : gSelecao ? gSelecao.titulo : G_NOME[gCard]).normalize("NFD").replace(/[^\w]+/g, "-").replace(/-+$/, "").toLowerCase()}_${hoje}.xlsx`);
     const nDet = lista.filter((r) => det.has(chaveNF(r.serie ? `${r.nf}-${r.serie}` : r.nf))).length;
     if (detNFErro) toast("Ocorrências e reposições não vieram: " + detNFErro, true);
     else if (!det.size) toast('Ocorrências e reposições estão vazias: envie o detalhamento de tickets de novo no botão "Carregar tickets".', true);
@@ -6771,6 +6772,7 @@ ${extra}
       m.addEventListener("click", (e) => {
         if (e.target === m || e.target.closest("#lm-fechar")) return fechar();
         const b = e.target.closest("[data-ssw]"); if (b) abrirSSW(b.dataset.ssw, b.dataset.transp, b.dataset.pedido);
+        if (e.target.closest("#lm-excel") && typeof lmExcel === "function") return lmExcel();
         if (e.target.closest("#lm-excel") && lmExcel && $(lmExcel)) return $(lmExcel).click();   // mesmo relatório de antes da página
         if (e.target.closest("#lm-excel")) {
           const aoa = [["Pedido", "Nota", "Transportadora", "UF", "Cidade", "Micro status", "Fila(s) do ticket", "Situação", "Dias atraso", "Prometida", "Nova data", "Últ. movim."]]

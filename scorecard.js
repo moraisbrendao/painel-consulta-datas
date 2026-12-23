@@ -15,7 +15,7 @@
   const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   const mesRot = (m) => `${MESES[+m.slice(5, 7) - 1]}/${m.slice(2, 4)}`;
   const tNome = (r) => { const b = (window.__nomeTranspBase ? window.__nomeTranspBase(r.transp) : r.transp) || r.transp || "(sem transportadora)"; return /TEMPO JUSTO|^VM\b|VM TRANSPORTES/.test(norm(b)) ? "VM / Tempo Justo" : b; };
-  const abrir = (tit, L) => window.__abrirListaCard && window.__abrirListaCard(`${tit} (${L.length})`, L);
+  const abrir = (tit, L) => window.__abrirListaCard && window.__abrirListaCard(`${tit} (${L.length})`, L, window.__excelG ? () => window.__excelG(L, tit) : null);
   const LISTAS = new Map(); let nL = 0; const guarda = (L) => { const k = "s" + ++nL; LISTAS.set(k, L); return k; };
   const cel = (txt, L, tit, cls = "num") => (L && L.length ? `<td class="${cls} clic" data-scl="${guarda(L)}" data-sct="${esc(tit)}">${txt}</td>` : `<td class="${cls}">${txt}</td>`);
   let mes = "", linhas = [], hist = null, histCarregando = false, ult = [], ordem = "perf";
