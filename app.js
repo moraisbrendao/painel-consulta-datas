@@ -5028,8 +5028,8 @@ ${extra}
     const sa = e.target.closest(".sc-abrir"); if (sa) { e.preventDefault(); const p = dLista.find((x) => String(x.pedido) === sa.dataset.p); if (p) scJanela(p); return; }
     const dx = e.target.closest("[data-dx]"); if (dx) { dSel[dx.dataset.dx] = ""; return dMudou(); }
     const tx = e.target.closest("[data-dtx]"); if (tx) { e.stopPropagation(); const v = tx.dataset.dtx; return dExcel(dtA.filter((p) => dtCasa(p, v)), "drop_" + (v ? dtRot(v) : "em aberto").normalize("NFD").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "").toLowerCase()); }
-    const tf = e.target.closest("[data-dtf]"); if (tf) { e.stopPropagation(); const v = tf.dataset.dtf; dSel.et = dSel.et === v ? "" : v; dSel.card = "abertos"; dMudou(); return; }
-    const tt = e.target.closest("[data-dtt]"); if (tt) { dSel.transp = tt.dataset.dtt; dSel.et = tt.dataset.dte; dSel.card = "abertos"; dMudou(); return $("d-lista-titulo").scrollIntoView({ behavior: "smooth", block: "start" }); }
+    const tf = e.target.closest("[data-dtf]"); if (tf) { e.stopPropagation(); const v = tf.dataset.dtf; dSel.et = v; dSel.card = "abertos"; dMudou(); abrirListaCard($("d-lista-titulo").textContent, dLista, "d-exportar"); return; }
+    const tt = e.target.closest("[data-dtt]"); if (tt) { dSel.transp = tt.dataset.dtt; dSel.et = tt.dataset.dte; dSel.card = "abertos"; dMudou(); return abrirListaCard($("d-lista-titulo").textContent, dLista, "d-exportar"); }
     const dd = e.target.closest("tr[data-dd]"); if (dd) { dSel.diag = dSel.diag === dd.dataset.dd ? "" : dd.dataset.dd; if (dSel.diag) dSel.card = "abertos"; dMudou(); return $("d-lista-titulo").scrollIntoView({ behavior: "smooth", block: "start" }); }
     const dt = e.target.closest("tr[data-dt]"); if (dt) { dSel.transp = dSel.transp === dt.dataset.dt ? "" : dt.dataset.dt; dMudou(); return $("d-lista-titulo").scrollIntoView({ behavior: "smooth", block: "start" }); }
     const pb = e.target.closest("#d-paginacao button[data-p]"); if (pb) { dPagina += Number(pb.dataset.p); desenharDLista(); $("d-lista-titulo").scrollIntoView({ block: "start" }); }
