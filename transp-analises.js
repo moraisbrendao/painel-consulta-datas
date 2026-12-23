@@ -39,8 +39,8 @@
           <p class="sub">Pela <b>data de expedição</b>: quantas notas a transportadora recebeu em cada dia/semana, quantas dessas mesmas notas já entregou e quantas continuam com ela.</p></div>
           <div class="acoes-robo"><label class="lbl-linha">Período <select id="tpa-per"><option value="14">14 dias</option><option value="28">4 semanas</option><option value="56">8 semanas</option><option value="91">13 semanas</option></select></label>
             <div class="tpa-seg" id="tpa-grp"><button type="button" data-g="dia">Dia</button><button type="button" data-g="sem">Semana</button></div></div></div>
-        <div class="kpis tpa-kpis" id="tpa-cap-k"></div>
-        <div class="tpa-graf" id="tpa-cap-g"></div>
+        <div class="kpis tpa-kpis" id="tpa-cap-k" style="display:none"></div>
+        <div class="tpa-graf" id="tpa-cap-g" style="display:none"></div>   <!-- Brenda 23/12: cards e gráfico "Com a transportadora" tirados da tela -->
         <h3 class="tpa-h3">Cada lote de expedição: o que aconteceu com as notas</h3>
         <div class="tabela-wrap tabela-alta"><table class="tabela-range"><thead><tr><th id="tpa-c-per">Expedição</th><th class="num">Recebidas</th><th class="num">Entregues</th><th class="num">No prazo</th><th class="num">Execução</th>
           <th class="num">Pendentes</th><th class="num">Pendentes atrasadas</th><th class="num">Dias p/ entregar</th><th></th></tr></thead><tbody id="tpa-c-l"></tbody></table></div>
