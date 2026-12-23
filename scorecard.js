@@ -32,11 +32,11 @@
       <div class="kpis tpa-kpis" id="sc-k"></div>
       <div class="tabela-wrap tabela-alta"><table class="tabela-range" id="sc-tab"><thead><tr>
         <th data-sco="nome" class="ord">Transportadora</th><th data-sco="nota" class="num ord" title="40% SLA + 30% nova data cumprida + 20% abertos sem atraso + 10% abertos em movimento">Nota</th><th>Classificação</th>
-        <th data-sco="ab" class="num ord">Pedidos em aberto</th><th data-sco="atr" class="num ord">Atrasados em aberto</th>
+        <th data-sco="ped" class="num ord">Pedidos do mês</th><th data-sco="ab" class="num ord">Pedidos em aberto</th><th data-sco="atr" class="num ord">Atrasados em aberto</th>
         <th data-sco="atp" class="num ord" title="Atrasados em aberto que já estão com a transportadora: sem os status Despachado, Falha ao criar pedido e Pré-lista de postagem">Atrasados com a TP</th>
         <th data-sco="perf" class="num ord" title="(entregues no prazo + em aberto no prazo) ÷ pedidos do mês · 95%+ ótimo, 90–95% atenção, abaixo de 90% crítico">Performance (SLA)</th>
         <th data-sco="sla" class="num ord" title="Entregues no prazo ÷ entregues">Entregues no prazo</th>
-        <th data-sco="ped" class="num ord">Pedidos do mês</th><th class="num" title="Diferença da performance para o mês anterior">vs mês ant.</th>
+        <th class="num" title="Diferença da performance para o mês anterior">vs mês ant.</th>
         <th class="num" title="Média de dias de atraso: entregues com atraso (entrega − prometido) e abertos atrasados">Atraso médio (dias)</th><th class="num" title="Mediana de dias entre a expedição e a entrega">Expedição → entrega</th>
         <th data-sco="par" class="num ord" title="Em aberto, expedidos, 7+ dias sem atualização no rastreio">Parados 7+ dias</th>
         <th data-sco="nd" class="num ord" title="Das novas datas informadas que já venceram, quantas foram cumpridas (entregue até a data)">Nova data cumprida</th><th class="num" title="Atrasados em aberto sem nova data válida (≥ hoje)">Atrasados sem retorno</th>
@@ -114,9 +114,9 @@
     $("sc-l").innerHTML = ult.map((x) => { const [c, rot] = classe(x), p = P.get(x.t), dv = p && p.perf !== null && x.perf !== null ? x.perf - p.perf : null;
       return `<tr><td>${esc(x.t)} <button class="link" data-sctx="${esc(x.t)}" title="Copiar texto de cobrança/reunião desta transportadora">⧉</button></td>
         <td class="num"><b class="sc-nota">${x.nota ?? "—"}</b></td><td><span class="chip ${c}">${rot}</span></td>
-        ${cel(fmt(x.abertos.length), x.abertos, `${x.t} · em aberto`)}${cel(fmt(x.atr.length), x.atr, `${x.t} · atrasados em aberto`)}${cel(fmt(x.atrTp.length), x.atrTp, `${x.t} · atrasados com a transportadora`)}
+        ${cel(fmt(x.n), x.ped, `${x.t} · pedidos de ${mesRot(mes)}`)}${cel(fmt(x.abertos.length), x.abertos, `${x.t} · em aberto`)}${cel(fmt(x.atr.length), x.atr, `${x.t} · atrasados em aberto`)}${cel(fmt(x.atrTp.length), x.atrTp, `${x.t} · atrasados com a transportadora`)}
         <td class="num"><b class="sc-nota ${c}">${pT(x.perf)}</b></td>${cel(pT(x.sla), x.ent.filter((r) => r._sit === "ent_atraso"), `${x.t} · entregues com atraso`)}
-        ${cel(fmt(x.n), x.ped, `${x.t} · pedidos de ${mesRot(mes)}`)}<td class="num ${dv === null ? "" : dv < -0.05 ? "sc-pior" : dv > 0.05 ? "sc-melhor" : ""}">${dv === null ? "—" : (dv > 0 ? "▲ +" : dv < 0 ? "▼ " : "") + d1(dv) + " p.p."}</td>
+        <td class="num ${dv === null ? "" : dv < -0.05 ? "sc-pior" : dv > 0.05 ? "sc-melhor" : ""}">${dv === null ? "—" : (dv > 0 ? "▲ +" : dv < 0 ? "▼ " : "") + d1(dv) + " p.p."}</td>
         <td class="num">${d1(x.atrMed)}</td><td class="num">${x.exMed ?? "—"}</td>${cel(fmt(x.par.length), x.par, `${x.t} · parados 7+ dias`)}
         ${cel(x.ndT ? `${pT(x.nd)} <span class="s">(${fmt(x.ndOk.length)}/${fmt(x.ndT)})</span>` : "—", x.ndQ, `${x.t} · nova data NÃO cumprida`)}${cel(fmt(x.semRet.length), x.semRet, `${x.t} · atrasados sem retorno`)}</tr>`; }).join("")
       || `<tr><td colspan="15" class="vazio">Nenhum pedido neste mês com os filtros do topo.</td></tr>`;
@@ -133,9 +133,9 @@
   function copiar(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => window.__toast ? window.__toast("Texto copiado.") : alert("Texto copiado."), () => prompt("Copie o texto:", t)); }
   function excel() {
     if (!window.XLSX || !ult.length) return;
-    const cab = ["Transportadora", "Nota", "Classificação", "Pedidos em aberto", "Atrasados em aberto", "Atrasados com a TP", "Performance (SLA) %", "Entregues no prazo %", "Pedidos do mês", "Atrasados sem retorno", "Atraso médio (dias)", "Expedição → entrega (mediana)", "Parados 7+ dias", "Nova data cumprida %", "Novas datas vencidas", "Novas datas cumpridas"];
+    const cab = ["Transportadora", "Nota", "Classificação", "Pedidos do mês", "Pedidos em aberto", "Atrasados em aberto", "Atrasados com a TP", "Performance (SLA) %", "Entregues no prazo %", "Atrasados sem retorno", "Atraso médio (dias)", "Expedição → entrega (mediana)", "Parados 7+ dias", "Nova data cumprida %", "Novas datas vencidas", "Novas datas cumpridas"];
     const r1 = (v) => (v === null || v === undefined ? "" : Math.round(v * 10) / 10);
-    const res = [cab].concat(ult.map((x) => [x.t, x.nota ?? "", classe(x)[1], x.abertos.length, x.atr.length, x.atrTp.length, r1(x.perf), r1(x.sla), x.n, x.semRet.length, r1(x.atrMed), x.exMed ?? "", x.par.length, r1(x.nd), x.ndT, x.ndOk.length]));
+    const res = [cab].concat(ult.map((x) => [x.t, x.nota ?? "", classe(x)[1], x.n, x.abertos.length, x.atr.length, x.atrTp.length, r1(x.perf), r1(x.sla), x.semRet.length, r1(x.atrMed), x.exMed ?? "", x.par.length, r1(x.nd), x.ndT, x.ndOk.length]));
     const ped = [["Transportadora", "Pedido", "NF", "Canal", "UF", "Cidade", "Situação", "Prometido", "Entrega", "Dias de atraso", "Micro status"]];
     ult.forEach((x) => x.ped.forEach((r) => ped.push([x.t, r.pedido, r.serie ? `${r.nf}-${r.serie}` : r.nf, r.canal || "", r.uf || "", r.cidade || "", { ent_prazo: "Entregue no prazo", ent_atraso: "Entregue com atraso", ab_atraso: "Em aberto atrasado", ab_risco: "Em aberto vence hoje/amanhã", ab_prazo: "Em aberto no prazo" }[r._sit] || r._sit, r._prom || "", r.entrega || "", r._sit === "ent_atraso" && r.entrega && r._prom ? dias(r._prom, r.entrega) : r._atraso || "", r.micro || ""])));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(res), "Scorecard"); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ped), "Pedidos");
