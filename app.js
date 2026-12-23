@@ -4254,7 +4254,7 @@ ${extra}
       return `<span class="chip ambar">Pronta em Ocorrências</span><div class="s">falta mandar para o robô</div>`;
     }
     if (AG_SEM360 && agGrupo(t) === "entregue") { const pa = t.detalhe && t.detalhe.print_arq;
-      return `${pa ? `<img class="ag-print" data-ag-print="${esc(pa)}" alt="print do rastreio" title="Clique para abrir o print do rastreio">` : ""}<div class="s">Dar a baixa no 360 (Nota entregue? → Sim)${pa ? " com o print" : ""}</div><button class="btn mini verde" data-ag-fiz="${esc(t.ticket)}">✓ Fiz no 360</button>`; }
+      return `${pa ? `<img class="ag-print" data-ag-print="${esc(pa)}" alt="print do rastreio" title="Clique para abrir o print do rastreio"><div><button type="button" class="btn mini contorno" data-ag-baixar="${esc(pa)}" data-ag-nome="${esc("print_ticket_" + t.ticket + "_NF_" + (t.nf_nova || ""))}">⬇ Baixar imagem</button></div>` : ""}<div class="s">Dar a baixa no 360 (Nota entregue? → Sim)${pa ? " com o print" : ""}</div><button class="btn mini verde" data-ag-fiz="${esc(t.ticket)}">✓ Fiz no 360</button>`; }
     if (t.manual_entregue) return `<span class="chip verde">✓ Marcado como entregue</span><div class="s">marcado por ${esc(String(t.manual_por || "").split("@")[0])} · o robô dá a baixa</div><button class="link" data-ag-desmarca="${esc(t.ticket)}">desfazer</button>`;
     if (t.baixa_status === "teste") return `<span class="chip cinza">Testado (Cancelar)</span>${q}`;
     if (t.baixa_status === "conferir") return `<span class="chip ambar">Conferir</span><div class="s">${esc(t.baixa_msg || "")}</div>`;
@@ -4342,6 +4342,13 @@ ${extra}
   $("ag-busca").addEventListener("input", (e) => { agBusca = e.target.value; desenharAguardando(); });
   $("ag-linhas").addEventListener("click", async (e) => {
     const im = e.target.closest("img[data-ag-print]"); if (im && im.src) return window.open(im.src, "_blank", "noopener");
+    // Brenda 23/12: baixar o print do rastreio como arquivo
+    const bx = e.target.closest("[data-ag-baixar]");
+    if (bx) { const k = bx.dataset.agBaixar; try {
+        if (!agPrintUrl.get(k)) { const r = await sb.storage.from("barrar").createSignedUrl(k, 3600); agPrintUrl.set(k, (r.data && r.data.signedUrl) || ""); }
+        const blob = await (await fetch(agPrintUrl.get(k))).blob(), ext = (k.match(/\.(\w+)$/) || [, "png"])[1];
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = bx.dataset.agNome.replace(/[^\w.-]+/g, "_") + "." + ext; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      } catch (err) { toast("Não consegui baixar o print: " + (err.message || err), true); } return; }
     const fz = e.target.closest("[data-ag-fiz]");
     if (fz) { const tk = fz.dataset.agFiz, msg = `Baixa feita à mão no 360 por ${String(meuEmail() || "").split("@")[0]}`;
       const { error } = await sb.rpc("gravar_aguardando", { linhas: [{ ticket: tk, baixa_status: "feita", baixa_msg: msg }] });
