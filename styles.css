@@ -2376,3 +2376,4 @@ tr.lkp-ruim td { background: #fff1f1; }
 .lkra h3 { color: #b42318; }
 .lkra-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
 #lkra-colar textarea { width: 100%; font: 12px monospace; margin: 4px 0; }
+.ra-fins { margin: -4px 0 10px; } .lkra-det summary { cursor: pointer; font-weight: 600; margin: 6px 0; }

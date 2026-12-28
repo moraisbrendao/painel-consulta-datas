@@ -176,7 +176,9 @@
     if (q && ![r.id_ra, r.nfo, r.ticket, r.pedido, x.ped, x.nv && x.nv.nf].some((v) => norm(v).includes(q))) return false;
     return true;
   };
-  const noCard = (r, k) => { const s = X.get(r.id_ra).sit; return k === "abertos" ? s !== "finalizado" : k === "finalizado" ? s === "finalizado" : s === k; };
+  // Brenda 28/12 ("muito confusa"): 5 grupos em vez de 8 cards
+  const GRUPO = { multi: ["semnf", "expedicao", "naobase", "cancelado"], tp: ["coleta", "transito"] };
+  const noCard = (r, k) => { const s = X.get(r.id_ra).sit; return k === "abertos" ? s !== "finalizado" : k === "finalizado" ? s === "finalizado" : GRUPO[k] ? GRUPO[k].includes(s) : s === k; };
   const chaveOrd = { data: (r) => r.data_start || "", id: (r) => r.id_ra, nf: (r) => r.nfo || "", mot: (r) => norm(r.motivo), resp: (r) => norm(r.verificar), transp: (r) => norm(X.get(r.id_ra).transp),
     nova: (r) => (X.get(r.id_ra).nv || {}).nf || "", prev: (r) => (X.get(r.id_ra).prev || {}).d || "9", sit: (r) => ORD_SIT[X.get(r.id_ra).sit] || 9 };
   function desenhar() {
@@ -185,21 +187,19 @@
     const ab = R.filter((r) => X.get(r.id_ra).sit === "atrasado").length; $("menu-ra").hidden = !ab; $("menu-ra").textContent = ab;
     const L = F.filter((r) => noCard(r, card)).sort((a, z) => { const f = chaveOrd[ordem.k] || chaveOrd.data, va = f(a), vz = f(z); return (va < vz ? -1 : va > vz ? 1 : 0) * ordem.dir; });
     document.querySelectorAll(".ra-tabela th[data-o]").forEach((th) => { th.classList.toggle("ord", th.dataset.o === ordem.k); th.dataset.dir = th.dataset.o === ordem.k ? (ordem.dir > 0 ? "▲" : "▼") : ""; });
-    $("ra-tit").textContent = `${document.querySelector(`#ra-cards [data-ra="${card}"] .kpi-rot`).textContent} (${fmt(L.length)})`;
+    $("ra-nfin").textContent = fmt(F.filter((r) => noCard(r, "finalizado")).length);
+    $("ra-tit").textContent = `${card === "finalizado" ? "Finalizados" : document.querySelector(`#ra-cards [data-ra="${card}"] .kpi-rot`).textContent} (${fmt(L.length)})`;
     $("ra-vazio").hidden = L.length > 0;
     $("ra-linhas").innerHTML = L.map((r) => {
       const x = X.get(r.id_ra), [nome, cor] = SIT[x.sit] || ["—", "cinza"], b = x.b;
       const nfRast = (x.nv && x.nv.nf) || r.nfo || "";
       return `<tr data-id="${esc(r.id_ra)}">
-        <td>${br(r.data_start)}</td>
-        <td><b>${esc(r.id_ra)}</b>${r.ticket ? `<div class="s"><a href="https://appv2.360multi.com/tickets/${encodeURIComponent(r.ticket)}" target="_blank" rel="noopener noreferrer">#${esc(r.ticket)} ↗</a>${x.fila ? " · " + esc(x.fila) : ""}</div>` : ""}</td>
-        <td><b>${esc(r.nfo || "—")}</b>${x.ped ? `<div class="s">pedido ${esc(x.ped)}</div>` : ""}</td>
+        <td><b>${esc(r.id_ra)}</b><div class="s">${br(r.data_start)}${r.ticket ? ` · <a href="https://appv2.360multi.com/tickets/${encodeURIComponent(r.ticket)}" target="_blank" rel="noopener noreferrer">ticket #${esc(r.ticket)} ↗</a>` : ""}</div></td>
+        <td><b>${esc((x.nv && x.nv.nf) || r.nfo || "—")}</b><div class="s">${x.nv && x.nv.nf !== r.nfo ? `nova NF · original ${esc(r.nfo || "—")}` : x.sit === "semnf" ? "nova NF ainda não emitida" : x.ped ? "pedido " + esc(x.ped) : ""}</div></td>
+        <td><span class="chip ${cor}">${nome}</span><div class="s">${x.prev ? "previsão " + br(x.prev.d) : ""}${x.det ? (x.prev ? " · " : "") + esc(x.det) : ""}</div></td>
+        <td>${esc(x.transp)}</td>
         <td>${esc(r.motivo || "")}</td>
         <td><input class="ra-in" data-campo="verificar" value="${esc(r.verificar || "")}" list="ra-resp-lista" placeholder="quem cuida"></td>
-        <td>${esc(x.transp)}${x.canal ? `<div class="s">${esc(x.canal)}</div>` : ""}</td>
-        <td>${x.nv ? `<b>${esc(x.nv.nf)}</b><div class="s">${esc(x.nv.fonte)}</div>` : x.sit === "semnf" ? '<span class="s">ainda não emitida</span>' : "—"}</td>
-        <td>${x.prev ? `<b>${br(x.prev.d)}</b><div class="s">${esc(x.prev.f)}</div>` : "—"}</td>
-        <td><span class="chip ${cor}">${nome}</span>${x.det ? `<div class="s">${esc(x.det)}</div>` : ""}</td>
         <td class="col-obs"><input class="ra-in" data-campo="observacao" value="${esc(r.observacao || "")}" placeholder="O que foi feito…" maxlength="1000"><div class="s ra-quem">${r.atualizado_por ? esc(r.atualizado_por.split("@")[0]) + " · " + new Date(r.atualizado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : ""}</div></td>
         <td class="col-rast">${nfRast ? `<button class="btn mini contorno" data-rast="${esc(nfRast)}" data-transp="${esc(x.transp)}" data-pedido="${esc(x.ped)}">Rastreio</button>` : ""}${b && /^https?:\/\//i.test(b.link_rastreio || "") ? `<a class="btn mini contorno" href="${esc(b.link_rastreio)}" target="_blank" rel="noopener noreferrer">Intelipost</a>` : ""}
           <button class="btn mini ${r.finalizado ? "contorno" : "verde"}" data-fim="${r.finalizado ? "0" : "1"}" title="${r.finalizado ? "Reabrir o caso" : "Marcar o caso como finalizado"}">${r.finalizado ? "↺ Reabrir" : "✓ Finalizar"}</button></td>
@@ -223,6 +223,7 @@
     const id = fb.closest("tr").dataset.id; if (await salvar(id, "finalizado", fb.dataset.fim === "1")) { carregado = false; carregar(); }
   });
   $("ra-cards").addEventListener("click", (e) => { const b = e.target.closest("[data-ra]"); if (!b) return; card = b.dataset.ra; desenhar(); });
+  document.querySelector(".ra-fins").addEventListener("click", (e) => { const b = e.target.closest("[data-ra]"); if (!b) return; e.preventDefault(); card = b.dataset.ra; desenhar(); });
   document.querySelector(".ra-tabela thead").addEventListener("click", (e) => {
     const th = e.target.closest("th[data-o]"); if (!th || e.target.closest(".col-alca")) return;
     ordem = ordem.k === th.dataset.o ? { k: ordem.k, dir: -ordem.dir } : { k: th.dataset.o, dir: 1 };

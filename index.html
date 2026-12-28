@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=720">
+  <link rel="stylesheet" href="styles.css?v=721">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -971,7 +971,7 @@
       <div class="titulo-pagina com-acoes">
         <div>
           <h1>Reclame Aqui</h1>
-          <p class="sub">Casos do Reclame Aqui. O painel acha sozinho a <b>nova NF</b> (pelo ticket), a <b>última previsão</b> e a <b>situação</b> da entrega. Nome, CPF, telefone e e-mail do cliente não ficam no painel: continuam só na planilha do Google.</p>
+          <p class="sub">Suba a planilha (aba ATUAR) e acompanhe cada caso até a entrega. Dados do cliente não ficam no painel.</p>
           <p id="ra-info" class="info-base">Abra a página para carregar.</p>
         </div>
         <div class="acoes-robo">
@@ -999,23 +999,22 @@
           <h3>📢 Reclame Aqui nos links · prioridade máxima</h3>
           <p class="sub" id="lkra-info">Carregando…</p>
           <div class="lkk-cards" id="lkra-cards"></div>
+          <details class="lkra-det"><summary>Ver por transportadora (cobrar)</summary>
           <div class="tabela-wrap"><table class="tabela-pedidos lkk-tab">
             <thead><tr><th>Transportadora</th><th class="num">Casos no link</th><th class="num">Sem atualização hoje</th><th>Link</th><th>Abriu hoje</th><th></th></tr></thead>
-            <tbody id="lkra-linhas"></tbody></table></div>
+            <tbody id="lkra-linhas"></tbody></table></div></details>
         </section>
       <section class="kpis" id="ra-cards">
-        <button class="kpi" data-ra="abertos"><span class="kpi-rot">Em aberto</span><b class="kpi-num">–</b><small>casos não finalizados</small><i>↗</i></button>
-        <button class="kpi vermelho" data-ra="atrasado"><span class="kpi-rot">Atrasados</span><b class="kpi-num">–</b><small>previsão já passou</small><i>↗</i></button>
-        <button class="kpi roxo" data-ra="semnf"><span class="kpi-rot">Aguardando nova NF</span><b class="kpi-num">–</b><small>reposição/AT ainda sem nota</small><i>↗</i></button>
-        <button class="kpi laranja" data-ra="expedicao"><span class="kpi-rot">Aguardando expedição</span><b class="kpi-num">–</b><small>nova NF sem saída</small><i>↗</i></button>
-        <button class="kpi laranja" data-ra="coleta"><span class="kpi-rot">Aguardando coleta</span><b class="kpi-num">–</b><small>transportadora ainda não pegou</small><i>↗</i></button>
-        <button class="kpi azul" data-ra="transito"><span class="kpi-rot">Em trânsito no prazo</span><b class="kpi-num">–</b><small>previsão hoje ou depois</small><i>↗</i></button>
-        <button class="kpi verde" data-ra="entregue"><span class="kpi-rot">Entregues</span><b class="kpi-num">–</b><small>prontos para finalizar</small><i>↗</i></button>
-        <button class="kpi" data-ra="finalizado"><span class="kpi-rot">Finalizados</span><b class="kpi-num">–</b><small>casos encerrados</small><i>↗</i></button>
+        <button class="kpi" data-ra="abertos"><span class="kpi-rot">Em aberto</span><b class="kpi-num">–</b><small>todos os casos não finalizados</small><i>↗</i></button>
+        <button class="kpi vermelho" data-ra="atrasado"><span class="kpi-rot">🔴 Atrasados</span><b class="kpi-num">–</b><small>previsão já passou: cobrar</small><i>↗</i></button>
+        <button class="kpi roxo" data-ra="multi"><span class="kpi-rot">🏭 Com a Multimóveis</span><b class="kpi-num">–</b><small>sem nova NF, sem saída ou fora da base</small><i>↗</i></button>
+        <button class="kpi azul" data-ra="tp"><span class="kpi-rot">🚚 Com a transportadora</span><b class="kpi-num">–</b><small>aguardando coleta ou em trânsito no prazo</small><i>↗</i></button>
+        <button class="kpi verde" data-ra="entregue"><span class="kpi-rot">✅ Entregues</span><b class="kpi-num">–</b><small>só falta finalizar o caso</small><i>↗</i></button>
       </section>
+      <p class="sub ra-fins"><a href="#" data-ra="finalizado">Ver casos finalizados (<span id="ra-nfin">0</span>)</a></p>
       <section class="cartao">
-        <div class="cartao-topo"><div><h2 id="ra-tit">Casos</h2><p class="sub">Clique no título da coluna para ordenar. Observação e responsável são salvos na hora, para todos.</p></div></div>
-        <div class="tabela-wrap"><table class="tabela-pedidos ra-tabela"><thead><tr><th data-o="data">Data</th><th data-o="id">ID RA / ticket</th><th data-o="nf">NF original</th><th data-o="mot">Motivo</th><th data-o="resp">Responsável</th><th data-o="transp">Transportadora</th><th data-o="nova">Nova NF</th><th data-o="prev">Previsão</th><th data-o="sit">Situação</th><th>Observação</th><th></th></tr></thead><tbody id="ra-linhas"></tbody></table>
+        <div class="cartao-topo"><div><h2 id="ra-tit">Casos</h2><p class="sub">Observação e responsável são salvos na hora.</p></div></div>
+        <div class="tabela-wrap"><table class="tabela-pedidos ra-tabela"><thead><tr><th data-o="data">Caso</th><th data-o="nf">NF</th><th data-o="sit">Situação / previsão</th><th data-o="transp">Transportadora</th><th data-o="mot">Motivo</th><th data-o="resp">Responsável</th><th>Observação</th><th></th></tr></thead><tbody id="ra-linhas"></tbody></table>
         <p id="ra-vazio" class="vazio" hidden>Nenhum caso aqui.</p></div>
       </section>
     </main>
@@ -2148,43 +2147,43 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=720"></script>
-  <script src="mapa-brasil.js?v=720"></script>
-  <script src="cidades-br.js?v=720"></script>
-  <script src="transp-analises.js?v=720"></script>
-  <script src="scorecard.js?v=720"></script>
-  <script src="vence-hoje.js?v=720"></script>
-  <script src="colunas.js?v=720"></script>
-  <script src="reclame.js?v=720"></script>
-  <script src="debitos.js?v=720"></script>
-  <script src="debplan.js?v=720"></script>
-  <script src="ctedup.js?v=720"></script>
-  <script src="atraso10.js?v=720"></script>
-  <script src="troca-notas.js?v=720"></script>
-  <script src="app.js?v=720"></script>
-  <script src="ordenar.js?v=720"></script>
-  <script src="menu.js?v=720"></script>
-  <script src="ajuda.js?v=720"></script>
-  <script src="documentos.js?v=720"></script>
-  <script src="barrar.js?v=720"></script>
-  <script src="naoloc.js?v=720"></script>
-  <script src="faltas.js?v=720"></script>
-  <script src="repopre.js?v=720"></script>
-  <script src="at.js?v=720"></script>
-  <script src="motor.js?v=720"></script>
-  <script src="retornos-semana.js?v=720"></script>
-  <script src="links.js?v=720"></script>
-  <script src="retlink.js?v=720"></script>
-  <script src="linksrast.js?v=720"></script>
-  <script src="integracoes.js?v=720"></script>
-  <script src="cobranca-massa.js?v=720"></script>
-  <script src="gargalos.js?v=720"></script>
-  <script src="filas.js?v=720"></script>
-  <script src="repo360.js?v=720"></script>
-  <script src="filtros.js?v=720"></script>
-  <script src="alerta-link.js?v=720"></script>
-  <script src="chamados.js?v=720"></script>
-  <script src="comprovante.js?v=720"></script>
-  <script src="fechados.js?v=720"></script>
+  <script src="config.js?v=721"></script>
+  <script src="mapa-brasil.js?v=721"></script>
+  <script src="cidades-br.js?v=721"></script>
+  <script src="transp-analises.js?v=721"></script>
+  <script src="scorecard.js?v=721"></script>
+  <script src="vence-hoje.js?v=721"></script>
+  <script src="colunas.js?v=721"></script>
+  <script src="reclame.js?v=721"></script>
+  <script src="debitos.js?v=721"></script>
+  <script src="debplan.js?v=721"></script>
+  <script src="ctedup.js?v=721"></script>
+  <script src="atraso10.js?v=721"></script>
+  <script src="troca-notas.js?v=721"></script>
+  <script src="app.js?v=721"></script>
+  <script src="ordenar.js?v=721"></script>
+  <script src="menu.js?v=721"></script>
+  <script src="ajuda.js?v=721"></script>
+  <script src="documentos.js?v=721"></script>
+  <script src="barrar.js?v=721"></script>
+  <script src="naoloc.js?v=721"></script>
+  <script src="faltas.js?v=721"></script>
+  <script src="repopre.js?v=721"></script>
+  <script src="at.js?v=721"></script>
+  <script src="motor.js?v=721"></script>
+  <script src="retornos-semana.js?v=721"></script>
+  <script src="links.js?v=721"></script>
+  <script src="retlink.js?v=721"></script>
+  <script src="linksrast.js?v=721"></script>
+  <script src="integracoes.js?v=721"></script>
+  <script src="cobranca-massa.js?v=721"></script>
+  <script src="gargalos.js?v=721"></script>
+  <script src="filas.js?v=721"></script>
+  <script src="repo360.js?v=721"></script>
+  <script src="filtros.js?v=721"></script>
+  <script src="alerta-link.js?v=721"></script>
+  <script src="chamados.js?v=721"></script>
+  <script src="comprovante.js?v=721"></script>
+  <script src="fechados.js?v=721"></script>
 </body>
 </html>
