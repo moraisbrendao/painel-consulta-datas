@@ -1405,14 +1405,15 @@ if (MODO === "diag-raj1") {   // NF (hash do número em TRANSP) no rastreio da R
         const out = [];
         for (const x of lista.slice(0, 5)) { const id = x.id || x.key; const d = id ? await (await fetch(`/api/tower/deliveries/${encodeURIComponent(id)}?empresa=${encodeURIComponent(emp)}`)).json().catch(() => null) : null;
           const dv = (d && d.delivery) || {}, ev = (d && (d.events || d.history || d.timeline || dv.events || dv.history || dv.timeline)) || [];
-          out.push({ serie: x.invoiceSeries, statusLista: x.status, status: dv.status, criado: dv.createdAt, coleta: dv.collectedAt || dv.pickedUpAt, previsao: dv.estimatedAt || dv.expectedAt || dv.deadline || dv.dueDate, entregue: dv.deliveredAt,
+          const ex = {}; ["carrierName", "carrierRoot", "cteNumber", "issuedAt", "forecastAt", "firstForecastAt", "lateDays", "isLate", "responsibility", "lastEvent", "pendingSince", "pendingReason", "scheduledFor", "failedAttempts"].forEach((k) => { const v = dv[k]; ex[k] = v && typeof v === "object" ? (v.description || v.name || v.status || JSON.stringify(v).slice(0, 120)) : v; });
+          out.push({ ex, serie: x.invoiceSeries, statusLista: x.status, status: dv.status, criado: dv.createdAt, coleta: dv.collectedAt || dv.pickedUpAt, previsao: dv.estimatedAt || dv.expectedAt || dv.deadline || dv.dueDate, entregue: dv.deliveredAt,
             ocorrencia: dv.occurrence && (dv.occurrence.description || dv.occurrence.name || dv.occurrence), chavesDv: Object.keys(dv).join(","), chavesD: d ? Object.keys(d).join(",") : "",
             eventos: (Array.isArray(ev) ? ev : []).slice(-15).map((e) => [e.date || e.createdAt || e.at || e.timestamp, e.status || e.description || e.name || e.type].join(" · ")) }); }
         return { n: lista.length, out };
       }, [rajEmp, num]).catch((e) => ({ erro: String(e.message).slice(0, 120) }));
       if (r.erro) log("erro:", r.erro); else { log("série na base:", ser, "· resultados no lookup:", r.n);
         for (const o of r.out) { log(`série ${o.serie} · status ${o.status || o.statusLista} · criado ${o.criado} · coleta ${o.coleta} · previsão ${o.previsao} · entregue ${o.entregue} · ocorrência ${typeof o.ocorrencia === "string" ? o.ocorrencia : JSON.stringify(o.ocorrencia || null)}`);
-          log("  campos delivery:", o.chavesDv, "· campos resposta:", o.chavesD); o.eventos.forEach((e) => log("  evento:", e)); } }
+          log("  detalhes:", JSON.stringify(o.ex)); o.eventos.forEach((e) => log("  evento:", e)); } }
       await rajlogFechar();
     } }
   process.exit(0);
