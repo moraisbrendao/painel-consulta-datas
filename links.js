@@ -98,6 +98,22 @@
 
   const copiar = (txt) => (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast("Copiado."), () => toast("Selecione e copie com Ctrl+C.", true));
   $("lk-gerar").addEventListener("click", () => gerar($("lk-transp").value));
+  // parte 138 (Brenda 28/12): tirar NFs do link à mão (ex.: já entregues). Para voltar, digite a NF de novo com "voltar" na frente.
+  $("lk-ocultar").addEventListener("click", async () => {
+    const t = prompt("NF(s) para TIRAR do link (NF-série, várias separadas por espaço ou vírgula).\nPara VOLTAR uma NF ao link, escreva: voltar 12345-34", "");
+    if (!t || !t.trim()) return;
+    const voltar = /^\s*voltar\b/i.test(t), nfs = t.replace(/^\s*voltar\b/i, "").split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
+    if (!nfs.length) return;
+    // igual a public.chave_nf: cada parte sem ".0" no fim e sem zeros à esquerda
+    const ch = (v) => String(v).trim().split("-").map((p) => p.trim().replace(/\.0+$/, "").replace(/^0+(?=\d)/, "")).join("-");
+    try {
+      const chaves = nfs.map(ch);
+      const r = voltar ? await sb().from("link_ocultos").delete().in("k", chaves)
+        : await sb().from("link_ocultos").upsert(nfs.map((nf, i) => ({ k: chaves[i], nf, motivo: "Tirada do link à mão" })), { onConflict: "k" });
+      if (r.error) throw r.error;
+      toast(voltar ? `${nfs.length} NF(s) voltaram para o link.` : `${nfs.length} NF(s) tiradas do link das transportadoras.`);
+    } catch (e) { toast(/link_ocultos|does not exist|schema cache/i.test(e.message || "") ? "Rode a parte 138 no Supabase primeiro." : "Não consegui: " + (e.message || e), true); }
+  });
   $("lk-min").addEventListener("click", () => { try { localStorage.setItem(MIN_K, minimizado() ? "0" : "1"); } catch (e) {} aplicaMin(); });
   $("lk-copiar-url").addEventListener("click", () => copiar($("lk-url").value));
   $("lk-copiar-msg").addEventListener("click", () => copiar($("lk-msg").value));
