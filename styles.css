@@ -2371,3 +2371,8 @@ tr.lkp-ruim td { background: #fff1f1; }
 /* Brenda 28/12: Links é aba própria → Preventivo fica limpo; na aba Links só os botões dela */
 #pagina-preventivo:not(.pv-links) #btn-pv-links, #pagina-preventivo:not(.pv-links) #btn-pv-retlink { display: none; }
 #pagina-preventivo.pv-links #btn-pv-links, #pagina-preventivo.pv-links #btn-pv-a10, #pagina-preventivo.pv-links #btn-exp-cidades { display: none; }
+/* parte 140 (Brenda 28/12): Reclame Aqui nos links */
+.lkra { border: 2px solid #111; border-radius: 10px; padding: 8px 12px; background: #fff7f7; }
+.lkra h3 { color: #b42318; }
+.lkra-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+#lkra-colar textarea { width: 100%; font: 12px monospace; margin: 4px 0; }

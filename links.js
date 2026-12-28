@@ -316,6 +316,63 @@
     $("lkh-total").innerHTML = lin.length ? `<tr><td><b>Total</b></td><td class="num"><b>${fmt(tt)}</b></td><td class="num"><b>${fmt(ta)}</b></td><td class="num"><b>${fmt(T("falta"))}</b></td><td class="num"><b>${pct(ta, tt)}</b></td><td></td></tr>` : "";
   }
   let hojeLin = [];
+  // 📢 Reclame Aqui (parte 140, Brenda 28/12): casos abertos vão para o link da transportadora como prioridade máxima. Só NF; nada do cliente.
+  let RA = null, raAss = "", raLin = [], raErro = "";
+  const chRA = (v) => String(v ?? "").trim().split("-").map((p) => p.trim().replace(/\.0+$/, "").replace(/^0+(?=\d)/, "")).join("-");
+  async function carregarRA() {
+    if (!sb()) return;
+    const out = [];
+    for (let de = 0; ; de += 1000) {
+      const { data, error } = await sb().from("reclame_aqui").select("id_ra,nfo,nova_nf,data_start,motivo").eq("finalizado", false).range(de, de + 999);
+      if (error) { raErro = /reclame_aqui|relation|schema cache/i.test(error.message || "") ? "Falta rodar a parte 117 no Supabase." : "Não consegui ler o Reclame Aqui: " + error.message; RA = []; raAss = ""; return; }
+      out.push(...data); if (data.length < 1000) break;
+    }
+    raErro = ""; RA = out; raAss = "";
+  }
+  function desenharRA() {
+    if (!$("lkra") || !pg.classList.contains("pv-links")) return;
+    if (!RA) { $("lkra-info").textContent = "Carregando os casos do Reclame Aqui…"; return; }
+    const B = base(), porK = new Map(); B.forEach((p) => { if (p.nf) { const k = chRA(p.nf); (porK.get(k) || porK.set(k, []).get(k)).push(p); } });
+    const h = hojeISO(), linkDe = (t) => links.find((l) => l.ativo && (l.transportadoras || []).includes(t));
+    const respHoje = new Set((kd ? kd.respostas : []).filter((r) => dia(r.em) === h).map((r) => r.pedido));
+    const G = new Map(); let semBase = 0, fechados = 0, vistos = new Set();
+    RA.forEach((r) => {
+      const ks = [r.nova_nf, r.nfo].filter((x) => x && /\d/.test(x)).map(chRA);
+      const P = ks.flatMap((k) => porK.get(k) || []).filter((p) => !vistos.has(p.pedido));
+      if (!P.length) { semBase++; return; }
+      const ab = P.filter((p) => !fim(p) && p.data_expedicao);
+      if (!ab.length) { fechados++; return; }
+      ab.forEach((p) => { vistos.add(p.pedido); const l = linkDe(p.transportadora), nome = l ? l.nome : grupo(p.transportadora); if (!passaT(nome)) return;
+        const x = G.get(nome) || { nome, link: l || null, L: [], sem: 0 }; const row = { ...pedRow(p), sit: respHoje.has(p.pedido) ? "Atualizado hoje" : "Sem atualização hoje", _link: l ? l.nome : "(sem link)", ra: r.id_ra, ra_mot: r.motivo || "", ra_data: r.data_start };
+        x.L.push(row); if (!respHoje.has(p.pedido)) x.sem++; G.set(nome, x); });
+    });
+    raLin = [...G.values()].sort((a, b) => b.sem - a.sem || b.L.length - a.L.length);
+    const ass = JSON.stringify([raErro, semBase, fechados, raLin.map((x) => [x.nome, x.L.length, x.sem, x.link && x.link.ultimo_acesso])]); if (ass === raAss) return; raAss = ass;
+    const tot = raLin.reduce((a, x) => a + x.L.length, 0), sem = raLin.reduce((a, x) => a + x.sem, 0);
+    $("lkra-info").innerHTML = raErro ? esc(raErro) : `Casos abertos do Reclame Aqui (aba ATUAR) cruzados com a base pela NF (nova NF ou NF original). Eles aparecem <b>no topo do link</b> de cada transportadora, piscando em preto e vermelho, <b>todo dia até serem entregues</b>. Para a transportadora vai só a NF: nome, CPF, telefone e e-mail não saem do painel.${semBase || fechados ? ` <span class="sub">(${fmt(semBase)} casos sem NF na base · ${fmt(fechados)} já entregues/cancelados ou ainda não expedidos)</span>` : ""}`;
+    $("lkra-cards").innerHTML = [[tot, "Casos do Reclame Aqui nos links", ""], [sem, "Sem atualização hoje", sem ? "verm" : "verde"], [raLin.filter((x) => !x.link).reduce((a, x) => a + x.L.length, 0), "Em transportadora sem link", "verm"]]
+      .map(([v, r, c], i) => `<div class="lkk-card clic ${c}" data-lkra="${["tot", "sem", "semlink"][i]}" title="Abrir os pedidos"><b>${fmt(v)}</b><span>${r}</span></div>`).join("");
+    $("lkra-linhas").innerHTML = raLin.map((x) => { const ab = x.link && x.link.ultimo_acesso && dia(x.link.ultimo_acesso) === h;
+      return `<tr class="${x.sem ? "lkp-ruim" : ""}"><td><b>${esc(x.nome)}</b></td><td class="num"><a data-lkra-t="${esc(x.nome)}">${fmt(x.L.length)}</a></td><td class="num">${x.sem ? `<b>${fmt(x.sem)}</b>` : "0"}</td>
+        <td>${x.link ? "✓" : "⚫ sem link"}</td><td>${x.link ? (ab ? "✓ " + quando(x.link.ultimo_acesso) : "✗ não abriu") : "—"}</td>
+        <td><button class="btn mini" data-lkra-msg="${esc(x.nome)}" title="Copiar mensagem de cobrança URGENTE">⧉ Cobrar URGENTE</button></td></tr>`; }).join("")
+      || `<tr><td colspan="6" class="vazio">${raErro ? "—" : "Nenhum caso aberto do Reclame Aqui nos links agora."}</td></tr>`;
+  }
+  const COLS_RA = () => [["ID RA", (r) => r.ra], ["Data do RA", (r) => br(r.ra_data)], ["Motivo do RA", (r) => r.ra_mot]].concat(COLS_P);
+  $("lkra") && $("lkra").addEventListener("click", (e) => {
+    const c = e.target.closest("[data-lkra]"); if (c) { const k = c.dataset.lkra, L = raLin.filter((x) => k !== "semlink" || !x.link).flatMap((x) => x.L).filter((r) => k !== "sem" || r.sit !== "Atualizado hoje");
+      return abrirModal(`Reclame Aqui nos links · ${c.querySelector("span").textContent}`, L, COLS_RA()); }
+    const a = e.target.closest("[data-lkra-t]"); if (a) { const x = raLin.find((y) => y.nome === a.dataset.lkraT); if (x) abrirModal(`Reclame Aqui · ${x.nome}`, x.L, COLS_RA()); return; }
+    const m = e.target.closest("[data-lkra-msg]"); if (m) { const x = raLin.find((y) => y.nome === m.dataset.lkraMsg); if (!x) return;
+      const nfs = x.L.map((r) => `• NF ${r.nf}${r.cidade ? ` (${r.cidade}${r.uf ? "/" + r.uf : ""})` : ""}`).join("\n");
+      const t = `🚨🚨 URGENTE · RECLAME AQUI · ${x.nome} 🚨🚨\n\nTemos ${x.L.length} cliente${x.L.length === 1 ? "" : "s"} com reclamação aberta no Reclame Aqui por causa da entrega:\n${nfs}\n\nEssas entregas são PRIORIDADE MÁXIMA, acima de qualquer outra. Precisamos que vocês:\n1. Entreguem o quanto antes;\n2. Informem HOJE a data real de entrega ${x.link ? "no link da Multimóveis (elas estão no topo, em preto e vermelho)" : "respondendo esta mensagem"};\n3. Avisem na hora qualquer problema (endereço, avaria, falta de volume).\n\nReclamação pública afeta diretamente a nossa reputação. Contamos com vocês! 🙏`;
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Mensagem copiada."), () => prompt("Copie a mensagem:", t)); return; }
+    if (e.target.closest("#lkra-arq")) { if (window.__raArquivo) window.__raArquivo(); else toast("Importação do Reclame Aqui indisponível.", true); return; }
+    if (e.target.closest("#lkra-colar-btn")) { $("lkra-colar").hidden = !$("lkra-colar").hidden; if (!$("lkra-colar").hidden) $("lkra-colar-txt").focus(); return; }
+    if (e.target.closest("#lkra-colar-ok")) { const t = $("lkra-colar-txt").value; if (!t.trim() || !window.__raColar) return; window.__raColar(t).then(() => { $("lkra-colar-txt").value = ""; $("lkra-colar").hidden = true; }); }
+  });
+  window.addEventListener("ra-importado", () => carregarRA().then(desenharRA));
+  let raT = 0; setInterval(() => { if (document.hidden || !pg.classList.contains("pv-links")) return; if (Date.now() - raT > 300000) { raT = Date.now(); carregarRA().then(desenharRA).catch(() => {}); } else desenharRA(); }, 5000);
   // 🏁 Placar de adesão (Brenda 28/12: "queria que TODAS atualizassem o link"): por transportadora, abriu hoje? atualizou tudo? há quantos dias atualiza?
   // Inclui transportadoras com pedidos para atualizar que ainda NÃO têm link. Usa as mesmas regras do quadro "Hoje".
   let lkpLin = [], lkpAss = "";

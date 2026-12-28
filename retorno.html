@@ -90,6 +90,13 @@
     .card.c-crit { border-color: #fca5a5; background: #fef2f2; animation: pisca-crit 1.4s ease-in-out infinite; }
     .ped.critico { border: 2px solid #ef4444 !important; animation: pisca-crit 1.4s ease-in-out infinite; }
     .alerta.crit { background: #fee2e2; border: 1px solid #fca5a5; color: #7f1d1d; border-radius: 8px; padding: 6px 10px; margin-top: 6px; font-size: 13.5px; }
+    /* parte 140 (Brenda 28/12): Reclame Aqui = crítico do crítico */
+    .card.c-ra { border: 2px solid #111; background: #111; color: #fff; animation: pisca-ra 1s ease-in-out infinite; }
+    .card.c-ra span { color: #fde047; font-weight: 700; }
+    .ped.ra { border: 3px solid #111 !important; box-shadow: 0 0 0 3px #ef4444; animation: pisca-ra 1s ease-in-out infinite; }
+    .alerta.ra { background: #111; color: #fff; border-radius: 8px; padding: 8px 12px; margin-top: 6px; font-size: 14px; line-height: 1.4; }
+    .alerta.ra b.ra-tit { color: #fde047; font-size: 15px; letter-spacing: .3px; }
+    @keyframes pisca-ra { 50% { box-shadow: 0 0 0 6px rgba(239,68,68,.45); } }
     @keyframes pisca-crit { 50% { box-shadow: 0 0 0 5px rgba(239,68,68,.28); } }
     .card.ativo span { color: #1d2433; }
     .card.c-verm b { color: var(--vermelho); } .card.c-roxo b { color: #6b2fb3; } .card.c-verde b { color: var(--verde); }
@@ -274,6 +281,7 @@
     const atraso = (x) => (x.prometido ? dias(x.prometido, hoje) : null);
     const CARDS = [
       ["", "Pedidos na lista", () => true, ""],
+      ["ra", "📢 RECLAME AQUI · prioridade máxima", (x) => !!x.ra, "c-ra"],
       ["crit", "🚨 Pedidos críticos: atenção especial", (x) => crit.has(x.pedido), "c-verm c-crit"],
       ["sem", "Sem nova data", (x) => !feitos.has(x.pedido), ""],
       ["furo", "Datas não cumpridas", (x) => !!x.nova_antiga || (alt.get(x.pedido) || {}).furos > 0, "c-verm"],
@@ -297,6 +305,7 @@
       const q = $("busca").value.trim().toUpperCase(), fc = (CARDS.find((c) => c[0] === filtro) || CARDS[0])[2] || (() => true), modoRet = filtro === "ret";
       V = (modoRet ? ret : itens).filter((x) => fc(x) && (!q || String(x.pedido).toUpperCase().includes(q) || String(x.nf || "").toUpperCase().includes(q)));
       if (!modoRet && crit.size) V = [...V.filter((x) => crit.has(x.pedido)), ...V.filter((x) => !crit.has(x.pedido))];   // críticos no topo
+      if (!modoRet) V = [...V.filter((x) => x.ra), ...V.filter((x) => !x.ra)];   // parte 140: Reclame Aqui acima de tudo
       const pend = itens.filter((x) => !feitos.has(x.pedido)).length, feitosN = feitos.size;
       $("sub").textContent = (pend ? `${pend} pedido${pend === 1 ? "" : "s"} sem nova data` : "Tudo respondido. Obrigado!") + (feitosN ? ` · ${feitosN} salvo${feitosN === 1 ? "" : "s"} agora` : "");
       $("cont").textContent = q || filtro ? `${V.length} na lista` : "";
@@ -305,7 +314,7 @@
         const chip = d === null ? "" : d > 0 ? `<span class="chip verm">vencido há ${d} dia${d === 1 ? "" : "s"}</span>` : d === 0 ? `<span class="chip amar">vence hoje</span>` : `<span class="chip amar">vence amanhã</span>`;
         const fs = feitos.get(x.pedido); chips.set(x.pedido, chip);
         if (modoRet) return linhaRet(x, ra, chip);
-        return `<div class="ped${fs ? " salvo" : ""}${sel.has(x.pedido) ? " marcado" : ""}${crit.has(x.pedido) && !fs ? " critico" : ""}" data-p="${esc(x.pedido)}">
+        return `<div class="ped${fs ? " salvo" : ""}${sel.has(x.pedido) ? " marcado" : ""}${crit.has(x.pedido) && !fs ? " critico" : ""}${x.ra ? " ra" : ""}" data-p="${esc(x.pedido)}">
           <div><label><input type="checkbox" class="ck" aria-label="Selecionar"${sel.has(x.pedido) ? " checked" : ""}><b class="num">NF ${esc(x.nf || "—")}</b></label>${x.micro ? `<div class="s">${esc(x.micro)}</div>` : ""}${x.nf_repo ? `<div class="repo">Nota de reposição: ${esc(x.nf_repo)}${x.repo_tipo ? " · " + (/^parc/i.test(x.repo_tipo) ? "Parcial" : /^tot/i.test(x.repo_tipo) ? "Total" : esc(x.repo_tipo)) : ""}</div>` : ""}</div>
           <div><div>${esc([x.cidade, x.uf].filter(Boolean).join(" / ") || "—")}</div>${x.cep ? `<div class="s">CEP ${esc(String(x.cep).padStart(8, "0").replace(/^(\d{5})(\d{3})$/, "$1-$2"))}</div>` : ""}<div class="s">Prometido ${br(x.prometido)}</div>${x.nova_antiga ? `<div class="s">Data que vocês passaram: ${br(x.nova_antiga)} (já passou)</div>` : ""}${(() => { const a = alt.get(x.pedido); if (!a) return ""; const fu = Math.max(a.furos || 0, x.nova_antiga ? 1 : 0);
             return `<div class="alt-n">${fu ? `❌ ${fu} data${fu === 1 ? "" : "s"} não cumprida${fu === 1 ? "" : "s"}` : ""}${fu && a.alt ? " · " : ""}${a.alt ? `🔁 ${a.alt} alteraç${a.alt === 1 ? "ão" : "ões"} de data` : ""}</div>`; })()}</div>
@@ -420,7 +429,8 @@
         <span class="s" style="width:100%">Ao confirmar, a NF sai desta lista e fica registrado na Multimóveis quem informou, a data da entrega e a hora do aviso.</span></div>`;
     }
     function alertasPed(x) {
-      return `${crit.has(x.pedido) ? `<div class="alerta crit">🚨 <b>PEDIDO CRÍTICO</b> · ${critTxt(crit.get(x.pedido))} Este cliente já está esperando há muito tempo: por favor, cuidem deste pedido com todo carinho e informem uma data que vocês consigam cumprir. 🙏</div>` : ""}${x.barrar ? `<div class="alerta barrar">⛔ Pedido em BARRAR ENTREGA pela Multimóveis: não sair para entrega, segure a mercadoria e confirme o barrar no portal.<div style="font-weight:400;font-size:13px;margin-top:2px">O pedido sairá da tela na próxima atualização dessa página após a confirmação no portal do transportador.</div>${brBloco(x)}</div>` : ""}
+      return `${x.ra ? `<div class="alerta ra"><b class="ra-tit">📢🔥 RECLAME AQUI · PRIORIDADE MÁXIMA</b><br>O cliente desta nota abriu uma <b>reclamação pública no Reclame Aqui</b>. Esta é a entrega <b>mais urgente</b> da lista: priorizem acima de todas as outras, entreguem o quanto antes e informem aqui a <b>data real</b> de entrega. Este pedido aparece todos os dias até ser entregue: atualizem <b>todo dia</b>.</div>` : ""}`
+        + `${crit.has(x.pedido) ? `<div class="alerta crit">🚨 <b>PEDIDO CRÍTICO</b> · ${critTxt(crit.get(x.pedido))} Este cliente já está esperando há muito tempo: por favor, cuidem deste pedido com todo carinho e informem uma data que vocês consigam cumprir. 🙏</div>` : ""}${x.barrar ? `<div class="alerta barrar">⛔ Pedido em BARRAR ENTREGA pela Multimóveis: não sair para entrega, segure a mercadoria e confirme o barrar no portal.<div style="font-weight:400;font-size:13px;margin-top:2px">O pedido sairá da tela na próxima atualização dessa página após a confirmação no portal do transportador.</div>${brBloco(x)}</div>` : ""}
           ${x.oc_msg && x.oc_lado !== "transp" ? `<div class="alerta oc"><b class="oc-tit">💬 RETORNO OCORRÊNCIA</b><b>Última mensagem da Multimóveis${x.oc_em ? " (" + br(x.oc_em) + ")" : ""}${x.oc_motivo ? " · " + esc(x.oc_motivo) : ""}: aguardando vocês</b>${esc(x.oc_msg)}${ocBotao(x)}</div>` : ""}
           ${x.oc_msg && x.oc_lado === "transp" ? `<div class="alerta oc oct"><b class="oc-tit">🕓 OCORRÊNCIA EM ANDAMENTO · aguardando a Multimóveis</b><b>Última mensagem foi de vocês${x.oc_em ? " (" + br(x.oc_em) + ")" : ""}${x.oc_motivo ? " · " + esc(x.oc_motivo) : ""}</b>${esc(x.oc_msg)}${ocBotao(x)}</div>` : ""}`;
     }

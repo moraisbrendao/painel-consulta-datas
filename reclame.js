@@ -62,6 +62,7 @@
       const fora = atuais.filter((r) => !ids.has(r.id_ra) && !r.finalizado).map((r) => r.id_ra);
       for (let i = 0; i < fora.length; i += 200) { const { error } = await sb().from("reclame_aqui").update({ finalizado: true }).in("id_ra", fora.slice(i, i + 200)); if (error) { toast("Erro ao finalizar os que saíram da aba ATUAR: " + error.message, true); break; } saiu += Math.min(200, fora.length - i); }
     }
+    window.dispatchEvent(new Event("ra-importado"));
     toast(`${fmt(linhas.length)} casos importados${saiu ? ` · ${fmt(saiu)} que não estão mais na aba ATUAR foram para Finalizados` : ""}.`); carregado = false; carregar();
   }
   $("ra-arq").addEventListener("change", async (e) => {
@@ -78,6 +79,9 @@
       importar(L, arq.name, atuar.length > 0);
     } catch (err) { toast("Não consegui ler a planilha: " + (err.message || err), true); }
   });
+  // Brenda 28/12: a aba Reclame Aqui está oculta; a importação fica na aba Links das transportadoras
+  window.__raArquivo = () => $("ra-arq").click();
+  window.__raColar = (txt) => importar(lerLinhas(txt.replace(/\r/g, "").split("\n").map((l) => l.split("\t"))), "Linhas coladas");
   $("ra-colar-btn").addEventListener("click", () => { $("ra-colar").hidden = !$("ra-colar").hidden; if (!$("ra-colar").hidden) $("ra-colar-txt").focus(); });
   $("ra-colar-fechar").addEventListener("click", () => { $("ra-colar").hidden = true; });
   $("ra-colar-ok").addEventListener("click", () => {

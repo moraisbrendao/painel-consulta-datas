@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=717">
+  <link rel="stylesheet" href="styles.css?v=718">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -758,6 +758,21 @@
           </div>
         </div>
         <!-- placar de adesão (Brenda 28/12): quem abriu e atualizou o link hoje, incluindo transportadoras sem link -->
+        <!-- parte 140 (Brenda 28/12): Reclame Aqui = crítico do crítico nos links -->
+        <div class="lkh lkra" id="lkra">
+          <h3>📢 Reclame Aqui nos links · prioridade máxima</h3>
+          <p class="sub" id="lkra-info">Carregando…</p>
+          <div class="lkra-acoes">
+            <button id="lkra-arq" class="btn" type="button" title="Planilha do Reclame Aqui (aba ATUAR). Nome, CPF, telefone e e-mail NÃO são enviados">⇪ Subir planilha do Reclame Aqui</button>
+            <button id="lkra-colar-btn" class="btn contorno" type="button" title="Copie as linhas da planilha (com o cabeçalho que tem ID RA) e cole aqui">📋 Colar linhas</button>
+          </div>
+          <div id="lkra-colar" hidden><textarea id="lkra-colar-txt" rows="5" placeholder="Cole aqui as linhas da planilha, com o cabeçalho (DATA START, TICKET, NFO, ID RA…)"></textarea>
+            <button id="lkra-colar-ok" class="btn" type="button">Importar</button></div>
+          <div class="lkk-cards" id="lkra-cards"></div>
+          <div class="tabela-wrap"><table class="tabela-pedidos lkk-tab">
+            <thead><tr><th>Transportadora</th><th class="num">Casos no link</th><th class="num">Sem atualização hoje</th><th>Link</th><th>Abriu hoje</th><th></th></tr></thead>
+            <tbody id="lkra-linhas"></tbody></table></div>
+        </div>
         <div class="lkh lkp" id="lkp">
           <h3>🏁 Placar de adesão ao link · hoje</h3>
           <p class="sub" id="lkp-info"></p>
@@ -2139,43 +2154,43 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=717"></script>
-  <script src="mapa-brasil.js?v=717"></script>
-  <script src="cidades-br.js?v=717"></script>
-  <script src="transp-analises.js?v=717"></script>
-  <script src="scorecard.js?v=717"></script>
-  <script src="vence-hoje.js?v=717"></script>
-  <script src="colunas.js?v=717"></script>
-  <script src="reclame.js?v=717"></script>
-  <script src="debitos.js?v=717"></script>
-  <script src="debplan.js?v=717"></script>
-  <script src="ctedup.js?v=717"></script>
-  <script src="atraso10.js?v=717"></script>
-  <script src="troca-notas.js?v=717"></script>
-  <script src="app.js?v=717"></script>
-  <script src="ordenar.js?v=717"></script>
-  <script src="menu.js?v=717"></script>
-  <script src="ajuda.js?v=717"></script>
-  <script src="documentos.js?v=717"></script>
-  <script src="barrar.js?v=717"></script>
-  <script src="naoloc.js?v=717"></script>
-  <script src="faltas.js?v=717"></script>
-  <script src="repopre.js?v=717"></script>
-  <script src="at.js?v=717"></script>
-  <script src="motor.js?v=717"></script>
-  <script src="retornos-semana.js?v=717"></script>
-  <script src="links.js?v=717"></script>
-  <script src="retlink.js?v=717"></script>
-  <script src="linksrast.js?v=717"></script>
-  <script src="integracoes.js?v=717"></script>
-  <script src="cobranca-massa.js?v=717"></script>
-  <script src="gargalos.js?v=717"></script>
-  <script src="filas.js?v=717"></script>
-  <script src="repo360.js?v=717"></script>
-  <script src="filtros.js?v=717"></script>
-  <script src="alerta-link.js?v=717"></script>
-  <script src="chamados.js?v=717"></script>
-  <script src="comprovante.js?v=717"></script>
-  <script src="fechados.js?v=717"></script>
+  <script src="config.js?v=718"></script>
+  <script src="mapa-brasil.js?v=718"></script>
+  <script src="cidades-br.js?v=718"></script>
+  <script src="transp-analises.js?v=718"></script>
+  <script src="scorecard.js?v=718"></script>
+  <script src="vence-hoje.js?v=718"></script>
+  <script src="colunas.js?v=718"></script>
+  <script src="reclame.js?v=718"></script>
+  <script src="debitos.js?v=718"></script>
+  <script src="debplan.js?v=718"></script>
+  <script src="ctedup.js?v=718"></script>
+  <script src="atraso10.js?v=718"></script>
+  <script src="troca-notas.js?v=718"></script>
+  <script src="app.js?v=718"></script>
+  <script src="ordenar.js?v=718"></script>
+  <script src="menu.js?v=718"></script>
+  <script src="ajuda.js?v=718"></script>
+  <script src="documentos.js?v=718"></script>
+  <script src="barrar.js?v=718"></script>
+  <script src="naoloc.js?v=718"></script>
+  <script src="faltas.js?v=718"></script>
+  <script src="repopre.js?v=718"></script>
+  <script src="at.js?v=718"></script>
+  <script src="motor.js?v=718"></script>
+  <script src="retornos-semana.js?v=718"></script>
+  <script src="links.js?v=718"></script>
+  <script src="retlink.js?v=718"></script>
+  <script src="linksrast.js?v=718"></script>
+  <script src="integracoes.js?v=718"></script>
+  <script src="cobranca-massa.js?v=718"></script>
+  <script src="gargalos.js?v=718"></script>
+  <script src="filas.js?v=718"></script>
+  <script src="repo360.js?v=718"></script>
+  <script src="filtros.js?v=718"></script>
+  <script src="alerta-link.js?v=718"></script>
+  <script src="chamados.js?v=718"></script>
+  <script src="comprovante.js?v=718"></script>
+  <script src="fechados.js?v=718"></script>
 </body>
 </html>
