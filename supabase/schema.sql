@@ -6085,7 +6085,8 @@ begin
                                then '-' || (substr(h.chave_nf_nova, 23, 3)::int)::text else '' end as nf_repo, h.tipo_reposicao as tipo
                          from public.repo_hist h
                         where h.envio_id = (select max(id) from public.repo_envios) and h.nf_nova <> '' and public.chave_nf(h.nota_ticket) = kk.k
-                        order by h.data_emissao_nf desc nulls last limit 1) rh2 on true;
+                        order by h.data_emissao_nf desc nulls last limit 1) rh2 on true
+   where not exists (select 1 from public.link_ocultos o2 where o2.k = kk.k);   -- parte 138
   return jsonb_build_object('nome', l.nome, 'hoje', hoje, 'itens', r, 'retornados', ret);
 end $$;
 notify pgrst, 'reload schema';
