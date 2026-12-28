@@ -1392,7 +1392,7 @@ async function sswUm(l) {
 if (MODO === "diag-scallia1") {   // um pedido (hash do número em TRANSP) nos avisos do Scallia e na base: só marcos, datas, transportadora e série
   const { createHash } = await import("node:crypto"); await entrarSupabase();
   const alvo = process.env.TRANSP || "", hh = (t) => createHash("sha256").update(String(t || "").trim()).digest("hex").slice(0, 16), so = (t) => String(t || "").replace(/\D/g, "").replace(/^0+/, "");
-  const casa = (v) => v && (hh(v) === alvo || hh(so(v)) === alvo);
+  const casa = (v) => v && (hh(v) === alvo || hh(so(v)) === alvo || (String(v).match(/\d{5,}/g) || []).some((d) => hh(d.replace(/^0+/, "")) === alvo));
   let n = 0, nfs = new Set();
   for (let ult = null; ; ) { const E = await chamar(`scallia_eventos?select=pedido,marco,nf,serie,transportadora,data_evento,recebido_em&order=recebido_em&limit=1000${ult ? "&recebido_em=gt." + encodeURIComponent(ult) : ""}`).catch((e) => { log("erro:", String(e.message || e).slice(0, 120)); return []; });
     for (const e of E.filter((e) => casa(e.pedido) || casa(String(e.pedido).split(/[.\-_/]/)[0]))) { n++; nfs.add(e.nf); log(`scallia: marco ${e.marco} · série ${e.serie} · transp ${e.transportadora} · evento ${e.data_evento} · recebido ${e.recebido_em} · nf ${e.nf ? "sim" : "não"}`); }
