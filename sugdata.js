@@ -82,7 +82,9 @@
   }
   function calcular(B) {
       const h = hojeISO(), FIM = /^(ENTREGUE|CANCELAD|DEVOLVID|EXTRAVI|SINISTR)/;
-      L = B.filter((p) => !p.entregue_ip && !FIM.test(norm(p.status_intelipost))).map((p) => {
+      // Brenda 28/12: Despachado / Falha ao criar / Pré-lista só contam no dropshipping (nas outras origens ficam de fora)
+      const SEM_TP = /^(DESPACHADO|FALHA AO CRIAR|PRE.?LISTA)/;
+      L = B.filter((p) => !p.entregue_ip && !FIM.test(norm(p.status_intelipost)) && (norm(p.origem).includes("DROP") || !SEM_TP.test(norm(p.status_intelipost)))).map((p) => {
         const x = p.extra || {}, et = etapaDe(p), prom = p.prev_original || p.prev_atual || null;
         const fat = x.faturamento ? String(x.faturamento).slice(0, 10) : null, exp = p.data_expedicao ? String(p.data_expedicao).slice(0, 10) : null, cri = p.data_criacao ? String(p.data_criacao).slice(0, 10) : null;
         const prazoInf = Number(x.prazo_transp) > 0 ? Number(x.prazo_transp) : null;
