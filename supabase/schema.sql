@@ -6236,3 +6236,15 @@ begin
   return jsonb_build_object('nome', l.nome, 'hoje', hoje, 'itens', r, 'retornados', ret);
 end $$;
 notify pgrst, 'reload schema';
+-- PARTE 141) Gerar XML (Brenda 28/12): busca da chave da NF na base sem "statement timeout" (usa índice pelo número da NF)
+create index if not exists base_pedidos_nf_num on public.base_pedidos ((split_part(public.chave_nf(nf), '-', 1)));
+create or replace function public.chaves_por_nf(p_nums text[])
+returns table (pedido text, nf text, transportadora text, chave text)
+language sql stable set search_path = public set statement_timeout = '60s' as $$
+  select b.pedido, b.nf, b.transportadora, b.extra ->> 'chave'
+    from public.base_pedidos b
+   where split_part(public.chave_nf(b.nf), '-', 1) = any (p_nums)
+$$;
+revoke all on function public.chaves_por_nf(text[]) from public, anon;
+grant execute on function public.chaves_por_nf(text[]) to authenticated;
+notify pgrst, 'reload schema';

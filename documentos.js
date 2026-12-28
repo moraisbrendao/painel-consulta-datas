@@ -97,12 +97,23 @@
   async function buscarChaves(alvo = linhas) {
     const sb = window.__sb; if (!sb) throw new Error("Entre no painel de novo (sessão expirada).");
     const nums = [...new Set(alvo.map((l) => l.num))], achados = [];
-    for (let i = 0; i < nums.length; i += 40) {
-      const parte = nums.slice(i, i + 40), filtro = parte.flatMap((n) => [`nf.eq.${n}`, `nf.like.${n}-*`]).join(",");
-      const { data, error } = await sb.from("base_pedidos").select("pedido,nf,transportadora,chave:extra->>chave").or(filtro);
-      if (error) throw new Error("Não consegui ler a base: " + error.message);
-      achados.push(...(data || []));
-      info(`Procurando a chave na base… ${Math.min(i + 40, nums.length)} de ${nums.length}`);
+    // parte 141 (28/12): rpc chaves_por_nf usa índice pelo número da NF (a busca antiga com "like" dava statement timeout)
+    let semRpc = false;
+    for (let i = 0; i < nums.length; ) {
+      const tam = semRpc ? 10 : 200, parte = nums.slice(i, i + tam);
+      let data = null, error = null, trocou = false;
+      for (let t = 0; t < 3; t++) {
+        ({ data, error } = semRpc
+          ? await sb.from("base_pedidos").select("pedido,nf,transportadora,chave:extra->>chave").or(parte.flatMap((n) => [`nf.eq.${n}`, `nf.like.${n}-*`]).join(","))
+          : await sb.rpc("chaves_por_nf", { p_nums: parte }));
+        if (!error) break;
+        if (!semRpc && /chaves_por_nf|schema cache|function/i.test(error.message || "")) { semRpc = true; trocou = true; break; }
+        if (!/timeout|canceling/i.test(error.message || "")) break;
+      }
+      if (trocou) continue;   // função ainda não criada: refaz este pedaço do jeito antigo
+      if (error) throw new Error(/timeout|canceling/i.test(error.message || "") ? "A base demorou demais para responder. Tente de novo em 1 minuto." : "Não consegui ler a base: " + error.message);
+      achados.push(...(data || [])); i += tam;
+      info(`Procurando a chave na base… ${Math.min(i, nums.length)} de ${nums.length}`);
     }
     const porNum = new Map(); achados.forEach((b) => { const [n, s] = String(b.nf || "").split("-").map(sem0); (porNum.get(n) || porNum.set(n, []).get(n)).push({ ...b, s: s || "" }); });
     for (const l of alvo) {
