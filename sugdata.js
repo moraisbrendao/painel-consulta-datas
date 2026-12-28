@@ -131,7 +131,7 @@
   const prodTxt = (x) => x.prod || (x.sku ? "SKU " + x.sku : "não informado na base");
   function msgCrit(x) {   // Brenda 28/12: sem data de despacho e SEM fornecedor (não vai para a transportadora); tom de pedido de ajuda
     return `Olá, equipe ${x.transp}! 😊\n\nPrecisamos da sua ajuda para localizar este pedido, que está sem movimentação há bastante tempo:\n\n`
-      + `• NF: ${x.nf || "—"}\n• Pedido: ${x.promob || x.pedido}\n• Produto: ${prodTxt(x)}\n• Volumes: ${x.vol || "não informado na base"}\n• Destino: ${[x.cidade, x.uf].filter(Boolean).join(" / ") || "—"}\n\n`
+      + `• NF: ${x.nf || "—"}\n• Pedido: ${x.promob || x.pedido}\n• Produto: ${prodTxt(x)}${x.vol ? `\n• Volumes: ${x.vol}` : ""}\n• Destino: ${[x.cidade, x.uf].filter(Boolean).join(" / ") || "—"}\n\n`
       + `Vocês conseguem verificar onde está essa carga e nos retornar hoje com a localização e a previsão de entrega? Obrigado! 🙏`;
   }
 
@@ -170,7 +170,7 @@
   let esp; $("sug-busca").addEventListener("input", () => { clearTimeout(esp); esp = setTimeout(desenhar, 200); });
   $("sug-linhas").addEventListener("click", (e) => { const b = e.target.closest("[data-sug-msg]"); if (!b) return; const x = L.find((y) => y.pedido === b.dataset.sugMsg); if (x) copiar(msgCrit(x)); });
   const msgTp = (t, X) => `Olá, equipe ${t}! 😊\n\nPrecisamos da sua ajuda para localizar ${X.length === 1 ? "este pedido, que está" : `estes ${X.length} pedidos, que estão`} sem movimentação há bastante tempo:\n\n`
-    + X.map((x) => `• NF ${x.nf} · pedido ${x.promob || x.pedido} · produto: ${prodTxt(x)} · volumes: ${x.vol || "não informado"} · destino: ${[x.cidade, x.uf].filter(Boolean).join("/")}`).join("\n")
+    + X.map((x) => `• NF ${x.nf} · pedido ${x.promob || x.pedido} · produto: ${prodTxt(x)}${x.vol ? ` · volumes: ${x.vol}` : ""} · destino: ${[x.cidade, x.uf].filter(Boolean).join("/")}`).join("\n")
     + `\n\nVocês conseguem verificar onde está cada carga e nos retornar hoje com a localização e a previsão de entrega? ${X.length > 5 ? "Segue também a planilha com a lista. " : ""}Obrigado! 🙏`;
   const gruposCrit = () => { const G = new Map(); lista().filter((x) => x.crit).forEach((x) => G.set(x.transp, (G.get(x.transp) || []).concat(x))); return [...G].sort((a, b) => b[1].length - a[1].length); };
   const xlCrit = (X, nome) => {
