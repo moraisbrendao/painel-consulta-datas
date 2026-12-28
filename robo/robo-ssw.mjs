@@ -221,7 +221,7 @@ async function rajlogLogin() {
     const { chromium } = await import("playwright");
     rajNav = await chromium.launch(); const pg = await (await rajNav.newContext()).newPage();
     pg.on("request", (q) => { if (!rajEmp && /\/api\/tower\//.test(q.url())) { const e = new URL(q.url()).searchParams.get("empresa"); if (e) rajEmp = e; } });
-    await pg.goto("https://migmaone.com.br/tower/entregas", { waitUntil: "networkidle", timeout: 60000 });
+    await pg.goto("https://migmaone.com.br/tower/entregas", { waitUntil: "domcontentloaded", timeout: 90000 }); await pg.waitForTimeout(5000);
     if (await pg.locator("input[type=password]").count()) {
       await pg.locator("input[type=email], input[name*=user i], input[name*=login i], input[name*=email i], input[type=text]").first().fill(US);
       await pg.locator("input[type=password]").first().fill(SE);
@@ -1415,6 +1415,7 @@ if (MODO === "diag-raj1") {   // NF (hash do número em TRANSP) no rastreio da R
           log("  campos delivery:", o.chavesDv, "· campos resposta:", o.chavesD); o.eventos.forEach((e) => log("  evento:", e)); } }
       await rajlogFechar();
     } }
+  process.exit(0);
 }
 if (MODO === "diag-um") {   // (sswUm abaixo)   // um pedido, achado pelo hash (o número não vai para o código nem para o log)
   const { createHash } = await import("node:crypto"); await entrarSupabase(); await carregarSenhasDB();
