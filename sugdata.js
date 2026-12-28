@@ -58,12 +58,15 @@
     carregando = true; $("sug-info").textContent = "Calculando…";
     try {
       const B = (window.__basePainel ? window.__basePainel(!carregado) : []) || [];
-      if (!B.length) { $("sug-info").textContent = "A base ainda está carregando. Abra a página de novo em alguns segundos."; return; }
-      calcular(B);
+      if (!B.length) { $("sug-info").textContent = "Aguardando a base do painel terminar de carregar… (a lista aparece sozinha)"; esperaBase(); return; }
+      const t0 = performance.now(); calcular(B); console.log("sugestão: cálculo em", Math.round(performance.now() - t0), "ms,", B.length, "pedidos");
       if (Date.now() - extrasEm > 300000) { extrasEm = Date.now(); $("sug-info").textContent += " · lendo ocorrências e desmembrados…"; carregarExtras().then(() => { calcular(B); }).catch(() => {}); }
     } catch (e) { $("sug-info").textContent = "Não consegui calcular: " + (e.message || e); }
     finally { carregando = false; }
   }
+  let esperando = false;
+  function esperaBase() { if (esperando) return; esperando = true; let n = 0;
+    const t = setInterval(() => { n++; const B = window.__basePainel ? window.__basePainel(false) : []; if ((B && B.length) || n > 200 || $("pagina-sugdata").hidden) { clearInterval(t); esperando = false; if (B && B.length && !$("pagina-sugdata").hidden) carregar(true); } }, 1500); }
   async function carregarExtras() {
       const sb = window.__sb;
       if (sb) {
