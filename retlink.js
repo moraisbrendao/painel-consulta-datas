@@ -162,8 +162,8 @@
   window.__msgRota = (t) => { const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10).split("-").reverse().slice(0, 2).join("/");   // Brenda 03/12: rota de HOJE
     return `Olá, time ${t}! Tudo bem? 😊\nPara a gente se programar aqui na Multimóveis, vocês conseguem nos informar *quantas notas nossas saem em rota hoje (${hoje})*?\nSe possível, mandem também o *número das notas* (pode ser em lista ou planilha). Assim a gente já avisa os clientes e acompanha as entregas junto com vocês.\nObrigada! 🙏`; };
   // fica dentro do Preventivo (Brenda 03/12): botão ao lado de "🔗 Links" e "← Voltar ao Preventivo"
-  $("btn-pv-retlink") && $("btn-pv-retlink").addEventListener("click", () => { const b = document.querySelector('.menu-item[data-pagina="retlink"]'); if (b) b.click(); const p = document.querySelector('.menu-item[data-pagina="preventivo"]'); if (p) p.classList.add("ativo"); });
-  $("rl-voltar").addEventListener("click", () => { const p = document.querySelector('.menu-item[data-pagina="preventivo"]'); if (p) p.click(); });
+  $("btn-pv-retlink") && $("btn-pv-retlink").addEventListener("click", () => { const b = document.querySelector('.menu-item[data-pagina="retlink"]'); if (b) b.click(); });
+  $("rl-voltar").addEventListener("click", () => { const p = document.querySelector('.menu-item[data-pagina="links"]'); if (p) p.click(); });
   ["rl-transp", "rl-motivo"].forEach((id) => $(id).addEventListener("change", desenhar));
   $("rl-busca").addEventListener("input", desenhar);
   $("rl-dias").addEventListener("change", carregar);

@@ -276,10 +276,11 @@
   }
   // página "Links das transportadoras" dentro do Preventivo (Brenda 30/11)
   const PV_K = "painel.pvLinks", pg = $("pagina-preventivo");
-  function modoLinks(on) { pg.classList.toggle("pv-links", on); $("btn-pv-links").textContent = on ? "← Voltar ao Preventivo" : "🔗 Links das transportadoras"; $("pv-tit").textContent = on ? "Preventivo · Links das transportadoras" : "Preventivo";
+  function modoLinks(on) { pg.classList.toggle("pv-links", on); $("pv-tit").textContent = on ? "Links das transportadoras" : "Preventivo";
     try { localStorage.setItem(PV_K, on ? "1" : "0"); } catch (_) {} if (on) { if (minimizado()) aplicaMin(); desenharHoje(); } }
-  $("btn-pv-links").addEventListener("click", () => modoLinks(!pg.classList.contains("pv-links")));
-  try { if (localStorage.getItem(PV_K) === "1") modoLinks(true); } catch (_) {}
+  // Brenda 28/12: aba própria no menu ("Links das transportadoras"); o botão do Preventivo leva para ela
+  window.__modoLinks = modoLinks;
+  $("btn-pv-links").addEventListener("click", () => { const b = document.querySelector('.menu-item[data-pagina="links"]'); if (b) b.click(); });
   // Hoje: para atualizar × atualizados, por link; segue TODOS os filtros do topo (transportadora, canal, micro status, busca…)
   let hojeAss = "";
   function desenharHoje() {

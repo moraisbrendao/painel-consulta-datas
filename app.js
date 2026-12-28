@@ -140,7 +140,7 @@
   // abas liberadas para o login (null = todas). Passo a passo é de todos; Logins segue a regra de administrador.
   let acessoPag = null;
   const LIVRES = ["ajuda", "logins", "linksrast"];
-  const podePag = (p) => !acessoPag || LIVRES.includes(p) || acessoPag.has(p) || (p === "at" && acessoPag.has("reposicao")) || (p === "a10" && acessoPag.has("preventivo")) || (p === "debitos" && acessoPag.has("reposicao")) || (p === "ctedup" && (acessoPag.has("reposicao") || acessoPag.has("preventivo") || acessoPag.has("gerencial"))) || (p === "retlink" && acessoPag.has("preventivo")) || (p === "anymkt" && (acessoPag.has("conferencia") || acessoPag.has("preventivo"))) || (p === "barrar" && acessoPag.has("alterar")) || (p === "ocorrencias" && (acessoPag.has("alterar") || acessoPag.has("preventivo")));   // AT nasceu dentro de Reposição: quem vê Reposição vê AT
+  const podePag = (p) => !acessoPag || LIVRES.includes(p) || acessoPag.has(p) || (p === "at" && acessoPag.has("reposicao")) || (p === "a10" && acessoPag.has("preventivo")) || (p === "debitos" && acessoPag.has("reposicao")) || (p === "ctedup" && (acessoPag.has("reposicao") || acessoPag.has("preventivo") || acessoPag.has("gerencial"))) || (p === "retlink" && acessoPag.has("preventivo")) || (p === "links" && acessoPag.has("preventivo")) || (p === "anymkt" && (acessoPag.has("conferencia") || acessoPag.has("preventivo"))) || (p === "barrar" && acessoPag.has("alterar")) || (p === "ocorrencias" && (acessoPag.has("alterar") || acessoPag.has("preventivo")));   // AT nasceu dentro de Reposição: quem vê Reposição vê AT
   const primeiraPag = () => { const b = [...document.querySelectorAll(".menu-lateral .menu-item")].find((x) => x.dataset.pagina && !x.classList.contains("sem-acesso") && x.dataset.pagina !== "logins" && getComputedStyle(x).display !== "none"); return b ? b.dataset.pagina : "ajuda"; };
   function aplicarAcesso() {
     document.querySelectorAll(".menu-lateral .menu-item[data-pagina]").forEach((b) => b.classList.toggle("sem-acesso", !podePag(b.dataset.pagina)));
@@ -4665,6 +4665,11 @@ ${extra}
   function abrirRespPrev() { const d = $("prev-resp"); d.open = true; setTimeout(() => d.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }
   $("btn-prev-resp").addEventListener("click", abrirRespPrev);
   function irPara(pag) {
+    // Brenda 28/12: Links das transportadoras virou aba própria no menu (por dentro continua usando a página do Preventivo em "modo links")
+    let menuK = pag;
+    if (pag === "links") { pag = "preventivo"; setTimeout(() => window.__modoLinks && window.__modoLinks(true), 0); }
+    else if (pag === "preventivo") setTimeout(() => window.__modoLinks && window.__modoLinks(false), 0);
+    else if (pag === "retlink") menuK = "links";
     // Brenda 14/12: Barrar entrega volta ao menu (robô só confere; ela faz no portal e no 360) → abre Severino só com a aba do Barrar
     const soBarrar = false;
     if (pag === "ocorrencias") { pag = "alterar"; try { localStorage.setItem("painel.ap", "oc"); } catch (_) {} setTimeout(() => { const b = document.querySelector('#ap-abas [data-ap="oc"]'); if (b) b.click(); }, 300); }   // Brenda 14/12: Ocorrências só dentro do Severino
@@ -4676,9 +4681,10 @@ ${extra}
     if (pag === "barrar") { pag = "alterar"; try { localStorage.setItem("painel.ap", "barrar"); } catch (_) {} setTimeout(() => { const b = document.querySelector('#ap-abas [data-ap="barrar"]'); if (b) b.click(); }, 300); }   // Barrar entrega agora fica dentro de Alterar pedidos   // Responsáveis agora fica dentro do Preventivo
     if (perfil !== "sac" && !podePag(pag)) { toast("Você não tem acesso a essa aba. Fale com a administradora do painel.", true); pag = primeiraPag(); }
     paginaAtual = pag;
-    try { localStorage.setItem("painel.pagina", soBarrar ? "barrar" : pag); } catch (_) {}
+    try { localStorage.setItem("painel.pagina", soBarrar ? "barrar" : menuK === "links" && pag === "preventivo" ? "links" : pag); } catch (_) {}
     $("topo-pagina").textContent = { gerencial: "Visão Gerencial", entregas: "Entregas e SLA", uf: "Atrasos por UF", canais: "Análise de canais", drop: "Dropshipping", a10: "Atrasos +10 dias", reclame: "Reclame Aqui", debitos: "Débitos", ctedup: "CT-e duplicado", retlink: "Retornos dos links", linksrast: "Links de rastreio", anymkt: "Entregue × Anymarket", integracoes: "Integrações", cobmassa: "Cobrança em massa", transp: "Transportadoras", divtp: "Transportadora divergente", alterar: "Severino", preventivo: "Preventivo", ocorrencias: "Ocorrências", responsaveis: "Responsáveis", reposicao: "Reposição", at: "Assistência Técnica", conferencia: "Conferência SSW", documentos: "Gerar XML", barrar: "Barrar entrega", retornos: "Cobrança do dia", ajuda: "Passo a passo", sac: "Consulta SAC", logins: "Logins" }[pag] || "";
-    document.querySelectorAll(".menu-item").forEach((x) => x.classList.toggle("ativo", x.dataset.pagina === (soBarrar ? "barrar" : pag)));
+    document.querySelectorAll(".menu-item").forEach((x) => x.classList.toggle("ativo", x.dataset.pagina === (soBarrar ? "barrar" : menuK === "links" ? "links" : pag)));
+    if (menuK === "links") $("topo-pagina").textContent = "Links das transportadoras";
     document.querySelectorAll("main.conteudo").forEach((m) => (m.hidden = m.id !== "pagina-" + pag));
     let repClaro = false; try { repClaro = localStorage.getItem("painel.rep.tema") === "claro"; } catch (_) {}
     document.body.classList.toggle("fundo-escuro", pag === "reposicao" && !repClaro);   // Reposição com fundo azul-escuro (pedido da Brenda); botão Preto/Branco troca
