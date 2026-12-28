@@ -22,6 +22,14 @@
   const du = (a, b) => { if (!a || !b) return null; let x = D(a), y = D(b), s = 1; if (x > y) { [x, y] = [y, x]; s = -1; } let n = 0; for (let d = new Date(x.getTime() + 864e5); d <= y; d = new Date(d.getTime() + 864e5)) if (util(d)) n++; return n * s; };
   const soma = (a, n) => { let d = D(a), k = 0; while (k < n) { d = new Date(d.getTime() + 864e5); if (util(d)) k++; } return iso(d); };
 
+  // Brenda 28/12: matriz = séries do CNPJ 0001 (4, 6, 7, 31, 94) → 5 dias CORRIDOS para expedir; filial → 6 dias úteis
+  const SERIES_MATRIZ = new Set([4, 6, 7, 31, 94]);
+  const ehMatriz = (nf) => SERIES_MATRIZ.has(parseInt(String(nf || "").split("-")[1], 10));
+  const somaCorr = (a, n) => iso(new Date(D(a).getTime() + n * 864e5));
+  // Brenda 28/12: saiu para entrega no interior (cidade que não é capital) → até 7 dias úteis
+  const CAPITAIS = { AC: "RIO BRANCO", AL: "MACEIO", AP: "MACAPA", AM: "MANAUS", BA: "SALVADOR", CE: "FORTALEZA", DF: "BRASILIA", ES: "VITORIA", GO: "GOIANIA", MA: "SAO LUIS", MT: "CUIABA", MS: "CAMPO GRANDE", MG: "BELO HORIZONTE",
+    PA: "BELEM", PB: "JOAO PESSOA", PR: "CURITIBA", PE: "RECIFE", PI: "TERESINA", RJ: "RIO DE JANEIRO", RN: "NATAL", RS: "PORTO ALEGRE", RO: "PORTO VELHO", RR: "BOA VISTA", SC: "FLORIANOPOLIS", SP: "SAO PAULO", SE: "ARACAJU", TO: "PALMAS" };
+  const ehInterior = (p) => { const uf = norm(p.uf), c = norm(p.cidade); return !!(uf && c && CAPITAIS[uf] && CAPITAIS[uf] !== c); };
   // ---------- etapa pelo micro status ----------
   const ETAPAS = [
     ["exp", "Faturado, aguardando expedição", 2], ["col", "Aguardando coleta / despachado", 1], ["tr", "Em trânsito", 0],
@@ -60,13 +68,16 @@
         const oc = OC.get(chNF(p.nf)) || null, pausa = oc && oc.desde ? Math.max(0, du(oc.desde, h)) : 0;
         const usados = exp ? Math.max(0, du(exp, h) - pausa) : 0;
         let faltam, como;
-        if (et === "exp") { faltam = 2 + prazoT; como = `2 d.u. para expedir + ${prazoT} d.u. da transportadora`; }
+        let base0 = h;
+        if (et === "exp") { if (ehMatriz(p.nf)) { base0 = somaCorr(h, 5); faltam = prazoT; como = `matriz: 5 dias corridos para expedir + ${prazoT} d.u. da transportadora`; }
+          else { faltam = 6 + prazoT; como = `filial: 6 d.u. para expedir + ${prazoT} d.u. da transportadora`; } }
         else if (et === "col") { faltam = 1 + prazoT; como = `1 d.u. para coletar + ${prazoT} d.u. da transportadora`; }
         else if (et === "tr") { const r = prazoT - usados; faltam = r > 0 ? r : 2; como = r > 0 ? `prazo ${prazoT} d.u. − ${usados} já usados${pausa ? ` (sem os ${pausa} d.u. da ocorrência)` : ""}` : `prazo da transportadora já estourado (${usados} de ${prazoT} d.u.): +2 d.u.`; }
         else if (et === "ins") { faltam = 3; como = "insucesso: 3 d.u. para nova tentativa"; }
         else if (et === "ag") { faltam = 3; como = "agendamento: 3 d.u."; }
-        else { faltam = 1; como = "saiu para entrega: 1 d.u."; }
-        const sug = soma(h, Math.max(1, faltam)), dif = prom ? du(prom, sug) : null;
+        else if (ehInterior(p)) { faltam = 7; como = "saiu para entrega no interior: até 7 d.u."; }
+        else { faltam = 1; como = "saiu para entrega (capital): 1 d.u."; }
+        const sug = soma(base0, Math.max(1, faltam)), dif = prom ? du(prom, sug) : null;
         const drop = norm(p.origem).includes("DROP"), desp = /^DESPACHADO/.test(norm(p.status_intelipost)), desde = exp || fat || cri, duDesp = desp && desde ? du(desde, h) : 0;
         const ds = DS.get(chNF(p.nf)) || null;
         return { p, pedido: p.pedido, nf: p.nf, transp: transpK(p.transportadora), uf: p.uf || "", cidade: p.cidade || "", micro: p.micro_status || p.status_intelipost || "", et,
@@ -94,10 +105,11 @@
   const lista = () => { const f = (CARDS.find((c) => c[0] === card) || CARDS[0])[2]; return L.filter(passa).filter(f).sort((a, b) => card === "crit" ? b.duDesp - a.duDesp : (b.dif ?? -99) - (a.dif ?? -99)); };
   const etNome = (k) => (ETAPAS.find((e) => e[0] === k) || [, k])[1];
 
-  function msgCrit(x) {
-    return `🚨 URGENTE · LOCALIZAR PEDIDO · ${x.transp}\n\nOlá, equipe ${x.transp}! Este pedido está como DESPACHADO há ${x.duDesp} dias úteis, sem nenhuma movimentação. Precisamos localizar a mercadoria:\n\n`
-      + `• NF: ${x.nf || "—"}\n• Pedido: ${x.promob || x.pedido}\n• Produto: ${x.prod || (x.sku ? "SKU " + x.sku : "não informado na base")}\n• Fornecedor: ${x.forn || "não informado"}\n• Volumes: ${x.vol || "não informado na base"}\n`
-      + `• Despachado em: ${br(x.desde) || "—"}\n• Destino: ${[x.cidade, x.uf].filter(Boolean).join(" / ") || "—"}\n\nPor favor, verifiquem onde está essa carga e nos retornem HOJE com a localização e a previsão de entrega. Obrigado!`;
+  const prodTxt = (x) => x.prod || (x.sku ? "SKU " + x.sku : "não informado na base");
+  function msgCrit(x) {   // Brenda 28/12: sem data de despacho; tom de pedido de ajuda
+    return `Olá, equipe ${x.transp}! 😊\n\nPrecisamos da sua ajuda para localizar este pedido, que está sem movimentação há bastante tempo:\n\n`
+      + `• NF: ${x.nf || "—"}\n• Pedido: ${x.promob || x.pedido}\n• Produto: ${prodTxt(x)}\n• Fornecedor: ${x.forn || "não informado"}\n• Volumes: ${x.vol || "não informado na base"}\n• Destino: ${[x.cidade, x.uf].filter(Boolean).join(" / ") || "—"}\n\n`
+      + `Vocês conseguem verificar onde está essa carga e nos retornar hoje com a localização e a previsão de entrega? Obrigado! 🙏`;
   }
 
   function desenhar() {
@@ -130,9 +142,9 @@
   $("sug-msg-tp").addEventListener("click", () => {
     const V = lista().filter((x) => x.crit); if (!V.length) return toast("Nenhum pedido crítico com esses filtros.", true);
     const G = new Map(); V.forEach((x) => G.set(x.transp, (G.get(x.transp) || []).concat(x)));
-    copiar([...G].map(([t, X]) => `🚨 URGENTE · LOCALIZAR PEDIDOS · ${t}\n\nOlá, equipe ${t}! Estes pedidos estão como DESPACHADOS há mais de 20 dias úteis, sem movimentação. Precisamos localizar as mercadorias:\n\n`
-      + X.map((x) => `• NF ${x.nf} · ${x.prod || (x.sku ? "SKU " + x.sku : "produto não informado")} · fornecedor ${x.forn || "—"} · ${x.vol ? x.vol + " volume(s)" : "volumes não informados"} · despachado em ${br(x.desde)} · ${[x.cidade, x.uf].filter(Boolean).join("/")}`).join("\n")
-      + `\n\nPor favor, nos retornem HOJE com a localização e a previsão de entrega de cada um. Obrigado!`).join("\n\n――――――――――\n\n"));
+    copiar([...G].map(([t, X]) => `Olá, equipe ${t}! 😊\n\nPrecisamos da sua ajuda para localizar ${X.length === 1 ? "este pedido, que está" : "estes pedidos, que estão"} sem movimentação há bastante tempo:\n\n`
+      + X.map((x) => `• NF ${x.nf} · pedido ${x.promob || x.pedido} · produto: ${prodTxt(x)} · fornecedor: ${x.forn || "—"} · volumes: ${x.vol || "não informado"} · destino: ${[x.cidade, x.uf].filter(Boolean).join("/")}`).join("\n")
+      + `\n\nVocês conseguem verificar onde está cada carga e nos retornar hoje com a localização e a previsão de entrega? Obrigado! 🙏`).join("\n\n――――――――――\n\n"));
   });
   $("sug-xl").addEventListener("click", () => {
     const V = lista();
