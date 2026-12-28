@@ -152,8 +152,13 @@
     if (!r.na_base) return "Fora da base";
     return r.nova_data < hoje ? "Atrasou após a nova data" : "No prazo";
   }
+  let kErro = "";
   async function carregarKpi() {
-    const r = await sb().rpc("link_kpis", { p_dias: +$("lkk-dias").value });
+    let r = await sb().rpc("link_kpis", { p_dias: +$("lkk-dias").value });
+    // Brenda 28/12: banco ocupado (timeout) não é "falta rodar SQL": tenta de novo e, se ainda falhar, com 7 dias
+    if (r.error && /timeout|canceling statement|fetch|network/i.test(r.error.message || "")) { r = await sb().rpc("link_kpis", { p_dias: +$("lkk-dias").value });
+      if (r.error && +$("lkk-dias").value > 7) { $("lkk-dias").value = "7"; r = await sb().rpc("link_kpis", { p_dias: 7 }); } }
+    kErro = r.error ? r.error.message || String(r.error) : "";
     if (r.error) { kOk = false; kd = null; } else { kOk = true; kd = r.data;
       // parte 112: acessos feitos por alguém logado no painel (Multimóveis) não contam como da transportadora
       try { const de = new Date(Date.now() - (+$("lkk-dias").value) * 864e5).toISOString();
@@ -186,7 +191,7 @@
   const lnk = (n, nome, tipo, cls) => (n ? `<a data-lkk="${esc(tipo)}" data-lkk-nome="${esc(nome)}"${cls ? ` class="${cls}"` : ""}>${fmt(n)}</a>` : "0");
   function desenharKpi() {
     if (!$("lkk")) return;
-    if (!kOk) { $("lkk-info").textContent = "Para ver os KPIs, rode a parte 86 no Supabase."; $("lkk-cards").innerHTML = $("lkk-linhas").innerHTML = $("lkk-mot").innerHTML = $("lkk-mot-cab").innerHTML = ""; return; }
+    if (!kOk) { $("lkk-info").textContent = /link_kpis|does not exist|schema cache|could not find/i.test(kErro) ? "Os KPIs dos links não estão instalados no Supabase: me avise que eu mando o SQL certo." : `Não consegui carregar os KPIs agora (${kErro || "erro"}). Atualize a página em instantes.`; $("lkk-cards").innerHTML = $("lkk-linhas").innerHTML = $("lkk-mot").innerHTML = $("lkk-mot-cab").innerHTML = ""; return; }
     if (!kd) return;
     const fT = transpTopo();   // filtro Transportadora do topo do Preventivo (Brenda 27/11): os números seguem a escolhida
     kLin = calcular().filter((x) => passaT(x.nome));
