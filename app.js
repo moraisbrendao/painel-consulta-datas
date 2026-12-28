@@ -4854,7 +4854,10 @@ ${extra}
   const dSemNova = (p) => { const n = p._t && p._t.nova_data; return !n || n < hojeISO(); };
   const D_CARD = { agir: (p) => p._atrasoG && dSemNova(p) && !["entregue", "repo", "ocorr"].includes(p._dd),
     extravio: (p) => ["extravio", "sinistro"].includes(p._dd), coleta: (p) => p._dd === "naocoletado",
-    repocorr: (p) => ["repo", "ocorr"].includes(p._dd), desm: (p) => !!dDesm(p), abertos: () => true };
+    repocorr: (p) => ["repo", "ocorr"].includes(p._dd),
+    // Brenda 28/12: só os atrasos que estão com a transportadora (mesma regra do scorecard: sem Despachado / Falha ao criar / Pré-lista / Criado)
+    atrtp: (p) => p._atrasoG && p._dd !== "entregue" && !/^(despachado|falha ao criar|criado|pr[eé][- ]?lista)/i.test(String(p.status_intelipost || "").trim()),
+    desm: (p) => !!dDesm(p), abertos: () => true };
   const D_ORDEM = ["sinistro", "extravio", "naocoletado", "falha", "repo", "ocorr", "parado", "semcte", "semexp", "atraso", "aguardando", "entregue", "prazo"];
   // filtros do topo (mesmo modelo da Visão Gerencial: várias opções em cada um)
   const D_CAMPOS = { canal: (p) => p.canal || "", uf: (p) => p.uf || "", transp: (p) => gProdK(p.transportadora) || "", serie: (p) => String(p.nf || "").split("-")[1]?.trim() || "",
