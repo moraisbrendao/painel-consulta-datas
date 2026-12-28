@@ -411,7 +411,7 @@
     const entAberto = new Set();
     function entBloco(x) {
       const p = esc(x.pedido);
-      if (!entAberto.has(x.pedido)) return `<div style="grid-column:1/-1"><button type="button" class="ent-btn" data-ent="${p}">✅ Esta NF já foi entregue</button></div>`;
+      if (!entAberto.has(x.pedido)) return `<div style="grid-column:1/-1"><button type="button" class="ent-btn" data-ent="${p}">✅ Esta NF já foi entregue? Clique aqui para atualizar</button></div>`;
       let nome = ""; try { nome = localStorage.getItem("link.entNome") || ""; } catch (_) {}
       return `<div class="ent-box" data-entbox="${p}"><b>NF ${esc(x.nf || "")} já entregue?</b>
         <label>Data da entrega <input type="date" class="ent-d" max="${hoje}" value="${hoje}"></label>
