@@ -128,11 +128,13 @@
   const lista = () => { const f = (CARDS.find((c) => c[0] === card) || CARDS[0])[2]; return L.filter(passa).filter(f).sort((a, b) => card === "crit" ? b.duDesp - a.duDesp : (b.dif ?? -99) - (a.dif ?? -99)); };
   const etNome = (k) => (ETAPAS.find((e) => e[0] === k) || [, k])[1];
 
+  // Brenda 28/12: já prevenir o "essa NF não está conosco" (pedir conferência física, romaneio e confirmação por escrito)
+  const CHECK = `Mesmo que a NF não apareça no sistema de vocês, pedimos que verifiquem:\n1. Fisicamente no piso/armazém (carga parada sem documentação, sem CT-e ou com etiqueta danificada), procurando pela NF e pelo produto;\n2. Nos romaneios/manifestos de coleta dos últimos dias;\n3. Com o parceiro de redespacho ou a unidade de destino, se houver.\n\nNa Intelipost o pedido consta como despachado para vocês. Se a carga realmente não estiver com vocês, por favor nos confirmem por escrito, com o romaneio ou comprovante de que não foi coletada.\n\n`;
   const prodTxt = (x) => x.prod || (x.sku ? "SKU " + x.sku : "não informado na base");
   function msgCrit(x) {   // Brenda 28/12: sem data de despacho e SEM fornecedor (não vai para a transportadora); tom de pedido de ajuda
     return `Olá, equipe ${x.transp}! 😊\n\nPrecisamos da sua ajuda para localizar este pedido, que está sem movimentação há bastante tempo:\n\n`
       + `• NF: ${x.nf || "—"}\n• Pedido: ${x.promob || x.pedido}\n• Produto: ${prodTxt(x)}${x.vol ? `\n• Volumes: ${x.vol}` : ""}\n• Destino: ${[x.cidade, x.uf].filter(Boolean).join(" / ") || "—"}\n\n`
-      + `Vocês conseguem verificar onde está essa carga e nos retornar hoje com a localização e a previsão de entrega? Obrigado! 🙏`;
+      + `${CHECK}Vocês conseguem nos retornar hoje com a localização e a previsão de entrega? Obrigado! 🙏`;
   }
 
   function desenhar() {
@@ -171,7 +173,7 @@
   $("sug-linhas").addEventListener("click", (e) => { const b = e.target.closest("[data-sug-msg]"); if (!b) return; const x = L.find((y) => y.pedido === b.dataset.sugMsg); if (x) copiar(msgCrit(x)); });
   const msgTp = (t, X) => `Olá, equipe ${t}! 😊\n\nPrecisamos da sua ajuda para localizar ${X.length === 1 ? "este pedido, que está" : `estes ${X.length} pedidos, que estão`} sem movimentação há bastante tempo:\n\n`
     + X.map((x) => `• NF ${x.nf} · pedido ${x.promob || x.pedido} · produto: ${prodTxt(x)}${x.vol ? ` · volumes: ${x.vol}` : ""} · destino: ${[x.cidade, x.uf].filter(Boolean).join("/")}`).join("\n")
-    + `\n\nVocês conseguem verificar onde está cada carga e nos retornar hoje com a localização e a previsão de entrega? ${X.length > 5 ? "Segue também a planilha com a lista. " : ""}Obrigado! 🙏`;
+    + `\n\n${CHECK.replace("a NF não apareça", X.length === 1 ? "a NF não apareça" : "as NFs não apareçam").replace("Se a carga realmente", X.length === 1 ? "Se a carga realmente" : "Se alguma carga realmente").replace("procurando pela NF e pelo produto", X.length === 1 ? "procurando pela NF e pelo produto" : "procurando pelas NFs e pelos produtos").replace("o pedido consta como despachado", X.length === 1 ? "o pedido consta como despachado" : "os pedidos constam como despachados")}Vocês conseguem nos retornar hoje com a localização e a previsão de entrega de cada um? ${X.length > 5 ? "Segue também a planilha com a lista. " : ""}Obrigado! 🙏`;
   const gruposCrit = () => { const G = new Map(); lista().filter((x) => x.crit).forEach((x) => G.set(x.transp, (G.get(x.transp) || []).concat(x))); return [...G].sort((a, b) => b[1].length - a[1].length); };
   const xlCrit = (X, nome) => {
     const rows = [["NF", "Pedido", "Produto", "Volumes", "Cidade", "UF", "Dias úteis em Despachado"]].concat(X.map((x) => [x.nf, x.promob || x.pedido, prodTxt(x), x.vol || "", x.cidade, x.uf, x.duDesp]));
