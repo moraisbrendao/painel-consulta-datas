@@ -185,7 +185,7 @@
   // Brenda 28/12 ("muito confusa"): 5 grupos em vez de 8 cards
   const GRUPO = { multi: ["semnf", "expedicao", "naobase", "cancelado"], tp: ["coleta", "transito"] };
   const noCard = (r, k) => { const s = X.get(r.id_ra).sit; return k === "abertos" ? s !== "finalizado" : k === "finalizado" ? s === "finalizado" : GRUPO[k] ? GRUPO[k].includes(s) : s === k; };
-  const chaveOrd = { data: (r) => r.data_start || "", id: (r) => r.id_ra, nf: (r) => r.nfo || "", mot: (r) => norm(r.motivo), resp: (r) => norm(r.verificar), transp: (r) => norm(X.get(r.id_ra).transp),
+  const chaveOrd = { tk: (r) => r.ticket || "", ped: (r) => X.get(r.id_ra).ped || "", data: (r) => r.data_start || "", id: (r) => r.id_ra, nf: (r) => r.nfo || "", mot: (r) => norm(r.motivo), resp: (r) => norm(r.verificar), transp: (r) => norm(X.get(r.id_ra).transp),
     nova: (r) => (X.get(r.id_ra).nv || {}).nf || "", prev: (r) => (X.get(r.id_ra).prev || {}).d || "9", sit: (r) => ORD_SIT[X.get(r.id_ra).sit] || 9 };
   function desenhar() {
     const F = R.filter((r) => passa(r));
@@ -198,20 +198,26 @@
       const sel = $("ra-mot").value;
       $("ra-motivos").innerHTML = C.size ? `<span class="sub">Por motivo:</span> ` + [...C].sort((a, b) => b[1] - a[1]).map(([m, n]) => `<button type="button" class="chip-mot${sel === m ? " ativo" : ""}" data-mot="${esc(m === "(sem motivo)" ? "" : m)}">${esc(m)} <b>${fmt(n)}</b></button>`).join("")
         + (sel ? ` <button type="button" class="chip-mot limpar" data-mot="">✕ todos os motivos</button>` : "") : ""; }
-    $("ra-nfin").textContent = fmt(F.filter((r) => noCard(r, "finalizado")).length);
+    { const nf = fmt(F.filter((r) => noCard(r, "finalizado")).length);   // Brenda 28/12: igual à planilha, sem cards; só alterna abertos × finalizados
+      document.querySelector(".ra-fins").innerHTML = card === "finalizado" ? `<a href="#" data-ra="abertos">← Voltar aos casos em aberto</a>` : `<a href="#" data-ra="finalizado">Ver casos finalizados (<span id="ra-nfin">${nf}</span>)</a>`; }
     $("ra-tit").textContent = `${card === "finalizado" ? "Finalizados" : document.querySelector(`#ra-cards [data-ra="${card}"] .kpi-rot`).textContent} (${fmt(L.length)})`;
     $("ra-vazio").hidden = L.length > 0;
     $("ra-linhas").innerHTML = L.map((r) => {
       const x = X.get(r.id_ra), [nome, cor] = SIT[x.sit] || ["—", "cinza"], b = x.b;
       const nfRast = (x.nv && x.nv.nf) || r.nfo || "";
       return `<tr data-id="${esc(r.id_ra)}">
-        <td><b>${esc(r.id_ra)}</b><div class="s">${br(r.data_start)}${r.ticket ? ` · <a href="https://appv2.360multi.com/tickets/${encodeURIComponent(r.ticket)}" target="_blank" rel="noopener noreferrer">ticket #${esc(r.ticket)} ↗</a>` : ""}</div></td>
-        <td><b>${esc(r.motivo || "—")}</b></td>
-        <td><b>${esc((x.nv && x.nv.nf) || r.nfo || "—")}</b><div class="s">${x.nv && x.nv.nf !== r.nfo ? `nova NF · original ${esc(r.nfo || "—")}` : x.sit === "semnf" ? "nova NF ainda não emitida" : x.ped ? "pedido " + esc(x.ped) : ""}</div></td>
-        <td><span class="chip ${cor}">${nome}</span><div class="s">${x.prev ? "previsão " + br(x.prev.d) : ""}${x.det ? (x.prev ? " · " : "") + esc(x.det) : ""}</div></td>
-        <td>${esc(x.transp)}</td>
+        <td>${br(r.data_start)}</td>
+        <td>${r.ticket ? `<a href="https://appv2.360multi.com/tickets/${encodeURIComponent(r.ticket)}" target="_blank" rel="noopener noreferrer">${esc(r.ticket)}</a>` : ""}</td>
+        <td>${esc(r.nfo || "")}</td>
+        <td><b>${esc(r.id_ra)}</b></td>
+        <td>${esc(r.motivo || "")}</td>
+        <td>${esc(x.ped || "")}</td>
         <td><input class="ra-in" data-campo="verificar" value="${esc(r.verificar || "")}" list="ra-resp-lista" placeholder="quem cuida"></td>
+        <td>${x.nv ? esc(x.nv.nf) : ""}</td>
+        <td>${x.prev ? br(x.prev.d) : ""}</td>
         <td class="col-obs"><input class="ra-in" data-campo="observacao" value="${esc(r.observacao || "")}" placeholder="O que foi feito…" maxlength="1000"><div class="s ra-quem">${r.atualizado_por ? esc(r.atualizado_por.split("@")[0]) + " · " + new Date(r.atualizado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : ""}</div></td>
+        <td>${esc(x.transp)}</td>
+        <td class="ra-rast">${x.sit === "entregue" ? `<span class="chip verde">✅ Entregue</span><div class="s">${esc(x.det || "")}</div>` : x.sit === "finalizado" ? '<span class="chip">Finalizado</span>' : `<span class="chip ${cor}">${nome}</span>${x.det ? `<div class="s">${esc(x.det)}</div>` : ""}`}</td>
         <td class="col-rast">${nfRast ? `<button class="btn mini contorno" data-rast="${esc(nfRast)}" data-transp="${esc(x.transp)}" data-pedido="${esc(x.ped)}">Rastreio</button>` : ""}${b && /^https?:\/\//i.test(b.link_rastreio || "") ? `<a class="btn mini contorno" href="${esc(b.link_rastreio)}" target="_blank" rel="noopener noreferrer">Intelipost</a>` : ""}
           <button class="btn mini ${r.finalizado ? "contorno" : "verde"}" data-fim="${r.finalizado ? "0" : "1"}" title="${r.finalizado ? "Reabrir o caso" : "Marcar o caso como finalizado"}">${r.finalizado ? "↺ Reabrir" : "✓ Finalizar"}</button></td>
       </tr>`;
