@@ -142,6 +142,13 @@
     const V = lista(), crit = card === "crit";
     $("sug-tit").textContent = `${(CARDS.find((c) => c[0] === card) || CARDS[0])[1]} (${fmt(V.length)})`;
     $("sug-crit-aviso").hidden = !crit;
+    $("sug-tps").hidden = !crit;
+    if (crit) { const G = gruposCrit();
+      $("sug-tps").innerHTML = `<h3>📣 Cobrança em massa por transportadora</h3><div class="tabela-wrap"><table class="tabela-pedidos sug-tps-tab"><thead><tr><th>Transportadora</th><th class="num">Pedidos</th><th class="num">Mais antigo (d.u.)</th><th>Cobrar</th></tr></thead><tbody>`
+        + G.map(([t, X]) => `<tr><td><b>${esc(t)}</b></td><td class="num">${fmt(X.length)}</td><td class="num">${Math.max(...X.map((x) => x.duDesp))}</td>
+          <td><button class="btn mini" data-tp-msg="${esc(t)}">⧉ Mensagem</button> <button class="btn mini contorno" data-tp-xl="${esc(t)}">⬇ Planilha</button></td></tr>`).join("")
+        + `</tbody><tfoot><tr><td><b>Total</b></td><td class="num"><b>${fmt(G.reduce((a, [, X]) => a + X.length, 0))}</b></td><td></td><td><button class="btn mini contorno" data-tp-xl-todos="1">⬇ Planilha com todas</button></td></tr></tfoot></table></div>
+        <h3>Pedidos</h3>`; }
     $("sug-head").innerHTML = crit
       ? `<tr><th>NF / pedido</th><th>Transportadora</th><th>Despachado desde</th><th class="num">Dias úteis</th><th>Produto</th><th>Fornecedor</th><th class="num">Volumes</th><th>Destino</th><th></th></tr>`
       : `<tr><th>NF / pedido</th><th>Transportadora</th><th>Etapa (micro status)</th><th>Criação</th><th>Faturamento</th><th>Expedição</th><th>Prometido</th><th class="num" title="Prazo da transportadora em dias úteis (Intelipost; sem ele, expedição → prometido)">Prazo TP</th><th>Como calculei</th><th>Nova data sugerida</th><th class="num" title="Dias úteis da sugestão em relação ao prometido">vs prometido</th></tr>`;
@@ -162,12 +169,22 @@
   ["sug-transp", "sug-etapa"].forEach((id) => $(id).addEventListener("change", desenhar));
   let esp; $("sug-busca").addEventListener("input", () => { clearTimeout(esp); esp = setTimeout(desenhar, 200); });
   $("sug-linhas").addEventListener("click", (e) => { const b = e.target.closest("[data-sug-msg]"); if (!b) return; const x = L.find((y) => y.pedido === b.dataset.sugMsg); if (x) copiar(msgCrit(x)); });
-  $("sug-msg-tp").addEventListener("click", () => {
-    const V = lista().filter((x) => x.crit); if (!V.length) return toast("Nenhum pedido crítico com esses filtros.", true);
-    const G = new Map(); V.forEach((x) => G.set(x.transp, (G.get(x.transp) || []).concat(x)));
-    copiar([...G].map(([t, X]) => `Olá, equipe ${t}! 😊\n\nPrecisamos da sua ajuda para localizar ${X.length === 1 ? "este pedido, que está" : "estes pedidos, que estão"} sem movimentação há bastante tempo:\n\n`
-      + X.map((x) => `• NF ${x.nf} · pedido ${x.promob || x.pedido} · produto: ${prodTxt(x)} · fornecedor: ${x.forn || "—"} · volumes: ${x.vol || "não informado"} · destino: ${[x.cidade, x.uf].filter(Boolean).join("/")}`).join("\n")
-      + `\n\nVocês conseguem verificar onde está cada carga e nos retornar hoje com a localização e a previsão de entrega? Obrigado! 🙏`).join("\n\n――――――――――\n\n"));
+  const msgTp = (t, X) => `Olá, equipe ${t}! 😊\n\nPrecisamos da sua ajuda para localizar ${X.length === 1 ? "este pedido, que está" : `estes ${X.length} pedidos, que estão`} sem movimentação há bastante tempo:\n\n`
+    + X.map((x) => `• NF ${x.nf} · pedido ${x.promob || x.pedido} · produto: ${prodTxt(x)} · fornecedor: ${x.forn || "—"} · volumes: ${x.vol || "não informado"} · destino: ${[x.cidade, x.uf].filter(Boolean).join("/")}`).join("\n")
+    + `\n\nVocês conseguem verificar onde está cada carga e nos retornar hoje com a localização e a previsão de entrega? ${X.length > 5 ? "Segue também a planilha com a lista. " : ""}Obrigado! 🙏`;
+  const gruposCrit = () => { const G = new Map(); lista().filter((x) => x.crit).forEach((x) => G.set(x.transp, (G.get(x.transp) || []).concat(x))); return [...G].sort((a, b) => b[1].length - a[1].length); };
+  const xlCrit = (X, nome) => {
+    const rows = [["NF", "Pedido", "Produto", "Fornecedor", "Volumes", "Cidade", "UF", "Dias úteis em Despachado"]].concat(X.map((x) => [x.nf, x.promob || x.pedido, prodTxt(x), x.forn, x.vol || "", x.cidade, x.uf, x.duDesp]));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "Localizar pedidos");
+    XLSX.writeFile(wb, `Localizar pedidos ${nome} ${hojeISO().split("-").reverse().join("-")}.xlsx`.replace(/[\\/:*?"<>|]/g, "-"));
+  };
+  $("sug-msg-tp").addEventListener("click", () => { const G = gruposCrit(); if (!G.length) return toast("Nenhum pedido crítico com esses filtros.", true); copiar(G.map(([t, X]) => msgTp(t, X)).join("\n\n――――――――――\n\n")); });
+  // Brenda 28/12: cobrança em massa, uma linha por transportadora (mensagem + planilha só dela)
+  $("sug-tps").addEventListener("click", (e) => {
+    const m = e.target.closest("[data-tp-msg]"), x = e.target.closest("[data-tp-xl]"), G = gruposCrit();
+    if (m) { const g = G.find(([t]) => t === m.dataset.tpMsg); if (g) copiar(msgTp(g[0], g[1])); }
+    if (x) { const g = G.find(([t]) => t === x.dataset.tpXl); if (g) xlCrit(g[1], g[0]); }
+    if (e.target.closest("[data-tp-xl-todos]")) xlCrit(G.flatMap(([t, X]) => X), "todas as transportadoras");
   });
   $("sug-xl").addEventListener("click", () => {
     const V = lista();

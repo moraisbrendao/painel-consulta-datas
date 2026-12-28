@@ -2389,3 +2389,4 @@ tr.lkp-ruim td { background: #fff1f1; }
 tr.sug-oc { background: #faf5ff; }
 #sug-cards .kpi.critico { animation: pisca-sug 1.4s ease-in-out infinite; }
 @keyframes pisca-sug { 50% { box-shadow: 0 0 0 5px rgba(239,68,68,.28); } }
+#sug-tps { margin: 6px 0 14px; } #sug-tps h3 { margin: 8px 0 6px; } .sug-tps-tab { max-width: 720px; }
