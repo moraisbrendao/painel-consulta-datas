@@ -1392,10 +1392,11 @@ async function sswUm(l) {
 if (MODO === "diag-raj1") {   // NF (hash do número em TRANSP) no rastreio da Rajlog (migmaone): só status, datas e nomes dos eventos; nada de recebedor/endereço
   const { createHash } = await import("node:crypto"); await entrarSupabase();
   const alvo = process.env.TRANSP || "", hh = (t) => createHash("sha256").update(String(t || "")).digest("hex").slice(0, 16), nn = (t) => String(t || "").split("-")[0].trim().replace(/^0+(?=\d)/, "");
-  let nf = null; for (let ult = ""; !nf; ) { const B = await chamar(`base_pedidos?select=pedido,nf&order=pedido&limit=1000${ult ? "&pedido=gt." + encodeURIComponent(ult) : ""}`).catch(() => []);
+  log("procurando a NF na conferência SSW…");
+  let nf = null; for (let ult = ""; !nf; ) { const B = await chamar(`conferencia_ssw?select=pedido,nf&order=pedido&limit=1000${ult ? "&pedido=gt." + encodeURIComponent(ult) : ""}`).catch((e) => { log("erro leitura:", String(e.message || e).slice(0, 120)); return []; });
     const x = B.find((b) => hh(nn(b.nf)) === alvo); if (x) nf = x.nf; if (B.length < 1000) break; ult = B[B.length - 1].pedido; }
   if (!nf) { log("NF não achada na base"); } else {
-    const pg = await rajlogLogin(); log("login Rajlog:", pg ? "ok" : "falhou");
+    log("NF achada; entrando na Rajlog…"); const pg = await Promise.race([rajlogLogin(), new Promise((ok) => setTimeout(() => ok(null), 120000))]); log("login Rajlog:", pg ? "ok" : "falhou/demorou");
     if (pg) {
       const num = nn(nf), ser = String(nf).split("-")[1] || "";
       const r = await pg.evaluate(async ([emp, q]) => {
