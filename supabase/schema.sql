@@ -6090,3 +6090,37 @@ begin
   return jsonb_build_object('nome', l.nome, 'hoje', hoje, 'itens', r, 'retornados', ret);
 end $$;
 notify pgrst, 'reload schema';
+-- PARTE 139) Link das transportadoras (Brenda 28/12): botão "Esta NF já foi entregue". Rode DEPOIS da parte 138.
+-- Fica registrado quem da transportadora informou (nome digitado), a data da entrega, a hora do aviso e o link usado.
+alter table public.link_ocultos add column if not exists pedido text;
+alter table public.link_ocultos add column if not exists link_id bigint;
+alter table public.link_ocultos add column if not exists transportadora text;
+alter table public.link_ocultos add column if not exists informante text;
+alter table public.link_ocultos add column if not exists data_entrega date;
+alter table public.link_ocultos add column if not exists origem text not null default 'painel';
+
+create or replace function public.link_informar_entregue(p_token text, p_pedido text, p_data date, p_nome text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare l public.transp_links; b public.base_pedidos; hoje date := (now() at time zone 'America/Sao_Paulo')::date; nm text := left(trim(coalesce(p_nome, '')), 80);
+begin
+  l := public._link_de(p_token);
+  if length(nm) < 3 then raise exception 'Informe o seu nome.'; end if;
+  if p_data is null or p_data > hoje or p_data < hoje - 180 then raise exception 'Data da entrega inválida.'; end if;
+  select * into b from public.base_pedidos where pedido = p_pedido and transportadora = any (l.transportadoras) limit 1;
+  if not found then raise exception 'Este pedido não está na lista desta transportadora.'; end if;
+  insert into public.link_ocultos (k, nf, motivo, por, pedido, link_id, transportadora, informante, data_entrega, origem, em)
+  values (public.chave_nf(b.nf), b.nf, 'Transportadora informou ENTREGUE em ' || to_char(p_data, 'DD/MM/YYYY'), nm || ' (' || l.nome || ')',
+          b.pedido, l.id, b.transportadora, nm, p_data, 'transportadora', now())
+  on conflict (k) do update set motivo = excluded.motivo, por = excluded.por, pedido = excluded.pedido, link_id = excluded.link_id, transportadora = excluded.transportadora,
+    informante = excluded.informante, data_entrega = excluded.data_entrega, origem = excluded.origem, em = now();
+  insert into public.link_respostas (link_id, nome, pedido, nf, transportadora, prometido, motivo, obs)
+  values (l.id, l.nome, b.pedido, b.nf, b.transportadora, coalesce(b.prev_original, b.prev_atual), 'Entregue (informado pela transportadora)',
+          'Entregue em ' || to_char(p_data, 'DD/MM/YYYY') || ' · informado por ' || nm);
+  insert into public.tratativas (pedido, observacao, atualizado_por)
+  values (b.pedido, 'Transportadora informou ENTREGUE em ' || to_char(p_data, 'DD/MM/YYYY') || ' (por ' || nm || ', pelo link, ' || to_char(now() at time zone 'America/Sao_Paulo', 'DD/MM HH24:MI') || ')', 'link: ' || l.nome)
+  on conflict (pedido) do update set observacao = excluded.observacao, atualizado_por = excluded.atualizado_por, atualizado_em = now();
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.link_informar_entregue(text, text, date, text) from public;
+grant execute on function public.link_informar_entregue(text, text, date, text) to anon, authenticated;
+notify pgrst, 'reload schema';

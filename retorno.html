@@ -105,6 +105,11 @@
     .alerta.oc .oci { white-space: normal; margin-top: 8px; }
     .ocn { margin-top: 8px; font-size: 13px; white-space: normal; }
     .acao .ocn .btn-cont { font-size: 12px; padding: 6px 10px; }
+    /* parte 139 (Brenda 28/12): a transportadora informa que a NF já foi entregue (fica salvo quem informou) */
+    .ent-btn { margin-top: 6px; font-size: 12px; padding: 5px 9px; border: 1px solid #16a34a; color: #166534; background: #f0fdf4; border-radius: 8px; cursor: pointer; }
+    .ent-box { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #f0fdf4; border: 1px solid #86efac; border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+    .ent-box input { padding: 5px 7px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; }
+    .ent-box .ent-ok { background: #16a34a; color: #fff; border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-weight: 600; }
     .ocn-form { background: #f5f0ff; border: 1px solid #d6c0f3; border-radius: 8px; padding: 8px 10px; margin-top: 6px; }
     .ocn-form select { font: inherit; padding: 6px; border-radius: 6px; border: 1px solid #cfd6e2; margin: 4px 6px 4px 0; max-width: 100%; }
     .ocn-st { display: inline-block; border-radius: 8px; padding: 6px 10px; background: #eef4ff; color: #14284b; }
@@ -312,7 +317,7 @@
             <input class="obs" maxlength="300" placeholder="Observação (opcional)" value="${esc(ra.obs || "")}">
           </div>
           <div class="acao"><div class="st">${fs ? `<span class="ok">✓ salvo às ${fs}</span>` : x.sd_motivo ? `${chip}<div class="ok">✓ motivo salvo${x.sd_em ? " em " + br(String(x.sd_em).slice(0, 10)) : ""}, sem nova data</div>` : (chip || `<span class="s">preencha o motivo (e a data, se já tiver)</span>`)}</div><div class="err"></div>${x.oc_msg ? "" : ocnBloco(x)}</div>
-          ${alertasPed(x)}
+          ${entBloco(x)}${alertasPed(x)}
         </div>`;
       }).join("") || (modoRet ? `<div class="aviso">${q ? "Nenhum pedido com essa busca." : "Vocês ainda não responderam nenhum pedido por este link nos últimos 30 dias."}</div>` : pend ? `<div class="aviso">Nenhum pedido com essa busca.</div>` : `<div class="aviso">✓ Nenhum pedido pendente agora. A lista se atualiza sozinha: volte amanhã ou quando quiser.</div>`);
       barraMassa();
@@ -402,6 +407,18 @@
       return c.tipo === "datas" ? `Vocês já informaram <b>${n} datas diferentes</b> para este pedido${a ? ` e ele está com <b>${dd(a)} de atraso</b>` : ""}.`
         : c.tipo === "atraso20" ? `O pedido já tem ocorrência ou reposição em andamento, mas está com <b>${dd(a)} de atraso</b>.`
         : `Ainda não foram informadas 3 datas (${n ? `vocês informaram ${n === 1 ? "1 data" : n + " datas"}` : "nenhuma data informada"}), mas o pedido já está com <b>${dd(a)} de atraso</b>.`; };
+    // parte 139: "✅ Já foi entregue" → data da entrega + nome de quem está informando (fica registrado com data e hora)
+    const entAberto = new Set();
+    function entBloco(x) {
+      const p = esc(x.pedido);
+      if (!entAberto.has(x.pedido)) return `<div style="grid-column:1/-1"><button type="button" class="ent-btn" data-ent="${p}">✅ Esta NF já foi entregue</button></div>`;
+      let nome = ""; try { nome = localStorage.getItem("link.entNome") || ""; } catch (_) {}
+      return `<div class="ent-box" data-entbox="${p}"><b>NF ${esc(x.nf || "")} já entregue?</b>
+        <label>Data da entrega <input type="date" class="ent-d" max="${hoje}" value="${hoje}"></label>
+        <label>Seu nome <input type="text" class="ent-n" maxlength="80" placeholder="Nome de quem está informando" value="${esc(nome)}"></label>
+        <button type="button" class="ent-ok" data-entok="${p}">Confirmar entrega</button> <button type="button" class="link" data-entx="${p}">cancelar</button>
+        <span class="s" style="width:100%">Ao confirmar, a NF sai desta lista e fica registrado na Multimóveis quem informou, a data da entrega e a hora do aviso.</span></div>`;
+    }
     function alertasPed(x) {
       return `${crit.has(x.pedido) ? `<div class="alerta crit">🚨 <b>PEDIDO CRÍTICO</b> · ${critTxt(crit.get(x.pedido))} Este cliente já está esperando há muito tempo: por favor, cuidem deste pedido com todo carinho e informem uma data que vocês consigam cumprir. 🙏</div>` : ""}${x.barrar ? `<div class="alerta barrar">⛔ Pedido em BARRAR ENTREGA pela Multimóveis: não sair para entrega, segure a mercadoria e confirme o barrar no portal.<div style="font-weight:400;font-size:13px;margin-top:2px">O pedido sairá da tela na próxima atualização dessa página após a confirmação no portal do transportador.</div>${brBloco(x)}</div>` : ""}
           ${x.oc_msg && x.oc_lado !== "transp" ? `<div class="alerta oc"><b class="oc-tit">💬 RETORNO OCORRÊNCIA</b><b>Última mensagem da Multimóveis${x.oc_em ? " (" + br(x.oc_em) + ")" : ""}${x.oc_motivo ? " · " + esc(x.oc_motivo) : ""}: aguardando vocês</b>${esc(x.oc_msg)}${ocBotao(x)}</div>` : ""}
@@ -439,6 +456,21 @@
     }
     function hmOc(t) { try { return new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (_) { return ""; } }
     $("lista").addEventListener("click", async (e) => {
+      const eb = e.target.closest("[data-ent]"); if (eb) { entAberto.add(eb.dataset.ent); return desenhar(); }
+      const ex = e.target.closest("[data-entx]"); if (ex) { entAberto.delete(ex.dataset.entx); return desenhar(); }
+      const eo = e.target.closest("[data-entok]"); if (eo) {
+        const p = eo.dataset.entok, box = eo.closest("[data-entbox]"), d = box.querySelector(".ent-d").value, n = box.querySelector(".ent-n").value.trim();
+        if (!d || d > hoje) return alert("Informe a data da entrega (hoje ou antes).");
+        if (n.length < 3) return alert("Informe o seu nome: ele fica registrado como quem avisou a entrega.");
+        const x = itens.find((y) => y.pedido === p) || {};
+        if (!confirm(`Confirma que a NF ${x.nf || ""} foi ENTREGUE em ${d.split("-").reverse().join("/")}?\n\nInformado por: ${n}`)) return;
+        try { localStorage.setItem("link.entNome", n); } catch (_) {}
+        eo.disabled = true; eo.textContent = "Enviando…";
+        try { await rpc("link_informar_entregue", { p_token: token, p_pedido: p, p_data: d, p_nome: n });
+          entAberto.delete(p); itens = itens.filter((y) => y.pedido !== p); desenhar(); alert(`✓ NF ${x.nf || ""} registrada como entregue. Obrigado!`);
+        } catch (err) { eo.disabled = false; eo.textContent = "Confirmar entrega"; alert("Não consegui registrar: " + (err.message || err)); }
+        return;
+      }
       const bl = e.target.closest("[data-brl]"); if (bl) {
         const p = bl.dataset.brl;
         if (!confirm("Confirma que a mercadoria deste pedido está SEGURADA e não vai sair para entrega?\n\nNosso robô vai registrar o BARRAR no portal do transportador.")) return;

@@ -98,6 +98,18 @@
 
   const copiar = (txt) => (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast("Copiado."), () => toast("Selecione e copie com Ctrl+C.", true));
   $("lk-gerar").addEventListener("click", () => gerar($("lk-transp").value));
+  // parte 139 (Brenda 28/12): registro de quem informou "já foi entregue" (transportadora pelo link ou Logística pelo 🙈)
+  $("lk-ocultos-xl").addEventListener("click", async () => {
+    const { data, error } = await sb().from("link_ocultos").select("*").order("em", { ascending: false }).limit(5000);
+    if (error) return toast(/link_ocultos|does not exist|schema cache|column/i.test(error.message || "") ? "Rode as partes 138 e 139 no Supabase primeiro." : "Não consegui: " + error.message, true);
+    if (!data.length) return toast("Nenhuma NF tirada do link ainda.");
+    const dh = (v) => (v ? new Date(v).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "");
+    const aoa = [["NF", "Pedido", "Transportadora", "Quem informou", "Origem", "Data da entrega informada", "Informado em", "Motivo"]]
+      .concat(data.map((r) => [r.nf, r.pedido || "", r.transportadora || "", r.informante || r.por || "", r.origem === "transportadora" ? "Transportadora (link)" : "Logística (painel)",
+        r.data_entrega ? r.data_entrega.split("-").reverse().join("/") : "", dh(r.em), r.motivo || ""]));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), "Entregues informados");
+    XLSX.writeFile(wb, `link_entregues_informados_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  });
   // parte 138 (Brenda 28/12): tirar NFs do link à mão (ex.: já entregues). Para voltar, digite a NF de novo com "voltar" na frente.
   $("lk-ocultar").addEventListener("click", async () => {
     const t = prompt("NF(s) para TIRAR do link (NF-série, várias separadas por espaço ou vírgula).\nPara VOLTAR uma NF ao link, escreva: voltar 12345-34", "");
