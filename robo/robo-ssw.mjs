@@ -1389,6 +1389,32 @@ async function sswUm(l) {
     const rd = await chamar(`base_pedidos?select=transportadora,rd:extra->>redespacho&pedido=eq.${encodeURIComponent(l.pedido)}`).catch(() => []);
     log("base: transportadora", rd[0] && rd[0].transportadora, "· redespacho", rd[0] && rd[0].rd);
 }
+if (MODO === "diag-raj1") {   // NF (hash do número em TRANSP) no rastreio da Rajlog (migmaone): só status, datas e nomes dos eventos; nada de recebedor/endereço
+  const { createHash } = await import("node:crypto"); await entrarSupabase();
+  const alvo = process.env.TRANSP || "", hh = (t) => createHash("sha256").update(String(t || "")).digest("hex").slice(0, 16), nn = (t) => String(t || "").split("-")[0].trim().replace(/^0+(?=\d)/, "");
+  let nf = null; for (let ult = ""; !nf; ) { const B = await chamar(`base_pedidos?select=pedido,nf&order=pedido&limit=1000${ult ? "&pedido=gt." + encodeURIComponent(ult) : ""}`).catch(() => []);
+    const x = B.find((b) => hh(nn(b.nf)) === alvo); if (x) nf = x.nf; if (B.length < 1000) break; ult = B[B.length - 1].pedido; }
+  if (!nf) { log("NF não achada na base"); } else {
+    const pg = await rajlogLogin(); log("login Rajlog:", pg ? "ok" : "falhou");
+    if (pg) {
+      const num = nn(nf), ser = String(nf).split("-")[1] || "";
+      const r = await pg.evaluate(async ([emp, q]) => {
+        const a = await (await fetch(`/api/tower/deliveries/lookup?empresa=${encodeURIComponent(emp)}&q=${encodeURIComponent(q)}`)).json().catch(() => null);
+        const lista = Array.isArray(a) ? a : a && (a.items || a.results || a.deliveries || (a.delivery ? [a.delivery] : a.id ? [a] : [])) || [];
+        const out = [];
+        for (const x of lista.slice(0, 5)) { const id = x.id || x.key; const d = id ? await (await fetch(`/api/tower/deliveries/${encodeURIComponent(id)}?empresa=${encodeURIComponent(emp)}`)).json().catch(() => null) : null;
+          const dv = (d && d.delivery) || {}, ev = (d && (d.events || d.history || d.timeline || dv.events || dv.history || dv.timeline)) || [];
+          out.push({ serie: x.invoiceSeries, statusLista: x.status, status: dv.status, criado: dv.createdAt, coleta: dv.collectedAt || dv.pickedUpAt, previsao: dv.estimatedAt || dv.expectedAt || dv.deadline || dv.dueDate, entregue: dv.deliveredAt,
+            ocorrencia: dv.occurrence && (dv.occurrence.description || dv.occurrence.name || dv.occurrence), chavesDv: Object.keys(dv).join(","), chavesD: d ? Object.keys(d).join(",") : "",
+            eventos: (Array.isArray(ev) ? ev : []).slice(-15).map((e) => [e.date || e.createdAt || e.at || e.timestamp, e.status || e.description || e.name || e.type].join(" · ")) }); }
+        return { n: lista.length, out };
+      }, [rajEmp, num]).catch((e) => ({ erro: String(e.message).slice(0, 120) }));
+      if (r.erro) log("erro:", r.erro); else { log("série na base:", ser, "· resultados no lookup:", r.n);
+        for (const o of r.out) { log(`série ${o.serie} · status ${o.status || o.statusLista} · criado ${o.criado} · coleta ${o.coleta} · previsão ${o.previsao} · entregue ${o.entregue} · ocorrência ${typeof o.ocorrencia === "string" ? o.ocorrencia : JSON.stringify(o.ocorrencia || null)}`);
+          log("  campos delivery:", o.chavesDv, "· campos resposta:", o.chavesD); o.eventos.forEach((e) => log("  evento:", e)); } }
+      await rajlogFechar();
+    } }
+}
 if (MODO === "diag-um") {   // (sswUm abaixo)   // um pedido, achado pelo hash (o número não vai para o código nem para o log)
   const { createHash } = await import("node:crypto"); await entrarSupabase(); await carregarSenhasDB();
   const alvo = process.env.ALVO_HASH || (/^[0-9a-f]{16}$/.test(process.env.TRANSP || "") ? process.env.TRANSP : "06c17d56f26512c0"); let l = null;
