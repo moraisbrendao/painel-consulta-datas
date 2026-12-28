@@ -174,10 +174,10 @@
     $("ra-mot-lista").innerHTML = [...new Set(R.map((r) => r.motivo).filter(Boolean))].map((x) => `<option value="${esc(x)}">`).join("");
     $("ra-resp-lista").innerHTML = [...new Set(R.map((r) => r.verificar).filter(Boolean))].map((x) => `<option value="${esc(x)}">`).join("");
   }
-  const passa = (r) => {
+  const passa = (r, semMot) => {
     const x = X.get(r.id_ra), q = norm($("ra-busca").value);
     if ($("ra-resp").value && r.verificar !== $("ra-resp").value) return false;
-    if ($("ra-mot").value && r.motivo !== $("ra-mot").value) return false;
+    if (!semMot && $("ra-mot").value && r.motivo !== $("ra-mot").value) return false;
     if ($("ra-transp").value && x.transp !== $("ra-transp").value) return false;
     if (q && ![r.id_ra, r.nfo, r.ticket, r.pedido, x.ped, x.nv && x.nv.nf].some((v) => norm(v).includes(q))) return false;
     return true;
@@ -188,11 +188,16 @@
   const chaveOrd = { data: (r) => r.data_start || "", id: (r) => r.id_ra, nf: (r) => r.nfo || "", mot: (r) => norm(r.motivo), resp: (r) => norm(r.verificar), transp: (r) => norm(X.get(r.id_ra).transp),
     nova: (r) => (X.get(r.id_ra).nv || {}).nf || "", prev: (r) => (X.get(r.id_ra).prev || {}).d || "9", sit: (r) => ORD_SIT[X.get(r.id_ra).sit] || 9 };
   function desenhar() {
-    const F = R.filter(passa);
+    const F = R.filter((r) => passa(r));
     document.querySelectorAll("#ra-cards [data-ra]").forEach((b) => { b.querySelector(".kpi-num").textContent = fmt(F.filter((r) => noCard(r, b.dataset.ra)).length); b.classList.toggle("ativo", b.dataset.ra === card); });
     const ab = R.filter((r) => X.get(r.id_ra).sit === "atrasado").length; $("menu-ra").hidden = !ab; $("menu-ra").textContent = ab;
     const L = F.filter((r) => noCard(r, card)).sort((a, z) => { const f = chaveOrd[ordem.k] || chaveOrd.data, va = f(a), vz = f(z); return (va < vz ? -1 : va > vz ? 1 : 0) * ordem.dir; });
     document.querySelectorAll(".ra-tabela th[data-o]").forEach((th) => { th.classList.toggle("ord", th.dataset.o === ordem.k); th.dataset.dir = th.dataset.o === ordem.k ? (ordem.dir > 0 ? "▲" : "▼") : ""; });
+    // Brenda 28/12: resumo por motivo (atraso, cancelamento, coleta…) do card atual; clicar filtra
+    { const semMot = R.filter((r) => passa(r, true)).filter((r) => noCard(r, card)), C = new Map(); semMot.forEach((r) => { const m = r.motivo || "(sem motivo)"; C.set(m, (C.get(m) || 0) + 1); });
+      const sel = $("ra-mot").value;
+      $("ra-motivos").innerHTML = C.size ? `<span class="sub">Por motivo:</span> ` + [...C].sort((a, b) => b[1] - a[1]).map(([m, n]) => `<button type="button" class="chip-mot${sel === m ? " ativo" : ""}" data-mot="${esc(m === "(sem motivo)" ? "" : m)}">${esc(m)} <b>${fmt(n)}</b></button>`).join("")
+        + (sel ? ` <button type="button" class="chip-mot limpar" data-mot="">✕ todos os motivos</button>` : "") : ""; }
     $("ra-nfin").textContent = fmt(F.filter((r) => noCard(r, "finalizado")).length);
     $("ra-tit").textContent = `${card === "finalizado" ? "Finalizados" : document.querySelector(`#ra-cards [data-ra="${card}"] .kpi-rot`).textContent} (${fmt(L.length)})`;
     $("ra-vazio").hidden = L.length > 0;
@@ -201,10 +206,10 @@
       const nfRast = (x.nv && x.nv.nf) || r.nfo || "";
       return `<tr data-id="${esc(r.id_ra)}">
         <td><b>${esc(r.id_ra)}</b><div class="s">${br(r.data_start)}${r.ticket ? ` · <a href="https://appv2.360multi.com/tickets/${encodeURIComponent(r.ticket)}" target="_blank" rel="noopener noreferrer">ticket #${esc(r.ticket)} ↗</a>` : ""}</div></td>
+        <td><b>${esc(r.motivo || "—")}</b></td>
         <td><b>${esc((x.nv && x.nv.nf) || r.nfo || "—")}</b><div class="s">${x.nv && x.nv.nf !== r.nfo ? `nova NF · original ${esc(r.nfo || "—")}` : x.sit === "semnf" ? "nova NF ainda não emitida" : x.ped ? "pedido " + esc(x.ped) : ""}</div></td>
         <td><span class="chip ${cor}">${nome}</span><div class="s">${x.prev ? "previsão " + br(x.prev.d) : ""}${x.det ? (x.prev ? " · " : "") + esc(x.det) : ""}</div></td>
         <td>${esc(x.transp)}</td>
-        <td>${esc(r.motivo || "")}</td>
         <td><input class="ra-in" data-campo="verificar" value="${esc(r.verificar || "")}" list="ra-resp-lista" placeholder="quem cuida"></td>
         <td class="col-obs"><input class="ra-in" data-campo="observacao" value="${esc(r.observacao || "")}" placeholder="O que foi feito…" maxlength="1000"><div class="s ra-quem">${r.atualizado_por ? esc(r.atualizado_por.split("@")[0]) + " · " + new Date(r.atualizado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : ""}</div></td>
         <td class="col-rast">${nfRast ? `<button class="btn mini contorno" data-rast="${esc(nfRast)}" data-transp="${esc(x.transp)}" data-pedido="${esc(x.ped)}">Rastreio</button>` : ""}${b && /^https?:\/\//i.test(b.link_rastreio || "") ? `<a class="btn mini contorno" href="${esc(b.link_rastreio)}" target="_blank" rel="noopener noreferrer">Intelipost</a>` : ""}
@@ -229,6 +234,8 @@
     const id = fb.closest("tr").dataset.id; if (await salvar(id, "finalizado", fb.dataset.fim === "1")) { carregado = false; carregar(); }
   });
   $("ra-cards").addEventListener("click", (e) => { const b = e.target.closest("[data-ra]"); if (!b) return; card = b.dataset.ra; desenhar(); });
+  $("ra-motivos").addEventListener("click", (e) => { const b = e.target.closest("[data-mot]"); if (!b) return; const m = b.dataset.mot;
+    $("ra-mot").value = b.classList.contains("ativo") ? "" : m; desenhar(); });
   document.querySelector(".ra-fins").addEventListener("click", (e) => { const b = e.target.closest("[data-ra]"); if (!b) return; e.preventDefault(); card = b.dataset.ra; desenhar(); });
   document.querySelector(".ra-tabela thead").addEventListener("click", (e) => {
     const th = e.target.closest("th[data-o]"); if (!th || e.target.closest(".col-alca")) return;
@@ -239,7 +246,7 @@
   let espera; $("ra-busca").addEventListener("input", () => { clearTimeout(espera); espera = setTimeout(desenhar, 200); });
   ["ra-resp", "ra-mot", "ra-transp"].forEach((id) => $(id).addEventListener("change", desenhar));
   $("ra-xl").addEventListener("click", () => {
-    const L = R.filter(passa).filter((r) => noCard(r, card));
+    const L = R.filter((r) => passa(r)).filter((r) => noCard(r, card));
     const linhas = [["Data", "ID RA", "Ticket", "Fila do ticket", "NF original", "Pedido", "Motivo", "Responsável", "Transportadora", "Canal", "Nova NF", "Fonte da nova NF", "Previsão", "Fonte da previsão", "Situação", "Detalhe", "Observação", "Nota", "Voltaria"]]
       .concat(L.map((r) => { const x = X.get(r.id_ra); return [br(r.data_start), r.id_ra, r.ticket || "", x.fila || "", r.nfo || "", x.ped, r.motivo || "", r.verificar || "", x.transp, x.canal, x.nv ? x.nv.nf : "", x.nv ? x.nv.fonte : "", x.prev ? br(x.prev.d) : "", x.prev ? x.prev.f : "", (SIT[x.sit] || ["—"])[0], x.det, r.observacao || "", r.nota || "", r.voltaria || ""]; }));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(linhas), "Reclame Aqui");

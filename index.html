@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=722">
+  <link rel="stylesheet" href="styles.css?v=723">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -1014,7 +1014,8 @@
       <p class="sub ra-fins"><a href="#" data-ra="finalizado">Ver casos finalizados (<span id="ra-nfin">0</span>)</a></p>
       <section class="cartao">
         <div class="cartao-topo"><div><h2 id="ra-tit">Casos</h2><p class="sub">Observação e responsável são salvos na hora.</p></div></div>
-        <div class="tabela-wrap"><table class="tabela-pedidos ra-tabela"><thead><tr><th data-o="data">Caso</th><th data-o="nf">NF</th><th data-o="sit">Situação / previsão</th><th data-o="transp">Transportadora</th><th data-o="mot">Motivo</th><th data-o="resp">Responsável</th><th>Observação</th><th></th></tr></thead><tbody id="ra-linhas"></tbody></table>
+        <div class="ra-motivos" id="ra-motivos"></div>
+        <div class="tabela-wrap"><table class="tabela-pedidos ra-tabela"><thead><tr><th data-o="data">Caso</th><th data-o="mot">Motivo</th><th data-o="nf">NF</th><th data-o="sit">Situação / previsão</th><th data-o="transp">Transportadora</th><th data-o="resp">Responsável</th><th>Observação</th><th></th></tr></thead><tbody id="ra-linhas"></tbody></table>
         <p id="ra-vazio" class="vazio" hidden>Nenhum caso aqui.</p></div>
       </section>
     </main>
@@ -2147,43 +2148,43 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=722"></script>
-  <script src="mapa-brasil.js?v=722"></script>
-  <script src="cidades-br.js?v=722"></script>
-  <script src="transp-analises.js?v=722"></script>
-  <script src="scorecard.js?v=722"></script>
-  <script src="vence-hoje.js?v=722"></script>
-  <script src="colunas.js?v=722"></script>
-  <script src="reclame.js?v=722"></script>
-  <script src="debitos.js?v=722"></script>
-  <script src="debplan.js?v=722"></script>
-  <script src="ctedup.js?v=722"></script>
-  <script src="atraso10.js?v=722"></script>
-  <script src="troca-notas.js?v=722"></script>
-  <script src="app.js?v=722"></script>
-  <script src="ordenar.js?v=722"></script>
-  <script src="menu.js?v=722"></script>
-  <script src="ajuda.js?v=722"></script>
-  <script src="documentos.js?v=722"></script>
-  <script src="barrar.js?v=722"></script>
-  <script src="naoloc.js?v=722"></script>
-  <script src="faltas.js?v=722"></script>
-  <script src="repopre.js?v=722"></script>
-  <script src="at.js?v=722"></script>
-  <script src="motor.js?v=722"></script>
-  <script src="retornos-semana.js?v=722"></script>
-  <script src="links.js?v=722"></script>
-  <script src="retlink.js?v=722"></script>
-  <script src="linksrast.js?v=722"></script>
-  <script src="integracoes.js?v=722"></script>
-  <script src="cobranca-massa.js?v=722"></script>
-  <script src="gargalos.js?v=722"></script>
-  <script src="filas.js?v=722"></script>
-  <script src="repo360.js?v=722"></script>
-  <script src="filtros.js?v=722"></script>
-  <script src="alerta-link.js?v=722"></script>
-  <script src="chamados.js?v=722"></script>
-  <script src="comprovante.js?v=722"></script>
-  <script src="fechados.js?v=722"></script>
+  <script src="config.js?v=723"></script>
+  <script src="mapa-brasil.js?v=723"></script>
+  <script src="cidades-br.js?v=723"></script>
+  <script src="transp-analises.js?v=723"></script>
+  <script src="scorecard.js?v=723"></script>
+  <script src="vence-hoje.js?v=723"></script>
+  <script src="colunas.js?v=723"></script>
+  <script src="reclame.js?v=723"></script>
+  <script src="debitos.js?v=723"></script>
+  <script src="debplan.js?v=723"></script>
+  <script src="ctedup.js?v=723"></script>
+  <script src="atraso10.js?v=723"></script>
+  <script src="troca-notas.js?v=723"></script>
+  <script src="app.js?v=723"></script>
+  <script src="ordenar.js?v=723"></script>
+  <script src="menu.js?v=723"></script>
+  <script src="ajuda.js?v=723"></script>
+  <script src="documentos.js?v=723"></script>
+  <script src="barrar.js?v=723"></script>
+  <script src="naoloc.js?v=723"></script>
+  <script src="faltas.js?v=723"></script>
+  <script src="repopre.js?v=723"></script>
+  <script src="at.js?v=723"></script>
+  <script src="motor.js?v=723"></script>
+  <script src="retornos-semana.js?v=723"></script>
+  <script src="links.js?v=723"></script>
+  <script src="retlink.js?v=723"></script>
+  <script src="linksrast.js?v=723"></script>
+  <script src="integracoes.js?v=723"></script>
+  <script src="cobranca-massa.js?v=723"></script>
+  <script src="gargalos.js?v=723"></script>
+  <script src="filas.js?v=723"></script>
+  <script src="repo360.js?v=723"></script>
+  <script src="filtros.js?v=723"></script>
+  <script src="alerta-link.js?v=723"></script>
+  <script src="chamados.js?v=723"></script>
+  <script src="comprovante.js?v=723"></script>
+  <script src="fechados.js?v=723"></script>
 </body>
 </html>
