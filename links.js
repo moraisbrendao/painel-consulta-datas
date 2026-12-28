@@ -405,7 +405,7 @@
   $("lkp") && $("lkp").addEventListener("click", (e) => {
     const a = e.target.closest("[data-lkp]"); if (a) { const x = lkpLin.find((y) => y.nome === a.dataset.lkp); if (x) abrirModal(`Placar · ${x.nome} · faltam atualizar`, x.fL, COLS_P); return; }
     const m = e.target.closest("[data-lkp-msg]"); if (m) { const x = lkpLin.find((y) => y.nome === m.dataset.lkpMsg); if (!x) return;
-      const t = x.link ? `Olá, equipe ${x.nome}! 😊\n\nHoje vocês têm ${x.falta} pedido${x.falta === 1 ? "" : "s"} aguardando atualização no link da Multimóveis${x.atu ? ` (já atualizaram ${x.atu}, obrigado!)` : ""}.\nPor favor, informem a nova data e o motivo de cada um ainda hoje, até as 12h.\n\n⚠️ Lembrando: também é muito importante manter o portal atualizado com os insucessos na entrega.\n\nObrigado! 🚚`
+      const t = x.link ? `Olá, equipe ${x.nome}! 😊\n\nHoje vocês têm ${x.falta} pedido${x.falta === 1 ? "" : "s"} aguardando atualização no link da Multimóveis.\nPor favor, informem a nova data e o motivo de cada um ainda hoje.\n\n⚠️ Lembrando: vocês podem informar as novas datas em massa pela planilha. É só baixar no botão "Baixar planilha dos pedidos". Também é muito importante manter o portal atualizado com os insucessos na entrega.`
         : `Olá, equipe ${x.nome}! 😊\n\nTemos ${x.falta} pedido${x.falta === 1 ? "" : "s"} de vocês aguardando nova data de entrega. Vamos enviar o link da Multimóveis para vocês atualizarem por lá (sem login, leva poucos minutos).\n\nObrigado! 🚚`;
       (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Mensagem copiada."), () => prompt("Copie a mensagem:", t)); } });
   const pedRow = (p) => { const t = p._t || {}, prom = p.prev_original || p.prev_atual || null, h = hojeISO();
