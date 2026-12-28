@@ -1389,6 +1389,22 @@ async function sswUm(l) {
     const rd = await chamar(`base_pedidos?select=transportadora,rd:extra->>redespacho&pedido=eq.${encodeURIComponent(l.pedido)}`).catch(() => []);
     log("base: transportadora", rd[0] && rd[0].transportadora, "· redespacho", rd[0] && rd[0].rd);
 }
+if (MODO === "diag-scallia1") {   // um pedido (hash do número em TRANSP) nos avisos do Scallia e na base: só marcos, datas, transportadora e série
+  const { createHash } = await import("node:crypto"); await entrarSupabase();
+  const alvo = process.env.TRANSP || "", hh = (t) => createHash("sha256").update(String(t || "").trim()).digest("hex").slice(0, 16), so = (t) => String(t || "").replace(/\D/g, "").replace(/^0+/, "");
+  const casa = (v) => v && (hh(v) === alvo || hh(so(v)) === alvo);
+  let n = 0, nfs = new Set();
+  for (let ult = null; ; ) { const E = await chamar(`scallia_eventos?select=pedido,marco,nf,serie,transportadora,data_evento,recebido_em&order=recebido_em&limit=1000${ult ? "&recebido_em=gt." + encodeURIComponent(ult) : ""}`).catch((e) => { log("erro:", String(e.message || e).slice(0, 120)); return []; });
+    for (const e of E.filter((e) => casa(e.pedido) || casa(String(e.pedido).split(/[.\-_/]/)[0]))) { n++; nfs.add(e.nf); log(`scallia: marco ${e.marco} · série ${e.serie} · transp ${e.transportadora} · evento ${e.data_evento} · recebido ${e.recebido_em} · nf ${e.nf ? "sim" : "não"}`); }
+    if (E.length < 1000) break; ult = E[E.length - 1].recebido_em; }
+  log("avisos do Scallia achados:", n);
+  let m = 0; for (let ult = ""; ; ) { const B = await chamar(`base_pedidos?select=pedido,nf,transportadora,status_intelipost,micro_status,data_criacao,data_expedicao,prev_original,origem,extra&order=pedido&limit=1000${ult ? "&pedido=gt." + encodeURIComponent(ult) : ""}`).catch(() => []);
+    for (const b of B) { const x = b.extra || {}; if (![b.pedido, x.promob, x.pedido_any, x.id_any].some(casa) && !(b.nf && nfs.has(b.nf))) continue; m++;
+      log(`base: série ${String(b.nf || "").split("-")[1]} · origem ${b.origem} · transp ${b.transportadora} · redespacho ${x.redespacho || "-"} · status ${b.status_intelipost} · micro ${b.micro_status} · criado ${b.data_criacao} · faturado ${x.faturamento || "-"} · expedido ${b.data_expedicao} · prometido ${b.prev_original} · casou por ${[["pedido", b.pedido], ["promob", x.promob], ["anymarket", x.pedido_any]].filter(([, v]) => casa(v)).map(([k]) => k).join(",") || "nf do scallia"}`); }
+    if (B.length < 1000) break; ult = B[B.length - 1].pedido; }
+  log("linhas da base achadas:", m);
+  process.exit(0);
+}
 if (MODO === "diag-raj1") {   // NF (hash do número em TRANSP) no rastreio da Rajlog (migmaone): só status, datas e nomes dos eventos; nada de recebedor/endereço
   const { createHash } = await import("node:crypto"); await entrarSupabase();
   const alvo = process.env.TRANSP || "", hh = (t) => createHash("sha256").update(String(t || "")).digest("hex").slice(0, 16), nn = (t) => String(t || "").split("-")[0].trim().replace(/^0+(?=\d)/, "");
