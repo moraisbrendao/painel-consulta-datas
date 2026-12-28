@@ -330,7 +330,7 @@
     raErro = ""; RA = out; raAss = "";
   }
   function desenharRA() {
-    if (!$("lkra") || !pg.classList.contains("pv-links")) return;
+    if (!$("lkra") || $("pagina-reclame").hidden) return;   // Brenda 28/12: quadro fica na aba Reclame Aqui
     if (!RA) { $("lkra-info").textContent = "Carregando os casos do Reclame Aqui…"; return; }
     const B = base(), porK = new Map(); B.forEach((p) => { if (p.nf) { const k = chRA(p.nf); (porK.get(k) || porK.set(k, []).get(k)).push(p); } });
     const h = hojeISO(), linkDe = (t) => links.find((l) => l.ativo && (l.transportadoras || []).includes(t));
@@ -367,12 +367,9 @@
       const nfs = x.L.map((r) => `• NF ${r.nf}${r.cidade ? ` (${r.cidade}${r.uf ? "/" + r.uf : ""})` : ""}`).join("\n");
       const t = `🚨🚨 URGENTE · RECLAME AQUI · ${x.nome} 🚨🚨\n\nTemos ${x.L.length} cliente${x.L.length === 1 ? "" : "s"} com reclamação aberta no Reclame Aqui por causa da entrega:\n${nfs}\n\nEssas entregas são PRIORIDADE MÁXIMA, acima de qualquer outra. Precisamos que vocês:\n1. Entreguem o quanto antes;\n2. Informem HOJE a data real de entrega ${x.link ? "no link da Multimóveis (elas estão no topo, em preto e vermelho)" : "respondendo esta mensagem"};\n3. Avisem na hora qualquer problema (endereço, avaria, falta de volume).\n\nReclamação pública afeta diretamente a nossa reputação. Contamos com vocês! 🙏`;
       (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Mensagem copiada."), () => prompt("Copie a mensagem:", t)); return; }
-    if (e.target.closest("#lkra-arq")) { if (window.__raArquivo) window.__raArquivo(); else toast("Importação do Reclame Aqui indisponível.", true); return; }
-    if (e.target.closest("#lkra-colar-btn")) { $("lkra-colar").hidden = !$("lkra-colar").hidden; if (!$("lkra-colar").hidden) $("lkra-colar-txt").focus(); return; }
-    if (e.target.closest("#lkra-colar-ok")) { const t = $("lkra-colar-txt").value; if (!t.trim() || !window.__raColar) return; window.__raColar(t).then(() => { $("lkra-colar-txt").value = ""; $("lkra-colar").hidden = true; }); }
   });
   window.addEventListener("ra-importado", () => carregarRA().then(desenharRA));
-  let raT = 0; setInterval(() => { if (document.hidden || !pg.classList.contains("pv-links")) return; if (Date.now() - raT > 300000) { raT = Date.now(); carregarRA().then(desenharRA).catch(() => {}); } else desenharRA(); }, 5000);
+  let raT = 0; setInterval(() => { if (document.hidden || $("pagina-reclame").hidden) return; if (Date.now() - raT > 300000) { raT = Date.now(); carregarRA().then(desenharRA).catch(() => {}); } else desenharRA(); }, 5000);
   // 🏁 Placar de adesão (Brenda 28/12: "queria que TODAS atualizassem o link"): por transportadora, abriu hoje? atualizou tudo? há quantos dias atualiza?
   // Inclui transportadoras com pedidos para atualizar que ainda NÃO têm link. Usa as mesmas regras do quadro "Hoje".
   let lkpLin = [], lkpAss = "";
@@ -488,7 +485,7 @@
   // carrega quando o Preventivo estiver aberto (a base já carregada dá os nomes das transportadoras e os pendentes)
   let tentou = false, ultima = 0;
   const tick = () => {
-    if (!$("lk-box").offsetParent || !window.__sb || !base().length) return;
+    if ((!$("lk-box").offsetParent && $("pagina-reclame").hidden) || !window.__sb || !base().length) return;
     if (!tentou || (!novo && Date.now() - ultima > 120000 && document.activeElement !== $("lk-transp"))) { tentou = true; ultima = Date.now(); carregar(); }
   };
   setInterval(tick, 3000);

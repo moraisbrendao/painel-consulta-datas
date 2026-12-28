@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=719">
+  <link rel="stylesheet" href="styles.css?v=720">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -45,7 +45,7 @@
       <button class="menu-item so-log" data-pagina="links"><span class="menu-icone">🔗</span>Links das transportadoras</button>
       <button class="menu-item so-log" data-pagina="retlink" hidden><span class="menu-icone">🔗</span>Retornos dos links</button>
       <button class="menu-item so-log" data-pagina="a10" hidden><span class="menu-icone">🎯</span>Atrasos +10 dias <span id="menu-a10" class="menu-cont" hidden></span></button>
-      <button class="menu-item" data-pagina="reclame" hidden><span class="menu-icone">📢</span>Reclame Aqui <span id="menu-ra" class="menu-cont" hidden></span></button>
+      <button class="menu-item" data-pagina="reclame"><span class="menu-icone">📢</span>Reclame Aqui <span id="menu-ra" class="menu-cont" hidden></span></button>
       <button class="menu-item so-log" data-pagina="cobmassa" hidden><span class="menu-icone">📣</span>Cobrança em massa</button>
       <button class="menu-item so-log" data-pagina="retornos" hidden style="display:none"><span class="menu-icone">📣</span>Cobrança do dia <span id="menu-rt" class="menu-cont" hidden></span></button>
       <button class="menu-item so-log" data-pagina="reposicao"><span class="menu-icone">↻</span>Reposição</button>
@@ -758,21 +758,6 @@
           </div>
         </div>
         <!-- placar de adesão (Brenda 28/12): quem abriu e atualizou o link hoje, incluindo transportadoras sem link -->
-        <!-- parte 140 (Brenda 28/12): Reclame Aqui = crítico do crítico nos links -->
-        <div class="lkh lkra" id="lkra">
-          <h3>📢 Reclame Aqui nos links · prioridade máxima</h3>
-          <p class="sub" id="lkra-info">Carregando…</p>
-          <div class="lkra-acoes">
-            <button id="lkra-arq" class="btn" type="button" title="Planilha do Reclame Aqui (aba ATUAR). Nome, CPF, telefone e e-mail NÃO são enviados">⇪ Subir planilha do Reclame Aqui</button>
-            <button id="lkra-colar-btn" class="btn contorno" type="button" title="Copie as linhas da planilha (com o cabeçalho que tem ID RA) e cole aqui">📋 Colar linhas</button>
-          </div>
-          <div id="lkra-colar" hidden><textarea id="lkra-colar-txt" rows="5" placeholder="Cole aqui as linhas da planilha, com o cabeçalho (DATA START, TICKET, NFO, ID RA…)"></textarea>
-            <button id="lkra-colar-ok" class="btn" type="button">Importar</button></div>
-          <div class="lkk-cards" id="lkra-cards"></div>
-          <div class="tabela-wrap"><table class="tabela-pedidos lkk-tab">
-            <thead><tr><th>Transportadora</th><th class="num">Casos no link</th><th class="num">Sem atualização hoje</th><th>Link</th><th>Abriu hoje</th><th></th></tr></thead>
-            <tbody id="lkra-linhas"></tbody></table></div>
-        </div>
         <div class="lkh lkp" id="lkp">
           <h3>🏁 Placar de adesão ao link · hoje</h3>
           <p class="sub" id="lkp-info"></p>
@@ -1009,6 +994,15 @@
         <datalist id="ra-mot-lista"></datalist><datalist id="ra-resp-lista"></datalist>
         <div class="det-acoes"><button id="ra-n-ok" class="btn primario" type="button">Salvar caso</button><button id="ra-n-fechar" class="btn contorno" type="button">Fechar</button></div>
       </section>
+        <!-- parte 140 (Brenda 28/12): Reclame Aqui = crítico do crítico nos links -->
+        <section class="cartao lkh lkra" id="lkra">
+          <h3>📢 Reclame Aqui nos links · prioridade máxima</h3>
+          <p class="sub" id="lkra-info">Carregando…</p>
+          <div class="lkk-cards" id="lkra-cards"></div>
+          <div class="tabela-wrap"><table class="tabela-pedidos lkk-tab">
+            <thead><tr><th>Transportadora</th><th class="num">Casos no link</th><th class="num">Sem atualização hoje</th><th>Link</th><th>Abriu hoje</th><th></th></tr></thead>
+            <tbody id="lkra-linhas"></tbody></table></div>
+        </section>
       <section class="kpis" id="ra-cards">
         <button class="kpi" data-ra="abertos"><span class="kpi-rot">Em aberto</span><b class="kpi-num">–</b><small>casos não finalizados</small><i>↗</i></button>
         <button class="kpi vermelho" data-ra="atrasado"><span class="kpi-rot">Atrasados</span><b class="kpi-num">–</b><small>previsão já passou</small><i>↗</i></button>
@@ -2154,43 +2148,43 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=719"></script>
-  <script src="mapa-brasil.js?v=719"></script>
-  <script src="cidades-br.js?v=719"></script>
-  <script src="transp-analises.js?v=719"></script>
-  <script src="scorecard.js?v=719"></script>
-  <script src="vence-hoje.js?v=719"></script>
-  <script src="colunas.js?v=719"></script>
-  <script src="reclame.js?v=719"></script>
-  <script src="debitos.js?v=719"></script>
-  <script src="debplan.js?v=719"></script>
-  <script src="ctedup.js?v=719"></script>
-  <script src="atraso10.js?v=719"></script>
-  <script src="troca-notas.js?v=719"></script>
-  <script src="app.js?v=719"></script>
-  <script src="ordenar.js?v=719"></script>
-  <script src="menu.js?v=719"></script>
-  <script src="ajuda.js?v=719"></script>
-  <script src="documentos.js?v=719"></script>
-  <script src="barrar.js?v=719"></script>
-  <script src="naoloc.js?v=719"></script>
-  <script src="faltas.js?v=719"></script>
-  <script src="repopre.js?v=719"></script>
-  <script src="at.js?v=719"></script>
-  <script src="motor.js?v=719"></script>
-  <script src="retornos-semana.js?v=719"></script>
-  <script src="links.js?v=719"></script>
-  <script src="retlink.js?v=719"></script>
-  <script src="linksrast.js?v=719"></script>
-  <script src="integracoes.js?v=719"></script>
-  <script src="cobranca-massa.js?v=719"></script>
-  <script src="gargalos.js?v=719"></script>
-  <script src="filas.js?v=719"></script>
-  <script src="repo360.js?v=719"></script>
-  <script src="filtros.js?v=719"></script>
-  <script src="alerta-link.js?v=719"></script>
-  <script src="chamados.js?v=719"></script>
-  <script src="comprovante.js?v=719"></script>
-  <script src="fechados.js?v=719"></script>
+  <script src="config.js?v=720"></script>
+  <script src="mapa-brasil.js?v=720"></script>
+  <script src="cidades-br.js?v=720"></script>
+  <script src="transp-analises.js?v=720"></script>
+  <script src="scorecard.js?v=720"></script>
+  <script src="vence-hoje.js?v=720"></script>
+  <script src="colunas.js?v=720"></script>
+  <script src="reclame.js?v=720"></script>
+  <script src="debitos.js?v=720"></script>
+  <script src="debplan.js?v=720"></script>
+  <script src="ctedup.js?v=720"></script>
+  <script src="atraso10.js?v=720"></script>
+  <script src="troca-notas.js?v=720"></script>
+  <script src="app.js?v=720"></script>
+  <script src="ordenar.js?v=720"></script>
+  <script src="menu.js?v=720"></script>
+  <script src="ajuda.js?v=720"></script>
+  <script src="documentos.js?v=720"></script>
+  <script src="barrar.js?v=720"></script>
+  <script src="naoloc.js?v=720"></script>
+  <script src="faltas.js?v=720"></script>
+  <script src="repopre.js?v=720"></script>
+  <script src="at.js?v=720"></script>
+  <script src="motor.js?v=720"></script>
+  <script src="retornos-semana.js?v=720"></script>
+  <script src="links.js?v=720"></script>
+  <script src="retlink.js?v=720"></script>
+  <script src="linksrast.js?v=720"></script>
+  <script src="integracoes.js?v=720"></script>
+  <script src="cobranca-massa.js?v=720"></script>
+  <script src="gargalos.js?v=720"></script>
+  <script src="filas.js?v=720"></script>
+  <script src="repo360.js?v=720"></script>
+  <script src="filtros.js?v=720"></script>
+  <script src="alerta-link.js?v=720"></script>
+  <script src="chamados.js?v=720"></script>
+  <script src="comprovante.js?v=720"></script>
+  <script src="fechados.js?v=720"></script>
 </body>
 </html>
