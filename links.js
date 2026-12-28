@@ -296,6 +296,7 @@
       return { nome: l.nome, fL, aL, falta: fL.length, atu: aL.length, tot: fL.length + aL.length, ult: l.ultimo_acesso };
     }).filter((x) => x.tot).sort((a, b) => b.tot - a.tot);
     hojeLin = linF;
+    try { desenharPlacar(linF, precisa, pf, B); } catch (e) { console.error(e); }
     const lin = linF.map(({ fL, aL, ...r }) => r);
     const ass = JSON.stringify(lin); if (ass === hojeAss) return; hojeAss = ass;
     const T = (k) => lin.reduce((a, x) => a + x[k], 0), tt = T("tot"), ta = T("atu");
@@ -309,6 +310,44 @@
     $("lkh-total").innerHTML = lin.length ? `<tr><td><b>Total</b></td><td class="num"><b>${fmt(tt)}</b></td><td class="num"><b>${fmt(ta)}</b></td><td class="num"><b>${fmt(T("falta"))}</b></td><td class="num"><b>${pct(ta, tt)}</b></td><td></td></tr>` : "";
   }
   let hojeLin = [];
+  // 🏁 Placar de adesão (Brenda 28/12: "queria que TODAS atualizassem o link"): por transportadora, abriu hoje? atualizou tudo? há quantos dias atualiza?
+  // Inclui transportadoras com pedidos para atualizar que ainda NÃO têm link. Usa as mesmas regras do quadro "Hoje".
+  let lkpLin = [], lkpAss = "";
+  function diasUteis(n) { const out = []; const d = new Date(); while (out.length < n) { const w = d.getDay(); if (w && w < 6) out.push(d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" })); d.setDate(d.getDate() - 1); } return out; }
+  function desenharPlacar(linF, precisa, pf, B) {
+    if (!$("lkp")) return;
+    const h = hojeISO(), du = diasUteis(7), naLink = new Set(links.filter((l) => l.ativo).flatMap((l) => l.transportadoras || []));
+    const L = linF.map((x) => { const l = links.find((y) => y.nome === x.nome) || {};
+      const resp = kd.respostas.filter((r) => r.nome === x.nome), dR = new Set(resp.map((r) => dia(r.em)));
+      const abriu = kd.acessos.filter((a) => a.nome === x.nome && dia(a.em) === h).map((a) => a.em).sort().pop() || null;
+      const ultR = resp.map((r) => r.em).sort().pop() || null;
+      const sit = x.falta === 0 ? "ok" : !abriu ? "nao" : "parcial";
+      return { nome: x.nome, tot: x.tot, atu: x.atu, falta: x.falta, abriu, ultR, dias: du.filter((d) => dR.has(d)).length, sit, fL: x.fL, link: true }; });
+    // sem link: agrupa pela transportadora (VM + Tempo Justo juntas)
+    const sem = new Map(); B.forEach((p) => { if (!p.transportadora || naLink.has(p.transportadora) || !precisa(p) || !pf(p)) return; const k = grupo(p.transportadora); if (!passaT(k)) return;
+      const x = sem.get(k) || { nome: k, tot: 0, atu: 0, falta: 0, abriu: null, ultR: null, dias: 0, sit: "semlink", fL: [], link: false }; x.tot++; x.falta++; x.fL.push({ ...pedRow(p), sit: "Sem link", _link: "(sem link)" }); sem.set(k, x); });
+    const ord = { semlink: 0, nao: 1, parcial: 2, ok: 3 };
+    lkpLin = L.concat([...sem.values()]).sort((a, b) => ord[a.sit] - ord[b.sit] || b.falta - a.falta);
+    const ass = JSON.stringify(lkpLin.map(({ fL, ...r }) => r)); if (ass === lkpAss) return; lkpAss = ass;
+    const n = (k) => lkpLin.filter((x) => x.sit === k).length, hora = new Date().getHours(), depois11 = hora >= 11;
+    $("lkp-info").innerHTML = `Todas as transportadoras com pedidos para atualizar hoje (mesma regra do quadro abaixo), inclusive as que ainda não têm link. ${depois11 ? "<b>Já passou das 11h: cobre quem está em vermelho.</b>" : "Às 11h, cobre quem ainda estiver em vermelho."} O ⧉ copia a mensagem de cobrança.`;
+    $("lkp-cards").innerHTML = [[n("nao"), "Não abriram o link hoje", "verm"], [n("parcial"), "Atualizaram só uma parte", "laranja"], [n("ok"), "Atualizaram tudo", "verde"], [n("semlink"), "Sem link (gerar e enviar)", "verm"]]
+      .map(([v, r, c]) => `<div class="lkk-card ${c}"><b>${fmt(v)}</b><span>${r}</span></div>`).join("");
+    const CH = { ok: ["verde", "🟢 Atualizou tudo"], parcial: ["laranja", "🟡 Parcial"], nao: ["verm", "🔴 Não abriu hoje"], semlink: ["verm", "⚫ Sem link"] };
+    $("lkp-linhas").innerHTML = lkpLin.map((x) => { const [c, r] = CH[x.sit];
+      return `<tr class="${x.sit === "nao" || x.sit === "semlink" ? (depois11 ? "lkp-ruim" : "") : ""}"><td><b>${esc(x.nome)}</b></td><td><span class="lkp-chip ${c}">${r}</span></td>
+        <td class="num">${fmt(x.tot)}</td><td class="num">${fmt(x.atu)}</td><td class="num">${x.falta ? `<a data-lkp="${esc(x.nome)}">${fmt(x.falta)}</a>` : "0"}</td><td class="num">${pct(x.atu, x.tot)}</td>
+        <td>${x.link ? (x.abriu ? new Date(x.abriu).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "✗ não abriu") : "—"}</td>
+        <td class="num"><span class="lkp-dias">${x.link ? `${x.dias}/7` : "—"}</span></td><td>${x.link ? quando(x.ultR) : "—"}</td>
+        <td>${x.falta ? `<button class="btn mini contorno" data-lkp-msg="${esc(x.nome)}" title="Copiar mensagem de cobrança">⧉ Cobrar</button>` : ""}</td></tr>`; }).join("")
+      || `<tr><td colspan="10" class="vazio">Nenhuma transportadora com pedidos para atualizar hoje.</td></tr>`;
+  }
+  $("lkp") && $("lkp").addEventListener("click", (e) => {
+    const a = e.target.closest("[data-lkp]"); if (a) { const x = lkpLin.find((y) => y.nome === a.dataset.lkp); if (x) abrirModal(`Placar · ${x.nome} · faltam atualizar`, x.fL, COLS_P); return; }
+    const m = e.target.closest("[data-lkp-msg]"); if (m) { const x = lkpLin.find((y) => y.nome === m.dataset.lkpMsg); if (!x) return;
+      const t = x.link ? `Olá, equipe ${x.nome}! 😊\n\nHoje vocês têm ${x.falta} pedido${x.falta === 1 ? "" : "s"} aguardando atualização no link da Multimóveis${x.atu ? ` (já atualizaram ${x.atu}, obrigado!)` : ""}.\nPor favor, informem a nova data e o motivo de cada um ainda hoje, até as 12h.\n\n⚠️ Lembrando: também é muito importante manter o portal atualizado com os insucessos na entrega.\n\nObrigado! 🚚`
+        : `Olá, equipe ${x.nome}! 😊\n\nTemos ${x.falta} pedido${x.falta === 1 ? "" : "s"} de vocês aguardando nova data de entrega. Vamos enviar o link da Multimóveis para vocês atualizarem por lá (sem login, leva poucos minutos).\n\nObrigado! 🚚`;
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Mensagem copiada."), () => prompt("Copie a mensagem:", t)); } });
   const pedRow = (p) => { const t = p._t || {}, prom = p.prev_original || p.prev_atual || null, h = hojeISO();
     return { pedido: p.pedido, nf: p.nf, transportadora: p.transportadora, cidade: p.cidade, uf: p.uf, micro: p.micro_status, prometido: prom,
       atraso: prom && prom < h ? Math.round((Date.parse(h) - Date.parse(prom)) / 864e5) : 0, nova_trat: t.nova_data || null, obs_trat: t.observacao || "" }; };

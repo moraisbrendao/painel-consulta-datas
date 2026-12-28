@@ -2362,3 +2362,8 @@ body.rep-claro #rp-chamados .ch-bi { --ch-bg: #f3f4f7; --ch-pn: #fff; --ch-pn2: 
 #sc-box .sc-nota.verde { background: #2e7d32; } #sc-box .sc-nota.ambar { background: #e08a00; } #sc-box .sc-nota.vermelho { background: #c62828; }
 #sc-box .sc-pior { color: #c62828; } #sc-box .sc-melhor { color: #2e7d32; }
 #sc-box th.ord { cursor: pointer; } #sc-box td.clic { cursor: pointer; text-decoration: underline dotted; }
+
+/* Placar de adesão ao link */
+.lkp-chip { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.lkp-chip.verde { background: #dcfce7; color: #166534; } .lkp-chip.laranja { background: #fef3c7; color: #92400e; } .lkp-chip.verm { background: #fee2e2; color: #b42318; }
+tr.lkp-ruim td { background: #fff1f1; }
