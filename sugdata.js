@@ -129,7 +129,7 @@
   const etNome = (k) => (ETAPAS.find((e) => e[0] === k) || [, k])[1];
 
   // Brenda 28/12: já prevenir o "essa NF não está conosco" (pedir conferência física, romaneio e confirmação por escrito)
-  const CHECK = `Mesmo que a NF não apareça no sistema de vocês, pedimos que verifiquem:\n1. Fisicamente no piso/armazém (carga parada sem documentação, sem CT-e ou com etiqueta danificada), procurando pela NF e pelo produto;\n2. Nos romaneios/manifestos de coleta dos últimos dias;\n3. Com o parceiro de redespacho ou a unidade de destino, se houver.\n\nNa Intelipost o pedido consta como despachado para vocês. Se a carga realmente não estiver com vocês, por favor nos confirmem por escrito, com o romaneio ou comprovante de que não foi coletada.\n\n`;
+  const CHECK = `Mesmo que a NF não apareça no sistema de vocês, pedimos que verifiquem:\n1. Fisicamente no piso/armazém (carga parada sem documentação, sem CT-e ou com etiqueta danificada), procurando pela NF e pelo produto;\n2. Nos romaneios/manifestos de coleta dos últimos dias;\n\n`;
   const prodTxt = (x) => x.prod || (x.sku ? "SKU " + x.sku : "não informado na base");
   function msgCrit(x) {   // Brenda 28/12: sem data de despacho e SEM fornecedor (não vai para a transportadora); tom de pedido de ajuda
     return `Olá, equipe ${x.transp}! 😊\n\nPrecisamos da sua ajuda para localizar este pedido, que está sem movimentação há bastante tempo:\n\n`
