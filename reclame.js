@@ -124,8 +124,11 @@
       const variantes = todasNF.flatMap((n) => { const [a, b] = n.split("-"); return b ? [n, `${a}-0${b}`, `${a}-00${b}`] : [n]; });
       const B = await talvez(emPartes("base_pedidos", "pedido,nf,status_intelipost,micro_status,transportadora,canal,prev_original,prev_atual,data_entrega,data_expedicao,link_rastreio,ultima_atualizacao", "nf", variantes));
       const mB = new Map(B.map((b) => [nfK(b.nf), b])), peds = B.map((b) => b.pedido);
-      const [trat, ssw] = await Promise.all([talvez(emPartes("tratativas", "pedido,nova_data,observacao", "pedido", peds)), talvez(emPartes("previsao_ssw", "pedido,previsao,situacao", "pedido", peds))]);
+      const [trat, ssw, conf] = await Promise.all([talvez(emPartes("tratativas", "pedido,nova_data,observacao", "pedido", peds)), talvez(emPartes("previsao_ssw", "pedido,previsao,situacao", "pedido", peds)),
+        talvez(emPartes("conferencia_ssw", "pedido,nf,situacao,data_entrega,data_evento,ultimo_evento,consultado_em", "nf", variantes))]);
       const mTt = new Map(trat.map((x) => [x.pedido, x])), mSw = new Map(ssw.map((x) => [x.pedido, x]));
+      // Brenda 28/12: conferência SSW (rastreio da transportadora) da NF original e da nova NF
+      const mC = new Map(); conf.forEach((c) => { const k = nfK(c.nf); if (!mC.has(k) || c.situacao === "entregue") mC.set(k, c); });
       X = new Map();
       const hj = hojeISO();
       R.forEach((r) => {
@@ -139,7 +142,10 @@
         let prev = cand ? { d: String(cand[0]).slice(0, 10), f: cand[1] } : null;
         if (!prev) { const o = [[sw && sw.previsao, "SSW"], [b && b.prev_atual, "Intelipost"]].filter(([v]) => v).sort((a, z) => String(z[0]).localeCompare(String(a[0]))); prev = o[0] ? { d: String(o[0][0]).slice(0, 10), f: o[0][1] } : b && b.prev_original ? { d: b.prev_original, f: "prometido" } : null; }
         let sit, det = "";
+        const cN = nv ? mC.get(nv.nf) : null, cO = r.nfo ? mC.get(r.nfo) : null;
+        const rast = cN && cN.situacao === "entregue" ? { c: cN, qual: "nova NF " + nv.nf } : cO && cO.situacao === "entregue" && !precisaNF ? { c: cO, qual: "NF original " + r.nfo } : null;
         if (r.finalizado) sit = "finalizado";
+        else if (rast) { sit = "entregue"; det = `Entregue no rastreio (SSW) · ${rast.qual}${rast.c.data_entrega || rast.c.data_evento ? " em " + br(rast.c.data_entrega || rast.c.data_evento) : ""}`; }
         else if (/^ENTREGUE/.test(st) && (!precisaNF || bN)) { sit = "entregue"; det = b.data_entrega ? "em " + br(b.data_entrega) : ""; }
         else if (/^CANCELAD/.test(st) && !nv) { sit = "cancelado"; }
         else if (precisaNF && !nv) { sit = "semnf"; det = t && t.fila ? "fila " + t.fila : d && d.repo_fila ? "fila " + d.repo_fila : ""; }
