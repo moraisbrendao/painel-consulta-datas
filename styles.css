@@ -2380,3 +2380,12 @@ tr.lkp-ruim td { background: #fff1f1; }
 .ra-motivos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 10px; }
 .chip-mot { border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 14px; padding: 3px 10px; font-size: 12.5px; cursor: pointer; }
 .chip-mot.ativo { background: #fde047; border-color: #eab308; } .chip-mot.limpar { background: #fff; color: #64748b; }
+/* Sugestão de nova data (Brenda 28/12) */
+#btn-pv-sug { margin-left: 4px; }
+#pagina-preventivo.pv-links #btn-pv-sug { display: none; }
+.sug-tab td.s, .sug-tab .s { font-size: 12px; color: #64748b; }
+.sug-tab td.ruim { color: #b42318; font-weight: 700; }
+.sug-pausa { margin-top: 3px; color: #6d28d9; font-weight: 600; }
+tr.sug-oc { background: #faf5ff; }
+#sug-cards .kpi.critico { animation: pisca-sug 1.4s ease-in-out infinite; }
+@keyframes pisca-sug { 50% { box-shadow: 0 0 0 5px rgba(239,68,68,.28); } }

@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=727">
+  <link rel="stylesheet" href="styles.css?v=728">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -44,6 +44,7 @@
       <button class="menu-item so-log" data-pagina="preventivo"><span class="menu-icone">◷</span>Preventivo</button>
       <button class="menu-item so-log" data-pagina="links"><span class="menu-icone">🔗</span>Links das transportadoras</button>
       <button class="menu-item so-log" data-pagina="retlink" hidden><span class="menu-icone">🔗</span>Retornos dos links</button>
+      <button class="menu-item so-log" data-pagina="sugdata" hidden><span class="menu-icone">📅</span>Sugestão de nova data</button>
       <button class="menu-item so-log" data-pagina="a10" hidden><span class="menu-icone">🎯</span>Atrasos +10 dias <span id="menu-a10" class="menu-cont" hidden></span></button>
       <button class="menu-item" data-pagina="reclame"><span class="menu-icone">📢</span>Reclame Aqui <span id="menu-ra" class="menu-cont" hidden></span></button>
       <button class="menu-item so-log" data-pagina="cobmassa" hidden><span class="menu-icone">📣</span>Cobrança em massa</button>
@@ -679,7 +680,7 @@
       </section>
 
       <div class="titulo-pagina">
-        <h1><span id="pv-tit">Preventivo</span> <button id="btn-pv-links" class="btn amarelo mini" type="button" title="Página só com os links das transportadoras">🔗 Links das transportadoras</button> <button id="btn-exp-cidades" class="btn amarelo mini" type="button" hidden title="Todos os pedidos em aberto de uma lista de cidades (ex.: prazo adicional da Flog)">⬇ Excel por cidades</button> <button id="btn-pv-retlink" class="btn contorno mini" type="button" title="Tudo o que as transportadoras responderam nos links, separado pelo que fazer">📨 Retornos dos links</button> <button id="btn-pv-a10" class="btn vermelho-cont mini" type="button" title="Controle diário dos pedidos com mais de 10 dias de atraso">🎯 Atrasos +10 dias <span id="pv-a10-n"></span></button> <button id="btn-prev-resp" class="btn contorno mini" type="button" hidden>👤 Responsáveis</button></h1>
+        <h1><span id="pv-tit">Preventivo</span> <button id="btn-pv-links" class="btn amarelo mini" type="button" title="Página só com os links das transportadoras">🔗 Links das transportadoras</button> <button id="btn-exp-cidades" class="btn amarelo mini" type="button" hidden title="Todos os pedidos em aberto de uma lista de cidades (ex.: prazo adicional da Flog)">⬇ Excel por cidades</button> <button id="btn-pv-retlink" class="btn contorno mini" type="button" title="Tudo o que as transportadoras responderam nos links, separado pelo que fazer">📨 Retornos dos links</button> <button id="btn-pv-a10" class="btn vermelho-cont mini" type="button" title="Controle diário dos pedidos com mais de 10 dias de atraso">🎯 Atrasos +10 dias <span id="pv-a10-n"></span></button> <button id="btn-pv-sug" class="btn contorno mini" type="button" title="Nova data sugerida para cada pedido, em dias úteis, pela etapa e pelo prazo da transportadora">📅 Sugestão de nova data</button> <button id="btn-prev-resp" class="btn contorno mini" type="button" hidden>👤 Responsáveis</button></h1>
         <p id="info-base" class="sub">Carregando…</p>
         <p id="info-intelipost" class="info-base"></p>
         <p id="info-tickets" class="info-base"></p>
@@ -1021,6 +1022,29 @@
       </section>
     </main>
 
+    <main class="conteudo" id="pagina-sugdata" hidden>
+      <section class="filtros-cartao filtros-ger" aria-label="Filtros">
+        <span class="filtros-rot">⛉ Filtros</span>
+        <label>Busca<input id="sug-busca" type="search" placeholder="NF ou pedido"></label>
+        <label>Transportadora<select id="sug-transp"><option value="">Todas</option></select></label>
+        <label>Etapa<select id="sug-etapa"><option value="">Todas</option><option value="exp">Faturado, aguardando expedição</option><option value="col">Aguardando coleta / despachado</option><option value="tr">Em trânsito</option><option value="ins">Insucesso na entrega</option><option value="ag">Agendamento</option><option value="rota">Saiu para entrega</option></select></label>
+      </section>
+      <div class="titulo-pagina com-acoes">
+        <div>
+          <h1>Preventivo · 📅 Sugestão de nova data <button id="sug-voltar" class="btn amarelo mini" type="button">← Voltar ao Preventivo</button></h1>
+          <p class="sub">Para cada pedido em aberto: a etapa (micro status), as datas de criação, faturamento e expedição, o prometido e o prazo da transportadora, tudo em <b>dias úteis</b>. Se há ocorrência em andamento, os dias desde a abertura dela não contam no prazo.</p>
+          <p id="sug-info" class="info-base">Abra a página para calcular.</p>
+        </div>
+        <div class="acoes-robo"><button id="sug-xl" class="btn contorno" type="button">⬇ Excel</button></div>
+      </div>
+      <section class="kpis" id="sug-cards"></section>
+      <section class="cartao">
+        <div class="cartao-topo"><div><h2 id="sug-tit">Pedidos</h2>
+          <p class="sub" id="sug-crit-aviso" hidden>🚨 <b>Caso crítico:</b> pedido de dropshipping em <b>Despachado</b> há mais de 20 dias úteis (desde a expedição; sem ela, desde o faturamento). Procurar com a transportadora onde está a carga. <button id="sug-msg-tp" class="btn mini" type="button">⧉ Mensagem por transportadora (todos)</button></p></div></div>
+        <div class="tabela-wrap"><table class="tabela-pedidos sug-tab"><thead id="sug-head"></thead><tbody id="sug-linhas"></tbody></table></div>
+        <p class="sub" id="sug-mais"></p>
+      </section>
+    </main>
     <main class="conteudo" id="pagina-a10" hidden>
       <section class="filtros-cartao filtros-ger ra-filtros" aria-label="Filtros">
         <span class="filtros-rot">⛉ Filtros</span>
@@ -2149,43 +2173,44 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=727"></script>
-  <script src="mapa-brasil.js?v=727"></script>
-  <script src="cidades-br.js?v=727"></script>
-  <script src="transp-analises.js?v=727"></script>
-  <script src="scorecard.js?v=727"></script>
-  <script src="vence-hoje.js?v=727"></script>
-  <script src="colunas.js?v=727"></script>
-  <script src="reclame.js?v=727"></script>
-  <script src="debitos.js?v=727"></script>
-  <script src="debplan.js?v=727"></script>
-  <script src="ctedup.js?v=727"></script>
-  <script src="atraso10.js?v=727"></script>
-  <script src="troca-notas.js?v=727"></script>
-  <script src="app.js?v=727"></script>
-  <script src="ordenar.js?v=727"></script>
-  <script src="menu.js?v=727"></script>
-  <script src="ajuda.js?v=727"></script>
-  <script src="documentos.js?v=727"></script>
-  <script src="barrar.js?v=727"></script>
-  <script src="naoloc.js?v=727"></script>
-  <script src="faltas.js?v=727"></script>
-  <script src="repopre.js?v=727"></script>
-  <script src="at.js?v=727"></script>
-  <script src="motor.js?v=727"></script>
-  <script src="retornos-semana.js?v=727"></script>
-  <script src="links.js?v=727"></script>
-  <script src="retlink.js?v=727"></script>
-  <script src="linksrast.js?v=727"></script>
-  <script src="integracoes.js?v=727"></script>
-  <script src="cobranca-massa.js?v=727"></script>
-  <script src="gargalos.js?v=727"></script>
-  <script src="filas.js?v=727"></script>
-  <script src="repo360.js?v=727"></script>
-  <script src="filtros.js?v=727"></script>
-  <script src="alerta-link.js?v=727"></script>
-  <script src="chamados.js?v=727"></script>
-  <script src="comprovante.js?v=727"></script>
-  <script src="fechados.js?v=727"></script>
+  <script src="config.js?v=728"></script>
+  <script src="mapa-brasil.js?v=728"></script>
+  <script src="cidades-br.js?v=728"></script>
+  <script src="transp-analises.js?v=728"></script>
+  <script src="scorecard.js?v=728"></script>
+  <script src="vence-hoje.js?v=728"></script>
+  <script src="colunas.js?v=728"></script>
+  <script src="reclame.js?v=728"></script>
+  <script src="debitos.js?v=728"></script>
+  <script src="debplan.js?v=728"></script>
+  <script src="ctedup.js?v=728"></script>
+  <script src="sugdata.js?v=728"></script>
+  <script src="atraso10.js?v=728"></script>
+  <script src="troca-notas.js?v=728"></script>
+  <script src="app.js?v=728"></script>
+  <script src="ordenar.js?v=728"></script>
+  <script src="menu.js?v=728"></script>
+  <script src="ajuda.js?v=728"></script>
+  <script src="documentos.js?v=728"></script>
+  <script src="barrar.js?v=728"></script>
+  <script src="naoloc.js?v=728"></script>
+  <script src="faltas.js?v=728"></script>
+  <script src="repopre.js?v=728"></script>
+  <script src="at.js?v=728"></script>
+  <script src="motor.js?v=728"></script>
+  <script src="retornos-semana.js?v=728"></script>
+  <script src="links.js?v=728"></script>
+  <script src="retlink.js?v=728"></script>
+  <script src="linksrast.js?v=728"></script>
+  <script src="integracoes.js?v=728"></script>
+  <script src="cobranca-massa.js?v=728"></script>
+  <script src="gargalos.js?v=728"></script>
+  <script src="filas.js?v=728"></script>
+  <script src="repo360.js?v=728"></script>
+  <script src="filtros.js?v=728"></script>
+  <script src="alerta-link.js?v=728"></script>
+  <script src="chamados.js?v=728"></script>
+  <script src="comprovante.js?v=728"></script>
+  <script src="fechados.js?v=728"></script>
 </body>
 </html>

@@ -1,0 +1,149 @@
+// Preventivo › 📅 Sugestão de nova data (Brenda 28/12): pela etapa (micro status), datas de criação/faturamento/expedição × prometido
+// e o prazo da transportadora em DIAS ÚTEIS (sem sáb/dom e feriados nacionais), sugere a nova data de entrega de cada pedido em aberto.
+// Ocorrência em andamento: os dias úteis desde a abertura da ocorrência não contam no prazo da transportadora (prazo "pausado").
+// Drop em "Despachado" há mais de 20 dias úteis = crítico: localizar com a transportadora (mensagem pronta com produto, fornecedor e volumes).
+(function () {
+  const $ = (id) => document.getElementById(id);
+  if (!$("pagina-sugdata")) return;
+  const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const norm = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+  const fmt = (n) => Number(n || 0).toLocaleString("pt-BR");
+  const br = (d) => { const m = String(d || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ""; };
+  const hojeISO = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  const toast = (msg, erro) => { const t = $("toast"); if (!t) return alert(msg); t.textContent = msg; t.classList.toggle("erro", !!erro); t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), erro ? 6000 : 3500); };
+  const copiar = (t) => (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Mensagem copiada."), () => prompt("Copie a mensagem:", t));
+  const chNF = (v) => String(v ?? "").trim().split("-").map((x) => x.trim().replace(/\.0+$/, "").replace(/^0+(?=\d)/, "")).join("-");
+  const transpK = (n) => { const b = (window.__nomeTranspBase ? window.__nomeTranspBase(n) : n) || n || "(sem transportadora)"; return /TEMPO JUSTO|^VM\b|VM TRANSPORTES/.test(norm(b)) ? "VM / Tempo Justo" : b; };
+
+  // ---------- dias úteis ----------
+  let FER = new Set();
+  const D = (iso) => new Date(String(iso).slice(0, 10) + "T12:00:00Z"), iso = (d) => d.toISOString().slice(0, 10);
+  const util = (d) => { const w = d.getUTCDay(); return w !== 0 && w !== 6 && !FER.has(iso(d)); };
+  const du = (a, b) => { if (!a || !b) return null; let x = D(a), y = D(b), s = 1; if (x > y) { [x, y] = [y, x]; s = -1; } let n = 0; for (let d = new Date(x.getTime() + 864e5); d <= y; d = new Date(d.getTime() + 864e5)) if (util(d)) n++; return n * s; };
+  const soma = (a, n) => { let d = D(a), k = 0; while (k < n) { d = new Date(d.getTime() + 864e5); if (util(d)) k++; } return iso(d); };
+
+  // ---------- etapa pelo micro status ----------
+  const ETAPAS = [
+    ["exp", "Faturado, aguardando expedição", 2], ["col", "Aguardando coleta / despachado", 1], ["tr", "Em trânsito", 0],
+    ["ins", "Insucesso na entrega", 3], ["ag", "Agendamento", 3], ["rota", "Saiu para entrega", 1]];
+  const etapaDe = (p) => {
+    const m = norm(p.micro_status), s = norm(p.status_intelipost);
+    if (/SAIU PARA ENTREGA|EM ROTA|ROTA DE ENTREGA/.test(m)) return "rota";
+    if (/AUSENTE|ENDERECO|MUDOU|RECUS|FECHADO|AGUARDANDO INSTRU|TENTATIVA|INSUCESSO|NAO LOCALIZ/.test(m)) return "ins";
+    if (/AGENDA/.test(m)) return "ag";
+    if (!p.data_expedicao || /FATURAD|SEPARA|AGUARDANDO EXPEDI|SEM EXPEDI/.test(m)) return "exp";
+    if (/^(DESPACHADO|FALHA AO CRIAR|CRIADO|PRE.?LISTA)/.test(s) || /AGUARDANDO COLETA|PRE.?LISTA|EMISSAO DO CT|CRIADO/.test(m)) return "col";
+    return "tr";
+  };
+
+  let L = [], card = "todos", carregado = false, carregando = false, OC = new Map(), DS = new Map();
+  async function carregar() {
+    if (carregando) return; carregando = true; $("sug-info").textContent = "Calculando…";
+    try {
+      const sb = window.__sb, B = (window.__basePainel ? window.__basePainel(true) : []) || [];
+      if (!B.length) { $("sug-info").textContent = "A base ainda está carregando. Abra a página de novo em alguns segundos."; return; }
+      if (sb) {
+        const [fr, oc, ds] = await Promise.all([
+          sb.from("feriados").select("data,uf").limit(2000).then((r) => r.data || [], () => []),
+          (async () => { const out = []; for (let de = 0; ; de += 1000) { const r = await sb.from("ocorrencias_tk").select("nf,status,criado_em,motivo").ilike("status", "%andamento%").range(de, de + 999); if (r.error || !r.data) break; out.push(...r.data); if (r.data.length < 1000) break; } return out; })().catch(() => []),
+          (async () => { const out = []; for (let de = 0; ; de += 1000) { const r = await sb.from("drop_desmembrados").select("nf,descricao,qtde,item").range(de, de + 999); if (r.error || !r.data) break; out.push(...r.data); if (r.data.length < 1000) break; } return out; })().catch(() => [])]);
+        FER = new Set(fr.filter((x) => !x.uf).map((x) => String(x.data).slice(0, 10)));
+        OC = new Map(); oc.forEach((o) => { const k = chNF(o.nf), c = o.criado_em ? String(o.criado_em).slice(0, 10) : null; const a = OC.get(k); if (!a || (c && (!a.desde || c < a.desde))) OC.set(k, { desde: c, motivo: o.motivo || "" }); });
+        DS = new Map(); ds.forEach((d) => { if (!d.nf) return; const k = chNF(d.nf), a = DS.get(k) || { prod: [], vol: 0 }; if (d.descricao && !a.prod.includes(d.descricao)) a.prod.push(d.descricao); a.vol += Number(d.qtde) || 0; DS.set(k, a); });
+      }
+      const h = hojeISO(), FIM = /^(ENTREGUE|CANCELAD|DEVOLVID|EXTRAVI|SINISTR)/;
+      L = B.filter((p) => !p.entregue_ip && !FIM.test(norm(p.status_intelipost))).map((p) => {
+        const x = p.extra || {}, et = etapaDe(p), prom = p.prev_original || p.prev_atual || null;
+        const fat = x.faturamento ? String(x.faturamento).slice(0, 10) : null, exp = p.data_expedicao ? String(p.data_expedicao).slice(0, 10) : null, cri = p.data_criacao ? String(p.data_criacao).slice(0, 10) : null;
+        const prazoInf = Number(x.prazo_transp) > 0 ? Number(x.prazo_transp) : null;
+        const prazoT = prazoInf || (prom && (exp || fat || cri) ? Math.max(1, du(exp || fat || cri, prom)) : 5);
+        const oc = OC.get(chNF(p.nf)) || null, pausa = oc && oc.desde ? Math.max(0, du(oc.desde, h)) : 0;
+        const usados = exp ? Math.max(0, du(exp, h) - pausa) : 0;
+        let faltam, como;
+        if (et === "exp") { faltam = 2 + prazoT; como = `2 d.u. para expedir + ${prazoT} d.u. da transportadora`; }
+        else if (et === "col") { faltam = 1 + prazoT; como = `1 d.u. para coletar + ${prazoT} d.u. da transportadora`; }
+        else if (et === "tr") { const r = prazoT - usados; faltam = r > 0 ? r : 2; como = r > 0 ? `prazo ${prazoT} d.u. − ${usados} já usados${pausa ? ` (sem os ${pausa} d.u. da ocorrência)` : ""}` : `prazo da transportadora já estourado (${usados} de ${prazoT} d.u.): +2 d.u.`; }
+        else if (et === "ins") { faltam = 3; como = "insucesso: 3 d.u. para nova tentativa"; }
+        else if (et === "ag") { faltam = 3; como = "agendamento: 3 d.u."; }
+        else { faltam = 1; como = "saiu para entrega: 1 d.u."; }
+        const sug = soma(h, Math.max(1, faltam)), dif = prom ? du(prom, sug) : null;
+        const drop = norm(p.origem).includes("DROP"), desp = /^DESPACHADO/.test(norm(p.status_intelipost)), desde = exp || fat || cri, duDesp = desp && desde ? du(desde, h) : 0;
+        const ds = DS.get(chNF(p.nf)) || null;
+        return { p, pedido: p.pedido, nf: p.nf, transp: transpK(p.transportadora), uf: p.uf || "", cidade: p.cidade || "", micro: p.micro_status || p.status_intelipost || "", et,
+          cri, fat, exp, prom, prazoT, prazoInf: !!prazoInf, usados, pausa, oc, faltam, como, sug, dif, atrasado: !!(prom && prom < h), nova: (p._t && p._t.nova_data) || null,
+          crit: drop && desp && duDesp > 20, duDesp, desde, forn: x.fornecedor || "", sku: x.sku || "", prod: ds ? ds.prod.join(" + ") : "", vol: ds && ds.vol ? ds.vol : null, promob: x.promob || "" };
+      });
+      carregado = true;
+      const opts = (id, vals, t) => { const v = $(id).value; $(id).innerHTML = `<option value="">${t}</option>` + [...new Set(vals.filter(Boolean))].sort((a, z) => a.localeCompare(z)).map((x) => `<option${x === v ? " selected" : ""}>${esc(x)}</option>`).join(""); };
+      opts("sug-transp", L.map((x) => x.transp), "Todas");
+      $("sug-info").textContent = `${fmt(L.length)} pedidos em aberto · calculado agora em dias úteis (sem sábado, domingo e feriados nacionais).`;
+      desenhar();
+    } catch (e) { $("sug-info").textContent = "Não consegui calcular: " + (e.message || e); }
+    finally { carregando = false; }
+  }
+
+  const CARDS = [
+    ["todos", "Todos em aberto", () => true, ""],
+    ["vai", "⚠ Sugestão depois do prometido", (x) => !x.atrasado && x.dif > 0, "laranja"],
+    ["atr", "🔴 Já atrasados", (x) => x.atrasado, "vermelho"],
+    ["oc", "⏸ Com ocorrência em andamento", (x) => !!x.oc, "roxo"],
+    ["crit", "🚨 Drop despachado +20 dias úteis", (x) => x.crit, "vermelho critico"]];
+  const passa = (x) => { const q = norm($("sug-busca").value), t = $("sug-transp").value, e = $("sug-etapa").value;
+    if (t && x.transp !== t) return false; if (e && x.et !== e) return false;
+    if (q && ![x.nf, x.pedido, x.promob].some((v) => norm(v).includes(q))) return false; return true; };
+  const lista = () => { const f = (CARDS.find((c) => c[0] === card) || CARDS[0])[2]; return L.filter(passa).filter(f).sort((a, b) => card === "crit" ? b.duDesp - a.duDesp : (b.dif ?? -99) - (a.dif ?? -99)); };
+  const etNome = (k) => (ETAPAS.find((e) => e[0] === k) || [, k])[1];
+
+  function msgCrit(x) {
+    return `🚨 URGENTE · LOCALIZAR PEDIDO · ${x.transp}\n\nOlá, equipe ${x.transp}! Este pedido está como DESPACHADO há ${x.duDesp} dias úteis, sem nenhuma movimentação. Precisamos localizar a mercadoria:\n\n`
+      + `• NF: ${x.nf || "—"}\n• Pedido: ${x.promob || x.pedido}\n• Produto: ${x.prod || (x.sku ? "SKU " + x.sku : "não informado na base")}\n• Fornecedor: ${x.forn || "não informado"}\n• Volumes: ${x.vol || "não informado na base"}\n`
+      + `• Despachado em: ${br(x.desde) || "—"}\n• Destino: ${[x.cidade, x.uf].filter(Boolean).join(" / ") || "—"}\n\nPor favor, verifiquem onde está essa carga e nos retornem HOJE com a localização e a previsão de entrega. Obrigado!`;
+  }
+
+  function desenhar() {
+    if (!carregado) return;
+    const F = L.filter(passa);
+    $("sug-cards").innerHTML = CARDS.map(([k, nome, f, cls]) => `<button class="kpi ${cls}${card === k ? " ativa" : ""}" data-sug="${k}"><span class="kpi-rot">${nome}</span><b class="kpi-num">${fmt(F.filter(f).length)}</b></button>`).join("");
+    const V = lista(), crit = card === "crit";
+    $("sug-tit").textContent = `${(CARDS.find((c) => c[0] === card) || CARDS[0])[1]} (${fmt(V.length)})`;
+    $("sug-crit-aviso").hidden = !crit;
+    $("sug-head").innerHTML = crit
+      ? `<tr><th>NF / pedido</th><th>Transportadora</th><th>Despachado desde</th><th class="num">Dias úteis</th><th>Produto</th><th>Fornecedor</th><th class="num">Volumes</th><th>Destino</th><th></th></tr>`
+      : `<tr><th>NF / pedido</th><th>Transportadora</th><th>Etapa (micro status)</th><th>Criação</th><th>Faturamento</th><th>Expedição</th><th>Prometido</th><th class="num" title="Prazo da transportadora em dias úteis (Intelipost; sem ele, expedição → prometido)">Prazo TP</th><th>Como calculei</th><th>Nova data sugerida</th><th class="num" title="Dias úteis da sugestão em relação ao prometido">vs prometido</th></tr>`;
+    const MAX = 500;
+    $("sug-linhas").innerHTML = V.slice(0, MAX).map((x) => crit
+      ? `<tr><td><b>${esc(x.nf)}</b><div class="s">${esc(x.promob || x.pedido)}</div></td><td>${esc(x.transp)}</td><td>${br(x.desde)}</td><td class="num"><b>${x.duDesp}</b></td>
+          <td>${esc(x.prod || (x.sku ? "SKU " + x.sku : "—"))}</td><td>${esc(x.forn || "—")}</td><td class="num">${x.vol || "—"}</td><td>${esc([x.cidade, x.uf].filter(Boolean).join(" / "))}</td>
+          <td><button class="btn mini" data-sug-msg="${esc(x.pedido)}" title="Copiar a mensagem para a transportadora">⧉ Mensagem</button></td></tr>`
+      : `<tr${x.oc ? ' class="sug-oc"' : ""}><td><b>${esc(x.nf)}</b><div class="s">${esc(x.pedido)}</div></td><td>${esc(x.transp)}</td><td>${esc(etNome(x.et))}<div class="s">${esc(x.micro)}</div></td>
+          <td>${br(x.cri)}</td><td>${br(x.fat)}</td><td>${br(x.exp)}</td><td>${br(x.prom)}${x.nova ? `<div class="s">nova data ${br(x.nova)}</div>` : ""}</td><td class="num">${x.prazoT}${x.prazoInf ? "" : '<div class="s">estimado</div>'}</td>
+          <td class="s">${esc(x.como)}${x.oc ? `<div class="sug-pausa">⏸ ocorrência em andamento${x.oc.desde ? " desde " + br(x.oc.desde) : ""}${x.oc.motivo ? " · " + esc(x.oc.motivo) : ""}: ${x.pausa} d.u. não contados</div>` : ""}</td>
+          <td><b>${br(x.sug)}</b></td><td class="num ${x.dif > 0 ? "ruim" : ""}">${x.dif == null ? "—" : (x.dif > 0 ? "+" : "") + x.dif}</td></tr>`).join("")
+      || `<tr><td colspan="11" class="vazio">Nenhum pedido aqui.</td></tr>`;
+    $("sug-mais").textContent = V.length > MAX ? `Mostrando ${MAX} de ${fmt(V.length)}. Use os filtros ou baixe o Excel para ver todos.` : "";
+  }
+
+  $("sug-cards").addEventListener("click", (e) => { const b = e.target.closest("[data-sug]"); if (!b) return; card = b.dataset.sug; desenhar(); });
+  ["sug-transp", "sug-etapa"].forEach((id) => $(id).addEventListener("change", desenhar));
+  let esp; $("sug-busca").addEventListener("input", () => { clearTimeout(esp); esp = setTimeout(desenhar, 200); });
+  $("sug-linhas").addEventListener("click", (e) => { const b = e.target.closest("[data-sug-msg]"); if (!b) return; const x = L.find((y) => y.pedido === b.dataset.sugMsg); if (x) copiar(msgCrit(x)); });
+  $("sug-msg-tp").addEventListener("click", () => {
+    const V = lista().filter((x) => x.crit); if (!V.length) return toast("Nenhum pedido crítico com esses filtros.", true);
+    const G = new Map(); V.forEach((x) => G.set(x.transp, (G.get(x.transp) || []).concat(x)));
+    copiar([...G].map(([t, X]) => `🚨 URGENTE · LOCALIZAR PEDIDOS · ${t}\n\nOlá, equipe ${t}! Estes pedidos estão como DESPACHADOS há mais de 20 dias úteis, sem movimentação. Precisamos localizar as mercadorias:\n\n`
+      + X.map((x) => `• NF ${x.nf} · ${x.prod || (x.sku ? "SKU " + x.sku : "produto não informado")} · fornecedor ${x.forn || "—"} · ${x.vol ? x.vol + " volume(s)" : "volumes não informados"} · despachado em ${br(x.desde)} · ${[x.cidade, x.uf].filter(Boolean).join("/")}`).join("\n")
+      + `\n\nPor favor, nos retornem HOJE com a localização e a previsão de entrega de cada um. Obrigado!`).join("\n\n――――――――――\n\n"));
+  });
+  $("sug-xl").addEventListener("click", () => {
+    const V = lista();
+    const rows = [["NF", "Pedido", "Pedido Promob", "Transportadora", "Etapa", "Micro status", "Criação", "Faturamento", "Expedição", "Prometido", "Nova data (E-loggia)", "Prazo TP (d.u.)", "D.u. usados", "Ocorrência em andamento desde", "D.u. não contados (ocorrência)", "Como calculei", "Nova data sugerida", "vs prometido (d.u.)", "Drop despachado +20 d.u.", "Despachado desde", "Produto", "Fornecedor", "Volumes", "Cidade", "UF"]]
+      .concat(V.map((x) => [x.nf, x.pedido, x.promob, x.transp, etNome(x.et), x.micro, br(x.cri), br(x.fat), br(x.exp), br(x.prom), br(x.nova), x.prazoT, x.usados, x.oc ? br(x.oc.desde) : "", x.pausa || "", x.como, br(x.sug), x.dif ?? "", x.crit ? "SIM" : "", x.crit ? br(x.desde) : "", x.prod || (x.sku ? "SKU " + x.sku : ""), x.forn, x.vol || "", x.cidade, x.uf]));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "Sugestão de data");
+    XLSX.writeFile(wb, `Sugestao de nova data ${hojeISO().split("-").reverse().join("-")}.xlsx`);
+  });
+  // botão no Preventivo / voltar
+  $("btn-pv-sug").addEventListener("click", () => { const b = document.querySelector('.menu-item[data-pagina="sugdata"]'); if (b) b.click(); });
+  $("sug-voltar").addEventListener("click", () => { const p = document.querySelector('.menu-item[data-pagina="preventivo"]'); if (p) p.click(); });
+  new MutationObserver(() => { if (!$("pagina-sugdata").hidden && !carregando) carregar(); }).observe($("pagina-sugdata"), { attributes: true, attributeFilter: ["hidden"] });
+  window.__sugTeste = { du, soma, etapaDe, setFer: (s) => (FER = s) };
+})();
