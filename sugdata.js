@@ -19,8 +19,15 @@
   let FER = new Set();
   const D = (iso) => new Date(String(iso).slice(0, 10) + "T12:00:00Z"), iso = (d) => d.toISOString().slice(0, 10);
   const util = (d) => { const w = d.getUTCDay(); return w !== 0 && w !== 6 && !FER.has(iso(d)); };
-  const du = (a, b) => { if (!a || !b) return null; let x = D(a), y = D(b), s = 1; if (x > y) { [x, y] = [y, x]; s = -1; } let n = 0; for (let d = new Date(x.getTime() + 864e5); d <= y; d = new Date(d.getTime() + 864e5)) if (util(d)) n++; return n * s; };
-  const soma = (a, n) => { let d = D(a), k = 0; while (k < n) { d = new Date(d.getTime() + 864e5); if (util(d)) k++; } return iso(d); };
+  // índice acumulado de dias úteis (2024–2028): du e soma viram contas diretas (antes era dia a dia por pedido → lento)
+  const T0 = Date.UTC(2024, 0, 1) / 864e5, NDIAS = 365 * 5;
+  let ACU = null, UTEIS = null;
+  const montarIdx = () => { ACU = new Int32Array(NDIAS + 1); UTEIS = []; let n = 0;
+    for (let k = 0; k <= NDIAS; k++) { const d = new Date((T0 + k) * 864e5); if (util(d)) { n++; UTEIS.push(k); } ACU[k] = n; } };
+  const kDe = (a) => Math.round(D(a).getTime() / 864e5 - 0.5) - T0;
+  const du = (a, b) => { if (!a || !b) return null; if (!ACU) montarIdx(); const x = kDe(a), y = kDe(b); if (x < 0 || y < 0 || x > NDIAS || y > NDIAS) return Math.round((y - x) * 5 / 7); return ACU[y] - ACU[x]; };
+  const soma = (a, n) => { if (!ACU) montarIdx(); const x = kDe(a); if (x < 0 || x > NDIAS) return iso(new Date(D(a).getTime() + Math.ceil(n * 7 / 5) * 864e5)); const alvo = ACU[x] + n;
+    let lo = 0, hi = UTEIS.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (ACU[UTEIS[m]] < alvo) lo = m + 1; else hi = m; } return iso(new Date((T0 + UTEIS[lo]) * 864e5 + 12 * 3600e3)); };
 
   // Brenda 28/12: matriz = séries do CNPJ 0001 (4, 6, 7, 31, 94) → 5 dias CORRIDOS para expedir; filial → 6 dias úteis
   const SERIES_MATRIZ = new Set([4, 6, 7, 31, 94]);
@@ -44,12 +51,21 @@
     return "tr";
   };
 
-  let L = [], card = "todos", carregado = false, carregando = false, OC = new Map(), DS = new Map();
-  async function carregar() {
-    if (carregando) return; carregando = true; $("sug-info").textContent = "Calculando…";
+  let L = [], card = "todos", carregado = false, carregando = false, OC = new Map(), DS = new Map(), extrasEm = 0, calcEm = 0;
+  async function carregar(forcar) {
+    if (carregando) return;
+    if (!forcar && carregado && Date.now() - calcEm < 300000) return desenhar();
+    carregando = true; $("sug-info").textContent = "Calculando…";
     try {
-      const sb = window.__sb, B = (window.__basePainel ? window.__basePainel(true) : []) || [];
+      const B = (window.__basePainel ? window.__basePainel(!carregado) : []) || [];
       if (!B.length) { $("sug-info").textContent = "A base ainda está carregando. Abra a página de novo em alguns segundos."; return; }
+      calcular(B);
+      if (Date.now() - extrasEm > 300000) { extrasEm = Date.now(); $("sug-info").textContent += " · lendo ocorrências e desmembrados…"; carregarExtras().then(() => { calcular(B); }).catch(() => {}); }
+    } catch (e) { $("sug-info").textContent = "Não consegui calcular: " + (e.message || e); }
+    finally { carregando = false; }
+  }
+  async function carregarExtras() {
+      const sb = window.__sb;
       if (sb) {
         const [fr, oc, ds] = await Promise.all([
           sb.from("feriados").select("data,uf").limit(2000).then((r) => r.data || [], () => []),
@@ -58,7 +74,10 @@
         FER = new Set(fr.filter((x) => !x.uf).map((x) => String(x.data).slice(0, 10)));
         OC = new Map(); oc.forEach((o) => { const k = chNF(o.nf), c = o.criado_em ? String(o.criado_em).slice(0, 10) : null; const a = OC.get(k); if (!a || (c && (!a.desde || c < a.desde))) OC.set(k, { desde: c, motivo: o.motivo || "" }); });
         DS = new Map(); ds.forEach((d) => { if (!d.nf) return; const k = chNF(d.nf), a = DS.get(k) || { prod: [], vol: 0 }; if (d.descricao && !a.prod.includes(d.descricao)) a.prod.push(d.descricao); a.vol += Number(d.qtde) || 0; DS.set(k, a); });
+        ACU = null;   // feriados chegaram: refaz o índice de dias úteis
       }
+  }
+  function calcular(B) {
       const h = hojeISO(), FIM = /^(ENTREGUE|CANCELAD|DEVOLVID|EXTRAVI|SINISTR)/;
       L = B.filter((p) => !p.entregue_ip && !FIM.test(norm(p.status_intelipost))).map((p) => {
         const x = p.extra || {}, et = etapaDe(p), prom = p.prev_original || p.prev_atual || null;
@@ -87,10 +106,9 @@
       carregado = true;
       const opts = (id, vals, t) => { const v = $(id).value; $(id).innerHTML = `<option value="">${t}</option>` + [...new Set(vals.filter(Boolean))].sort((a, z) => a.localeCompare(z)).map((x) => `<option${x === v ? " selected" : ""}>${esc(x)}</option>`).join(""); };
       opts("sug-transp", L.map((x) => x.transp), "Todas");
-      $("sug-info").textContent = `${fmt(L.length)} pedidos em aberto · calculado agora em dias úteis (sem sábado, domingo e feriados nacionais).`;
+      calcEm = Date.now();
+      $("sug-info").textContent = `${fmt(L.length)} pedidos em aberto · calculado às ${new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} em dias úteis (sem sábado, domingo e feriados nacionais).`;
       desenhar();
-    } catch (e) { $("sug-info").textContent = "Não consegui calcular: " + (e.message || e); }
-    finally { carregando = false; }
   }
 
   const CARDS = [
