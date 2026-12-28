@@ -381,21 +381,21 @@
       const resp = kd.respostas.filter((r) => r.nome === x.nome), dR = new Set(resp.map((r) => dia(r.em)));
       const abriu = kd.acessos.filter((a) => a.nome === x.nome && dia(a.em) === h).map((a) => a.em).sort().pop() || null;
       const ultR = resp.map((r) => r.em).sort().pop() || null;
-      const sit = x.falta === 0 ? "ok" : !abriu ? "nao" : "parcial";
+      const sit = x.falta === 0 ? "ok" : x.atu > 0 ? "parcial" : abriu ? "abriu" : "nao";   // Brenda 28/12: parcial só se atualizou pelo menos 1
       return { nome: x.nome, tot: x.tot, atu: x.atu, falta: x.falta, abriu, ultR, dias: du.filter((d) => dR.has(d)).length, sit, fL: x.fL, link: true }; });
     // sem link: agrupa pela transportadora (VM + Tempo Justo juntas)
     const sem = new Map(); B.forEach((p) => { if (!p.transportadora || naLink.has(p.transportadora) || !precisa(p) || !pf(p)) return; const k = grupo(p.transportadora); if (!passaT(k)) return;
       const x = sem.get(k) || { nome: k, tot: 0, atu: 0, falta: 0, abriu: null, ultR: null, dias: 0, sit: "semlink", fL: [], link: false }; x.tot++; x.falta++; x.fL.push({ ...pedRow(p), sit: "Sem link", _link: "(sem link)" }); sem.set(k, x); });
-    const ord = { semlink: 0, nao: 1, parcial: 2, ok: 3 };
+    const ord = { semlink: 0, nao: 1, abriu: 1.5, parcial: 2, ok: 3 };
     lkpLin = L.concat([...sem.values()]).sort((a, b) => ord[a.sit] - ord[b.sit] || b.falta - a.falta);
     const ass = JSON.stringify(lkpLin.map(({ fL, ...r }) => r)); if (ass === lkpAss) return; lkpAss = ass;
     const n = (k) => lkpLin.filter((x) => x.sit === k).length, hora = new Date().getHours(), depois11 = hora >= 11;
     $("lkp-info").innerHTML = `Todas as transportadoras com pedidos para atualizar hoje (mesma regra do quadro abaixo), inclusive as que ainda não têm link. ${depois11 ? "<b>Já passou das 11h: cobre quem está em vermelho.</b>" : "Às 11h, cobre quem ainda estiver em vermelho."} O ⧉ copia a mensagem de cobrança.`;
-    $("lkp-cards").innerHTML = [[n("nao"), "Não abriram o link hoje", "verm"], [n("parcial"), "Atualizaram só uma parte", "laranja"], [n("ok"), "Atualizaram tudo", "verde"], [n("semlink"), "Sem link (gerar e enviar)", "verm"]]
+    $("lkp-cards").innerHTML = [[n("nao"), "Não abriram o link hoje", "verm"], [n("abriu"), "Abriram e não atualizaram nada", "verm"], [n("parcial"), "Atualizaram só uma parte", "laranja"], [n("ok"), "Atualizaram tudo", "verde"], [n("semlink"), "Sem link (gerar e enviar)", "verm"]]
       .map(([v, r, c]) => `<div class="lkk-card ${c}"><b>${fmt(v)}</b><span>${r}</span></div>`).join("");
-    const CH = { ok: ["verde", "🟢 Atualizou tudo"], parcial: ["laranja", "🟡 Parcial"], nao: ["verm", "🔴 Não abriu hoje"], semlink: ["verm", "⚫ Sem link"] };
+    const CH = { ok: ["verde", "🟢 Atualizou tudo"], parcial: ["laranja", "🟡 Parcial"], nao: ["verm", "🔴 Não abriu hoje"], abriu: ["verm", "🔴 Abriu, não atualizou"], semlink: ["verm", "⚫ Sem link"] };
     $("lkp-linhas").innerHTML = lkpLin.map((x) => { const [c, r] = CH[x.sit];
-      return `<tr class="${x.sit === "nao" || x.sit === "semlink" ? (depois11 ? "lkp-ruim" : "") : ""}"><td><b>${esc(x.nome)}</b></td><td><span class="lkp-chip ${c}">${r}</span></td>
+      return `<tr class="${x.sit === "nao" || x.sit === "abriu" || x.sit === "semlink" ? (depois11 ? "lkp-ruim" : "") : ""}"><td><b>${esc(x.nome)}</b></td><td><span class="lkp-chip ${c}">${r}</span></td>
         <td class="num">${fmt(x.tot)}</td><td class="num">${fmt(x.atu)}</td><td class="num">${x.falta ? `<a data-lkp="${esc(x.nome)}">${fmt(x.falta)}</a>` : "0"}</td><td class="num">${pct(x.atu, x.tot)}</td>
         <td>${x.link ? (x.abriu ? new Date(x.abriu).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "✗ não abriu") : "—"}</td>
         <td class="num"><span class="lkp-dias">${x.link ? `${x.dias}/7` : "—"}</span></td><td>${x.link ? quando(x.ultR) : "—"}</td>
