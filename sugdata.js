@@ -199,7 +199,15 @@
     if (x) { const g = G.find(([t]) => t === x.dataset.tpXl); if (g) xlCrit(g[1], g[0]); }
     if (e.target.closest("[data-tp-xl-todos]")) xlCrit(G.flatMap(([t, X]) => X), "todas as transportadoras");
   });
-  $("sug-xl").addEventListener("click", () => {
+  $("sug-ret").addEventListener("click", () => {   // Brenda 29/12: subir as sugestões em massa pelo Enviar retornos do Preventivo
+      const V = lista().filter((x) => x.sug); if (!V.length) return alert("Nenhum pedido com sugestão nesta lista.");
+      const D = (s) => { const [a, m, d] = s.split("-").map(Number); return new Date(a, m - 1, d); };
+      const aoa = [["Pedido Intelipost", "NF", "Transportadora", "Nova Data", "Observação"]].concat(V.map((x) => [x.pedido, x.nf, x.transp, D(x.sug), ""]));
+      const ws = XLSX.utils.aoa_to_sheet(aoa, { cellDates: true }); for (let r = 1; r < aoa.length; r++) { const c = ws["D" + (r + 1)]; if (c) c.z = "dd/mm/yyyy"; }
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Retornos"); XLSX.writeFile(wb, `retornos_sugestao_${V.length}_pedidos.xlsx`);
+      alert(`${V.length} pedidos na planilha, com a nova data sugerida.\n\nConfira, apague as linhas que não quiser e suba em Preventivo › Enviar retornos. A observação fica em branco: a que já existe não é apagada.`);
+    });
+    $("sug-xl").addEventListener("click", () => {
     const V = lista();
     const rows = [["NF", "Pedido", "Pedido Promob", "Transportadora", "Etapa", "Micro status", "Criação", "Faturamento", "Expedição", "Prometido", "Nova data (E-loggia)", "Prazo TP (d.u.)", "D.u. usados", "Ocorrência em andamento desde", "D.u. não contados (ocorrência)", "Como calculei", "Nova data sugerida", "vs prometido (d.u.)", "Drop despachado +20 d.u.", "Despachado desde", "Produto", "Fornecedor", "Volumes", "Cidade", "UF"]]
       .concat(V.map((x) => [x.nf, x.pedido, x.promob, x.transp, etNome(x.et), x.micro, br(x.cri), br(x.fat), br(x.exp), br(x.prom), br(x.nova), x.prazoT, x.usados, x.oc ? br(x.oc.desde) : "", x.pausa || "", x.como, br(x.sug), x.dif ?? "", x.crit ? "SIM" : "", x.crit ? br(x.desde) : "", x.prod || (x.sku ? "SKU " + x.sku : ""), x.forn, x.vol || "", x.cidade, x.uf]));
