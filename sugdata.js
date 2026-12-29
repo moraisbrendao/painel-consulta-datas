@@ -83,6 +83,7 @@
         ACU = null;   // feriados chegaram: refaz o índice de dias úteis
       }
   }
+  const RECESSO = ["2026-12-30", "2027-01-04"];   // Brenda 29/12
   let LR = null;   // Brenda 29/12: só pedidos SEM nenhum retorno da transportadora pelo link (link_respostas)
   let SCE = null;   // etapa do Scallia por pedido (app.js); Brenda 29/12: drop em Transferência no Scallia não é crítico
   function calcular(B) {
@@ -106,7 +107,10 @@
         else if (et === "ag") { faltam = 3; como = "agendamento: 3 d.u."; }
         else if (ehInterior(p)) { faltam = 7; como = "saiu para entrega no interior: até 7 d.u."; }
         else { faltam = 1; como = "saiu para entrega (capital): 1 d.u."; }
-        const sug = soma(base0, Math.max(1, faltam)), dif = prom ? du(prom, sug) : null;
+        let sug = soma(base0, Math.max(1, faltam));
+        // Brenda 29/12: sugestão que cai entre 30/12 e 04/01 (fim de ano) vai para o 1º dia útil depois de 04/01
+        if (sug >= RECESSO[0] && sug <= RECESSO[1]) { sug = soma(RECESSO[1], 1); como += " · caiu no fim de ano (30/12 a 04/01): passei para depois de 04/01"; }
+        const dif = prom ? du(prom, sug) : null;
         const drop = norm(p.origem).includes("DROP"), desp = /^DESPACHADO/.test(norm(p.status_intelipost)), desde = exp || fat || cri, duDesp = desp && desde ? du(desde, h) : 0;
         const ds = DS.get(chNF(p.nf)) || null;
         const scTransf = drop && desp && duDesp > 20 && SCE ? /^TRANSFER/.test(norm(SCE(p) || "")) : false;
