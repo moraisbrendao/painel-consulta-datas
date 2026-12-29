@@ -2409,3 +2409,6 @@ tr.sug-oc { background: #faf5ff; }
 .t-cmp-analise .t-cmp-rec{font-size:15px;margin-bottom:6px}
 .t-cmp-analise ul{margin:4px 0 6px 18px;padding:0}
 .t-cmp-analise li{margin:3px 0}
+
+/* Brenda 29/12: quadro "Vence hoje: entregou ou virou atraso?" tirado da tela (código mantido em vence-hoje.js) */
+#vh { display: none !important; }
