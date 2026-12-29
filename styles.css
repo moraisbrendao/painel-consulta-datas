@@ -2390,3 +2390,13 @@ tr.sug-oc { background: #faf5ff; }
 #sug-cards .kpi.critico { animation: pisca-sug 1.4s ease-in-out infinite; }
 @keyframes pisca-sug { 50% { box-shadow: 0 0 0 5px rgba(239,68,68,.28); } }
 #sug-tps { margin: 6px 0 14px; } #sug-tps h3 { margin: 8px 0 6px; } .sug-tps-tab { max-width: 720px; }
+
+/* Saídas por transportadora por dia (saidas.js) */
+#sd-tab th.sd-fds,#sd-tab td.sd-zero{color:#9aa3b2}
+#sd-tab th.sd-fds{background:#f1f3f6}
+#sd-tab th.sd-hoje{background:#fff3b0}
+#sd-tab td.sd-zero{text-align:center}
+#sd-tab td.forte,#sd-tab tr.sd-total td{font-weight:700}
+#sd-tab tfoot tr.sd-total td{border-top:2px solid #1f2a44;background:#f7f8fa}
+#sd-tab td:first-child{white-space:nowrap}
+#sd-info .clic{text-decoration:underline;cursor:pointer}

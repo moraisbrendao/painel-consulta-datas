@@ -1585,7 +1585,7 @@ ${extra}
 
   // lê só as colunas que a Visão Gerencial usa, em páginas paralelas (não depende de função nova no banco)
   const G_COLS = "pedido,nf,canal,uf,cidade,transportadora,status_intelipost,micro_status,origem,data_expedicao,prev_original,prev_atual,ultima_atualizacao";
-  const G_COLS_NOVAS = ",data_criacao,data_entrega,range_atrasos,dias_atraso,status_prazo,sem_expedicao,trocas:extra->>trocas";
+  const G_COLS_NOVAS = ",data_criacao,data_entrega,range_atrasos,dias_atraso,status_prazo,sem_expedicao,trocas:extra->>trocas,fat:extra->>faturamento";
   let gGeracao = 0, gBaseEm = null;   // gBaseEm = data de envio da base que está na tela
   window.__gDados = () => gDados;   // atraso10.js (Brenda 01/12): base completa, com entregues, para o controle de atrasos +10 dias
   window.__carregarGerencial = () => carregarGerencial();
@@ -1607,7 +1607,7 @@ ${extra}
           status: b.status_intelipost, micro: b.micro_status, origem: b.origem, criado: b.data_criacao || null, despacho: b.data_expedicao, entrega: b.data_entrega || null,
           prevOrig: b.prev_original, prev: b.prev_atual, ult: b.ultima_atualizacao ? String(b.ultima_atualizacao).slice(0, 10) : null,
           range: b.range_atrasos || null, diasAtr: b.dias_atraso ?? null, sprazo: b.status_prazo || null, semExp: b.sem_expedicao || null,
-          trocas: Math.max(0, parseInt(b.trocas, 10) || 0) };
+          trocas: Math.max(0, parseInt(b.trocas, 10) || 0), fat: b.fat || null };
       });
     } catch (err) {
       if (minha !== gGeracao) return;
@@ -2957,6 +2957,7 @@ ${extra}
     [...tCmp.keys()].forEach((t) => { if (!tStats.some((x) => x.t === t)) tCmp.delete(t); });
     desenharDetalhe(); desenharPorTransp(L); desenharComparacao(); desenharHistorico();
     if (window.__tpa) window.__tpa(L);
+    if (window.__saidas) window.__saidas(L);   // saidas.js: pedidos faturados por transportadora por dia (Brenda 29/12)
     if (window.__scorecard) window.__scorecard(L);   // scorecard.js: nota mensal por transportadora (Brenda 23/12)   // transp-analises.js: Capacidade × Demanda, Confiabilidade das previsões, Mapa de calor (Brenda 30/11)
   }
   function desenharDetalhe() {
