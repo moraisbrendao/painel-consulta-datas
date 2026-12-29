@@ -1657,7 +1657,7 @@ ${extra}
     vencem: (r) => !r._fechado && r._d !== null && r._d >= 0 && r._d <= 5,
     // parados sem tratativa (Brenda 25/11): parado ≥ X dias, status fora de Despachado/Criado/Falha ao criar pedido/Pré lista de postagem,
     // sem ticket (detalhamento de tickets: fila, reposição, AT) e sem ocorrência
-    semtrat: (r) => G_CARD.parados(r) && !G_ST_INICIO.test(norm(r.status)) && !G_ST_INICIO.test(norm(r.micro)) && !temTkOuOc(r),
+    semtrat: (r) => G_CARD.parados(r) && !G_ST_INICIO.test(norm(r.status)) && !G_ST_INICIO.test(norm(r.micro)) && !temTkOuOc(r) && !norm(r.origem).includes("DROP"),   // Brenda 29/12: sem dropshipping
   };
   const G_ST_INICIO = /^(DESPACHADO|CRIADO|FALHA AO CRIAR|PRE[ -]?LISTA DE POSTAGEM)/;
   // links.js (visão Crítico, Brenda 30/11): o pedido tem ocorrência ou reposição? null = ainda não carregou
