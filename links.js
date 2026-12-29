@@ -111,6 +111,20 @@
     XLSX.writeFile(wb, `link_entregues_informados_${new Date().toISOString().slice(0, 10)}.xlsx`);
   });
   // parte 138 (Brenda 28/12): tirar NFs do link à mão (ex.: já entregues). Para voltar, digite a NF de novo com "voltar" na frente.
+  // parte 142 (Brenda 29/12): canais que as transportadoras devem priorizar ao máximo (card ⭐ e aviso no link, pedidos no topo)
+  $("lk-prio").addEventListener("click", async () => {
+    const r = await sb().from("link_canais_prio").select("canal").order("criado_em");
+    if (r.error) return alert(/relation|does not exist|schema cache/i.test(r.error.message) ? "Rode a parte 142 do SQL no Supabase primeiro." : "Não consegui ler: " + r.error.message);
+    const atual = (r.data || []).map((x) => x.canal);
+    const txt = prompt("Canais que as transportadoras devem PRIORIZAR AO MÁXIMO no link (separe por vírgula; deixe vazio para tirar a prioridade).\nBasta parte do nome: \"Madeira\" pega MadeiraMadeira.", atual.join(", "));
+    if (txt === null) return;
+    const novos = [...new Set(txt.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean))];
+    const sai = atual.filter((c) => !novos.includes(c)), entra = novos.filter((c) => !atual.includes(c));
+    if (sai.length) { const d = await sb().from("link_canais_prio").delete().in("canal", sai); if (d.error) return alert("Não consegui salvar: " + d.error.message); }
+    if (entra.length) { const i = await sb().from("link_canais_prio").insert(entra.map((canal) => ({ canal }))); if (i.error) return alert("Não consegui salvar: " + i.error.message); }
+    $("lk-prio").textContent = `⭐ Canais prioritários${novos.length ? " (" + novos.length + ")" : ""}`;
+    alert(novos.length ? `Pronto! No link, os pedidos de ${novos.join(", ")} aparecem primeiro, com aviso e card ⭐.` : "Pronto! Nenhum canal com prioridade no link.");
+  });
   $("lk-ocultar").addEventListener("click", async () => {
     const t = prompt("NF(s) para TIRAR do link (NF-série, várias separadas por espaço ou vírgula).\nPara VOLTAR uma NF ao link, escreva: voltar 12345-34", "");
     if (!t || !t.trim()) return;

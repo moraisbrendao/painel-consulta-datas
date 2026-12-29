@@ -6248,3 +6248,46 @@ $$;
 revoke all on function public.chaves_por_nf(text[]) from public, anon;
 grant execute on function public.chaves_por_nf(text[]) to authenticated;
 notify pgrst, 'reload schema';
+-- PARTE 142) Canais prioritários no link das transportadoras (Brenda 29/12: Mercado Livre, Amazon e Madeira Madeira com a conta em risco)
+create table if not exists public.link_canais_prio (
+  canal      text primary key,
+  criado_em  timestamptz not null default now(),
+  criado_por text default (auth.jwt() ->> 'email')
+);
+alter table public.link_canais_prio enable row level security;
+drop policy if exists "logistica le" on public.link_canais_prio;
+create policy "logistica le" on public.link_canais_prio for select to authenticated using (true);
+drop policy if exists "logistica grava" on public.link_canais_prio;
+create policy "logistica grava" on public.link_canais_prio for all to authenticated using ((select not public.e_sac())) with check ((select not public.e_sac()));
+grant select, insert, update, delete on public.link_canais_prio to authenticated;
+insert into public.link_canais_prio (canal) values ('Mercado Livre'), ('Amazon'), ('Madeira Madeira') on conflict do nothing;
+-- a função de hoje vira link_pendentes_base; a nova link_pendentes chama ela e junta canal + prioridade (rodar de novo não estraga)
+do $$ begin
+  if not exists (select 1 from pg_proc where proname = 'link_pendentes_base' and pronamespace = 'public'::regnamespace) then
+    alter function public.link_pendentes(text) rename to link_pendentes_base;
+  end if;
+end $$;
+revoke all on function public.link_pendentes_base(text) from public, anon, authenticated;
+create or replace function public._canal_prio(p_canal text) returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce(p_canal, '') <> '' and exists (select 1 from public.link_canais_prio c
+    where replace(lower(p_canal), ' ', '') like '%' || replace(lower(c.canal), ' ', '') || '%')
+$$;
+create or replace function public.link_pendentes(p_token text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v jsonb; it jsonb; rt jsonb;
+begin
+  v := public.link_pendentes_base(p_token);
+  if v is null or not (v ? 'itens') then return v; end if;
+  select coalesce(jsonb_agg(e || jsonb_build_object('canal', b.canal, 'prio', public._canal_prio(b.canal))
+           order by coalesce((e ->> 'ra')::boolean, false) desc, public._canal_prio(b.canal) desc, n), '[]'::jsonb) into it
+    from jsonb_array_elements(v -> 'itens') with ordinality as x(e, n)
+    left join public.base_pedidos b on b.pedido = e ->> 'pedido';
+  select coalesce(jsonb_agg(e || jsonb_build_object('canal', b.canal, 'prio', public._canal_prio(b.canal)) order by n), '[]'::jsonb) into rt
+    from jsonb_array_elements(coalesce(v -> 'retornados', '[]'::jsonb)) with ordinality as x(e, n)
+    left join public.base_pedidos b on b.pedido = e ->> 'pedido';
+  return v || jsonb_build_object('itens', it, 'retornados', rt,
+    'canais_prio', coalesce((select jsonb_agg(canal order by criado_em) from public.link_canais_prio), '[]'::jsonb));
+end $$;
+revoke all on function public.link_pendentes(text) from public;
+grant execute on function public.link_pendentes(text) to anon, authenticated;
+notify pgrst, 'reload schema';

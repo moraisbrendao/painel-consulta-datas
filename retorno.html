@@ -93,6 +93,10 @@
     /* parte 140 (Brenda 28/12): Reclame Aqui = crítico do crítico */
     .card.c-ra { border: 2px solid #111; background: #111; color: #fff; animation: pisca-ra 1s ease-in-out infinite; }
     .card.c-ra span { color: #fde047; font-weight: 700; }
+    .card.c-prio { border: 2px solid #f59e0b; background: #fff7d6; } .card.c-prio span { color: #92400e; font-weight: 700; }
+    .prio-aviso { background: #fff3b0; border: 2px solid #f59e0b; border-radius: 10px; padding: 10px 14px; margin: 8px 0 12px; color: #4a3200; }
+    .ped .canal { font-size: 12px; color: #4b5563; } .ped .canal.prio { color: #92400e; font-weight: 700; background: #fff3b0; border-radius: 6px; padding: 1px 6px; display: inline-block; }
+    #f-canal { margin-right: 8px; }
     .ped.ra { border: 3px solid #111 !important; box-shadow: 0 0 0 3px #ef4444; animation: pisca-ra 1s ease-in-out infinite; }
     .alerta.ra { background: #111; color: #fff; border-radius: 8px; padding: 8px 12px; margin-top: 6px; font-size: 14px; line-height: 1.4; }
     .alerta.ra b.ra-tit { color: #fde047; font-size: 15px; letter-spacing: .3px; }
@@ -180,8 +184,9 @@
         <label class="btn-am" id="pl-subir-l">⇪ Subir retornos<input type="file" id="pl-subir" accept=".xlsx,.xls,.csv" hidden></label></div>
       <div id="pl-res"></div>
     </div>
+    <div class="prio-aviso" id="prio-aviso" hidden></div>
     <div class="cards" id="cards"></div>
-    <div class="barra"><label class="sel-todos"><input type="checkbox" id="ck-todos">Selecionar todos da lista</label><input id="busca" type="search" placeholder="Procurar NF"><span class="s" id="cont"></span></div>
+    <div class="barra"><label class="sel-todos"><input type="checkbox" id="ck-todos">Selecionar todos da lista</label><select id="f-canal" aria-label="Canal" hidden><option value="">Todos os canais</option></select><input id="busca" type="search" placeholder="Procurar NF"><span class="s" id="cont"></span></div>
     <div id="massa" hidden>
       <b id="m-qtd"></b>
       <input type="date" id="m-dt" aria-label="Nova data para os selecionados">
@@ -231,6 +236,7 @@
     const MOTIVOS = GRUPOS_MOT.flatMap((g) => g[1]);
     const optsMot = (sel) => GRUPOS_MOT.map(([g, ms]) => `<optgroup label="${g}">${ms.map((m) => `<option${sel === m ? " selected" : ""}>${m}</option>`).join("")}</optgroup>`).join("");
     const token = new URLSearchParams(location.hash.slice(1)).get("t") || "";
+    let canaisPrio = [];   // parte 142 (Brenda 29/12): canais que a transportadora deve priorizar ao máximo
     let ret = [], itens = [], hoje = "", filtro = "", chips = new Map(), sel = new Set(), V = [], feitos = new Map(); const rasc = new Map(); const ocInv = new Map(); const ocIns = new Map(); const brSt = new Map(); /* parte 124 */ /* parte 118: pedido → ocorrência pedida pelo link */ const crit = new Map(); const alt = new Map();   // parte 125: alterações de data e datas não cumpridas por pedido   // parte 113: pedido → motivo do crítico   // o que já foi digitado (não some ao buscar)
 
     async function rpc(nome, corpo) {
@@ -270,6 +276,11 @@
         itens = (r.itens || []).filter((x) => !(r.retornados && x.sd_motivo && jaRet.has(x.pedido)));
         for (const x of itens) if (x.sd_motivo && !rasc.has(x.pedido)) rasc.set(x.pedido, { motivo: x.sd_motivo, obs: x.sd_obs || "", sku: x.sd_sku || "", nova_data: "" });   // parte 95: retorno sem data já salvo
         for (const x of ret) if (!rasc.has(x.pedido)) rasc.set(x.pedido, { motivo: x.r_motivo || "", obs: x.r_obs || "", sku: x.r_sku || "", nova_data: x.r_nova && x.r_nova >= hoje ? x.r_nova : "" });
+        canaisPrio = r.canais_prio || [];
+        { const cs = [...new Set([...itens, ...ret].map((x) => x.canal).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR")), fc = $("f-canal"), v0 = fc.value;
+          fc.innerHTML = '<option value="">Todos os canais</option>' + cs.map((c) => `<option value="${esc(c)}"${c === v0 ? " selected" : ""}>${esc(c)}${[...itens, ...ret].some((x) => x.canal === c && x.prio) ? " ⭐" : ""}</option>`).join(""); fc.hidden = !cs.length; }
+        $("prio-aviso").hidden = !canaisPrio.length || !itens.some((x) => x.prio);
+        $("prio-aviso").innerHTML = `⭐ <b>PRIORIDADE MÁXIMA:</b> pedidos dos canais <b>${canaisPrio.map(esc).join(", ").replace(/, ([^,]*)$/, " e $1")}</b>. Comece por eles! Ocorrência: registre no portal o quanto antes · Barrar entrega pendente: atue no portal · Falta de volume: entregue parcial.`;
         $("titulo").textContent = `Retorno de entregas · ${r.nome}`;
         document.title = `Retorno de entregas · ${r.nome}`;
         desenhar(); carregarDesempenho();
@@ -282,6 +293,7 @@
     const CARDS = [
       ["", "Pedidos na lista", () => true, ""],
       ["ra", "📢 RECLAME AQUI · prioridade máxima", (x) => !!x.ra, "c-ra"],
+      ["prio", "⭐ Canais prioritários: priorize ao máximo", (x) => !!x.prio, "c-prio"],
       ["crit", "🚨 Pedidos críticos: atenção especial", (x) => crit.has(x.pedido), "c-verm c-crit"],
       ["sem", "Sem nova data", (x) => !feitos.has(x.pedido), ""],
       ["furo", "Datas não cumpridas", (x) => !!x.nova_antiga || (alt.get(x.pedido) || {}).furos > 0, "c-verm"],
@@ -303,9 +315,10 @@
     function desenhar() {
       desenharCards();
       const q = $("busca").value.trim().toUpperCase(), fc = (CARDS.find((c) => c[0] === filtro) || CARDS[0])[2] || (() => true), modoRet = filtro === "ret";
-      V = (modoRet ? ret : itens).filter((x) => fc(x) && (!q || String(x.pedido).toUpperCase().includes(q) || String(x.nf || "").toUpperCase().includes(q)));
+      const fCanal = $("f-canal").value;
+      V = (modoRet ? ret : itens).filter((x) => fc(x) && (!fCanal || x.canal === fCanal) && (!q || String(x.pedido).toUpperCase().includes(q) || String(x.nf || "").toUpperCase().includes(q)));
       if (!modoRet && crit.size) V = [...V.filter((x) => crit.has(x.pedido)), ...V.filter((x) => !crit.has(x.pedido))];   // críticos no topo
-      if (!modoRet) V = [...V.filter((x) => x.ra), ...V.filter((x) => !x.ra)];   // parte 140: Reclame Aqui acima de tudo
+      if (!modoRet) V = [...V.filter((x) => x.ra), ...V.filter((x) => !x.ra && x.prio), ...V.filter((x) => !x.ra && !x.prio)];   // parte 142: canais prioritários logo depois   // parte 140: Reclame Aqui acima de tudo
       const pend = itens.filter((x) => !feitos.has(x.pedido)).length, feitosN = feitos.size;
       $("sub").textContent = (pend ? `${pend} pedido${pend === 1 ? "" : "s"} sem nova data` : "Tudo respondido. Obrigado!") + (feitosN ? ` · ${feitosN} salvo${feitosN === 1 ? "" : "s"} agora` : "");
       $("cont").textContent = q || filtro ? `${V.length} na lista` : "";
@@ -315,7 +328,7 @@
         const fs = feitos.get(x.pedido); chips.set(x.pedido, chip);
         if (modoRet) return linhaRet(x, ra, chip);
         return `<div class="ped${fs ? " salvo" : ""}${sel.has(x.pedido) ? " marcado" : ""}${crit.has(x.pedido) && !fs ? " critico" : ""}${x.ra ? " ra" : ""}" data-p="${esc(x.pedido)}">
-          <div><label><input type="checkbox" class="ck" aria-label="Selecionar"${sel.has(x.pedido) ? " checked" : ""}><b class="num">NF ${esc(x.nf || "—")}</b></label>${x.micro ? `<div class="s">${esc(x.micro)}</div>` : ""}${x.nf_repo ? `<div class="repo">Nota de reposição: ${esc(x.nf_repo)}${x.repo_tipo ? " · " + (/^parc/i.test(x.repo_tipo) ? "Parcial" : /^tot/i.test(x.repo_tipo) ? "Total" : esc(x.repo_tipo)) : ""}</div>` : ""}</div>
+          <div><label><input type="checkbox" class="ck" aria-label="Selecionar"${sel.has(x.pedido) ? " checked" : ""}><b class="num">NF ${esc(x.nf || "—")}</b></label>${x.canal ? `<div class="canal${x.prio ? " prio" : ""}">${x.prio ? "⭐ " : ""}${esc(x.canal)}${x.prio ? " · PRIORIDADE" : ""}</div>` : ""}${x.micro ? `<div class="s">${esc(x.micro)}</div>` : ""}${x.nf_repo ? `<div class="repo">Nota de reposição: ${esc(x.nf_repo)}${x.repo_tipo ? " · " + (/^parc/i.test(x.repo_tipo) ? "Parcial" : /^tot/i.test(x.repo_tipo) ? "Total" : esc(x.repo_tipo)) : ""}</div>` : ""}</div>
           <div><div>${esc([x.cidade, x.uf].filter(Boolean).join(" / ") || "—")}</div>${x.cep ? `<div class="s">CEP ${esc(String(x.cep).padStart(8, "0").replace(/^(\d{5})(\d{3})$/, "$1-$2"))}</div>` : ""}<div class="s">Prometido ${br(x.prometido)}</div>${x.nova_antiga ? `<div class="s">Data que vocês passaram: ${br(x.nova_antiga)} (já passou)</div>` : ""}${(() => { const a = alt.get(x.pedido); if (!a) return ""; const fu = Math.max(a.furos || 0, x.nova_antiga ? 1 : 0);
             return `<div class="alt-n">${fu ? `❌ ${fu} data${fu === 1 ? "" : "s"} não cumprida${fu === 1 ? "" : "s"}` : ""}${fu && a.alt ? " · " : ""}${a.alt ? `🔁 ${a.alt} alteraç${a.alt === 1 ? "ão" : "ões"} de data` : ""}</div>`; })()}</div>
           <div class="campos">
@@ -739,6 +752,7 @@
     }
     $("lista").addEventListener("input", mexeu); $("lista").addEventListener("change", mexeu);
     $("busca").addEventListener("input", desenhar);
+    $("f-canal").addEventListener("change", desenhar);
     $("cards").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; filtro = filtro === b.dataset.f ? "" : b.dataset.f; desenhar(); });
     carregar();
   })();

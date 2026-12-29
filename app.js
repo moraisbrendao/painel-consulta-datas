@@ -1053,6 +1053,7 @@ ${extra}
   const casaBusca = (q, ped, nf, extras) => {
     if (!q) return false;
     if (nBusca(ped) === q || extras.some((e) => e && nBusca(e) === q)) return true;
+    if (q.length >= 8 && nBusca(String(ped || "").replace(/^[A-Z_]+/i, "")) === q) return true;   // nº do canal: AMAZON_GLOBAL_API701-… → 701-…
     const k = chaveNFb(q), kn = chaveNFb(nf); if (!kn || !/^\d/.test(k)) return false;
     return kn === k || (!k.includes("-") && kn.split("-")[0] === k);
   };
