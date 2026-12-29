@@ -3034,6 +3034,25 @@ ${extra}
       return `<tr><td>${nome}</td>${celulasMelhor(sel.map(f), fm, melhor)}</tr>`;
     }).join("");
     grafMeses(sel); tabelaUF(sel);
+    try { $("t-cmp-analise").innerHTML = analiseCmp(sel); } catch (_) { $("t-cmp-analise").innerHTML = ""; }
+  }
+  // Brenda 29/12: sempre um texto comparando as transportadoras selecionadas (para quem virar os pedidos: volume × performance)
+  function analiseCmp(sel) {
+    const p1 = (v) => (v === null || v === undefined ? "—" : (v * 100).toFixed(1).replace(".", ",") + "%"), b = (t) => `<b>${esc(t)}</b>`;
+    const S = sel.map((x) => { const perf = perfT(x), patr = x.ab ? x.atr / x.ab : 0, sla = x.sla;
+      return { ...x, perf, patr, nota: (perf ?? 0) * 0.5 + (1 - patr) * 0.3 + (sla ?? perf ?? 0) * 0.2 }; }).sort((a, c) => c.nota - a.nota);
+    const m = S[0], resto = S.slice(1), pior = [...S].sort((a, c) => c.patr - a.patr)[0], L = [];
+    if (pior.patr >= 0.2 && pior !== m) L.push(`<b>Agora a ${esc(pior.t)} está afundando:</b> ${p1(pior.patr)} dos pedidos em aberto já estão atrasados (${fmt(pior.atr)} de ${fmt(pior.ab)})${pior.risco ? ` e mais ${fmt(pior.risco)} vencem hoje ou amanhã` : ""}. Na ${esc(m.t)} são ${p1(m.patr)} atrasados (${fmt(m.atr)} de ${fmt(m.ab)})${m.risco ? ` e ${fmt(m.risco)} em risco` : ""}.`);
+    else L.push(`<b>Atrasados em aberto agora:</b> ${S.map((x) => `${esc(x.t)} ${p1(x.patr)} (${fmt(x.atr)} de ${fmt(x.ab)})`).join(" · ")}.`);
+    L.push(`<b>Performance:</b> ${S.map((x) => `${esc(x.t)} ${p1(x.perf)}`).join(" × ")}.`);
+    const melhorSla = [...S].filter((x) => x.sla !== null).sort((a, c) => c.sla - a.sla)[0];
+    if (melhorSla && melhorSla !== m && m.sla !== null && melhorSla.sla - m.sla >= 0.05)
+      L.push(`<b>O ponto contra a ${esc(m.t)}</b> é o histórico de entregas: SLA de ${pct0(m.sla)} (${fmt(m.entAtr)} entregues com atraso) contra ${pct0(melhorSla.sla)} da ${esc(melhorSla.t)}. Ela atrasou bastante no passado e está melhor agora.`);
+    else if (m.sla !== null) L.push(`<b>Histórico de entregas:</b> ${S.map((x) => `${esc(x.t)} SLA ${pct0(x.sla)}`).join(" · ")}${m === melhorSla ? `, a ${esc(m.t)} também é a melhor aqui` : ""}.`);
+    const maxAb = Math.max(...S.map((x) => x.ab));
+    L.push(`<b>Volumetria:</b> ${S.map((x) => `${esc(x.t)} ${fmt(x.vol)} pedidos (${fmt(x.ab)} em aberto)`).join(" × ")}.${m.ab === maxAb && resto.length ? ` A ${esc(m.t)} já carrega mais pedidos em aberto e mesmo assim está em dia: sinal de que aguenta mais.` : m.ab < maxAb * 0.5 ? ` A ${esc(m.t)} tem bem menos pedidos em aberto: confirme se ela tem capacidade antes de mandar muito volume.` : ""}`);
+    return `<div class="t-cmp-rec">💡 Entre ${S.length === 2 ? "as duas" : "as " + S.length}, eu viraria os pedidos para a ${b(m.t)}.</div><ul>${L.map((x) => `<li>${x}</li>`).join("")}</ul>
+      <p class="s">Antes de virar, confira se ela atende as mesmas cidades/CEPs (tabela Por UF abaixo). Conta usada: 50% performance + 30% em dia agora + 20% SLA de entrega.</p>`;
   }
   // células de uma linha da comparação, com a melhor em negrito (pelo valor que aparece; empate de todas = nenhuma)
   function celulasMelhor(vs, fm, melhor) {
