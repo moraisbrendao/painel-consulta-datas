@@ -2400,3 +2400,6 @@ tr.sug-oc { background: #faf5ff; }
 #sd-tab tfoot tr.sd-total td{border-top:2px solid #1f2a44;background:#f7f8fa}
 #sd-tab td:first-child{white-space:nowrap}
 #sd-info .clic{text-decoration:underline;cursor:pointer}
+
+/* Brenda 29/12: Capacidade × Demanda e Confiabilidade das previsões tirados da tela (não usados); código mantido */
+#tpa { display: none !important; }
