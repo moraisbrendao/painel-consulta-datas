@@ -1389,6 +1389,18 @@ async function sswUm(l) {
     const rd = await chamar(`base_pedidos?select=transportadora,rd:extra->>redespacho&pedido=eq.${encodeURIComponent(l.pedido)}`).catch(() => []);
     log("base: transportadora", rd[0] && rd[0].transportadora, "· redespacho", rd[0] && rd[0].rd);
 }
+if (MODO === "diag-trat-hoje") {   // só contagens: novas datas gravadas nas últimas 2 horas (tratativas + retornos_hist por fonte e nova data)
+  await entrarSupabase();
+  const desde = new Date(Date.now() - 2 * 36e5).toISOString();
+  const T = await chamar(`tratativas?select=nova_data,atualizado_em&atualizado_em=gte.${encodeURIComponent(desde)}&limit=20000`).catch((e) => { log("erro trat:", String(e.message || e).slice(0, 100)); return []; });
+  const porMin = new Map(); T.forEach((t) => { const k = String(t.atualizado_em).slice(0, 16); porMin.set(k, (porMin.get(k) || 0) + 1); });
+  log("tratativas alteradas nas últimas 2h:", T.length, "· com nova data:", T.filter((t) => t.nova_data).length);
+  [...porMin].sort().forEach(([k, n]) => { if (n >= 5) log("  minuto", k, "UTC:", n); });
+  const nd = new Map(); T.forEach((t) => nd.set(t.nova_data || "-", (nd.get(t.nova_data || "-") || 0) + 1)); [...nd].sort().forEach(([k, n]) => log("  nova data", k, ":", n));
+  const H = await chamar(`retornos_hist?select=fonte,feito_em&feito_em=gte.${encodeURIComponent(desde)}&limit=20000`).catch(() => []);
+  const pf = new Map(); H.forEach((h) => pf.set(h.fonte || "-", (pf.get(h.fonte || "-") || 0) + 1)); log("retornos_hist por fonte:", JSON.stringify([...pf]));
+  process.exit(0);
+}
 if (MODO === "diag-scallia1") {   // um pedido (hash do número em TRANSP) nos avisos do Scallia e na base: só marcos, datas, transportadora e série
   const { createHash } = await import("node:crypto"); await entrarSupabase();
   const alvo = process.env.TRANSP || "", hh = (t) => createHash("sha256").update(String(t || "").trim()).digest("hex").slice(0, 16), so = (t) => String(t || "").replace(/\D/g, "").replace(/^0+/, "");
