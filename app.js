@@ -1057,10 +1057,48 @@ ${extra}
     return kn === k || (!k.includes("-") && kn.split("-")[0] === k);
   };
   const chaveNFb = (v) => String(v ?? "").trim().split("-").map((x) => x.trim().replace(/\.0+$/, "").replace(/^0+(?=\d)/, "")).join("-");
+  const extBusca = (p) => { const x = p.extra || {}; return [p.pedido_any, p.pedido_promob, x.pedido_any, x.id_any, x.promob]; };
+  // colar uma lista (uma por linha) no campo de busca: o campo é de uma linha só, então as quebras viram espaço (Brenda 29/12)
+  $("topo-busca-txt").addEventListener("paste", (e) => { const t = (e.clipboardData || window.clipboardData)?.getData("text"); if (!t || !/[\r\n]/.test(t.trim())) return;
+    e.preventDefault(); const el = e.target; el.value = t.trim().split(/[\r\n\t]+/).map((x) => x.trim()).filter(Boolean).join(" "); $("topo-busca").requestSubmit(); });
+  async function buscaLista(T) {
+    $("modal-titulo").textContent = `Busca de ${T.length} pedidos/NFs`; $("modal-corpo").innerHTML = '<p class="s">Procurando na base em aberto e na base completa…</p>'; $("modal").hidden = false; document.body.classList.add("sem-rolagem");
+    try { if (!gDados) await carregarGerencial(); } catch (_) {}
+    for (let k = 0; !gDados && k < 90; k++) await new Promise((ok) => setTimeout(ok, 1000));   // base completa ainda carregando
+    const h = hojeISO(), dd = (a, b) => Math.round((Date.parse(b + "T12:00:00") - Date.parse(String(a).slice(0, 10) + "T12:00:00")) / DIA);
+    const R = T.map((t, i) => { const q = nBusca(t);
+      const p = base.find((p) => casaBusca(q, p.pedido, p.nf, extBusca(p)));
+      if (p) { const prom = p.prev_original || p.prev_atual, tt = trat.get(p.pedido) || {}, lr = linkResp.get(p.pedido), nd = tt.nova_data ? String(tt.nova_data).slice(0, 10) : "";
+        const atr = !p.entregue_ip && prom && String(prom).slice(0, 10) < h ? dd(prom, h) : 0;
+        return { i: i + 1, t, ped: p.pedido, nf: p.nf || "", transp: p.transportadora || "", st: [p.status_intelipost, p.micro_status].filter(Boolean).join(" · "), prom: prom ? String(prom).slice(0, 10) : "",
+          sit: p.entregue_ip ? "entregue/cancelado na Intelipost" : atr ? "Em aberto · ATRASADO" : "Em aberto · no prazo", cls: p.entregue_ip ? "verde" : atr ? "vermelho" : "azul", atr, nd, ndVenc: nd && nd < h,
+          lk: lr ? `${lr.nova_data ? br(lr.nova_data) : "sem data"}${lr.motivo ? " · " + lr.motivo : ""}` : "", aberto: !p.entregue_ip };
+      }
+      const r = (gDados || []).find((r) => casaBusca(q, r.pedido, r.nf ? r.nf + (r.serie && !String(r.nf).includes("-") ? "-" + r.serie : "") : "", [r.pany, r.idany]));
+      if (r) { const can = r._sit === "cancelado" || /^CANCELAD/.test(norm(r.status)), ent = r.entrega ? String(r.entrega).slice(0, 10) : "", prom = r.prevOrig ? String(r.prevOrig).slice(0, 10) : "";
+        return { i: i + 1, t, ped: r.pedido, nf: r.serie ? `${r.nf}-${r.serie}` : r.nf || "", transp: r.transp || "", st: [r.status, r.micro].filter(Boolean).join(" · "), prom,
+          sit: can ? "Cancelado" : ent ? `Entregue em ${br(ent)}${prom && ent > prom ? ` (${dd(prom, ent)} dias de atraso)` : " (no prazo)"}` : "Fora da base em aberto", cls: can ? "cinza" : "verde", atr: 0, nd: "", lk: "" };
+      }
+      return { i: i + 1, t, sit: "Não encontrado na base", cls: "cinza", atr: 0 };
+    });
+    const atr = R.filter((x) => x.aberto && x.atr).sort((a, b) => b.atr - a.atr), ab = R.filter((x) => x.aberto && !x.atr), outros = R.filter((x) => !x.aberto);
+    const lin = (x) => `<tr${x.ped && x.aberto ? ` class="clic" data-busca-ped="${esc(x.ped)}"` : ""}><td class="num">${x.i}</td><td>${esc(x.t)}</td><td><span class="chip ${x.cls}">${esc(x.sit)}</span></td><td class="num">${x.atr || ""}</td><td>${esc(x.nf || "")}</td><td>${esc(x.transp || "")}</td><td>${esc(x.st || "")}</td><td>${br(x.prom || "")}</td><td>${x.nd ? br(x.nd) + (x.ndVenc ? ' <span class="chip vermelho">vencida</span>' : "") : ""}</td><td>${esc(x.lk || "")}</td></tr>`;
+    const tab = (L) => `<div class="tabela-wrap"><table class="tabela-range"><thead><tr><th class="num">#</th><th>Buscado</th><th>Situação</th><th class="num">Dias de atraso</th><th>NF</th><th>Transportadora</th><th>Status / micro</th><th>Prometido</th><th>Nova data E-loggia</th><th>Retorno pelo link</th></tr></thead><tbody>${L.map(lin).join("")}</tbody></table></div>`;
+    window.__buscaListaR = R;
+    $("modal-corpo").innerHTML = `<div class="kpis"><div class="kpi vermelho"><span class="kpi-rot">Atrasados em aberto</span><b class="kpi-num">${atr.length}</b></div><div class="kpi"><span class="kpi-rot">Em aberto no prazo</span><b class="kpi-num">${ab.length}</b></div>
+      <div class="kpi"><span class="kpi-rot">Entregues / cancelados / não achados</span><b class="kpi-num">${outros.length}</b></div></div>
+      <p><button class="btn" type="button" id="busca-lista-xl">⬇ Excel</button> <span class="s">Clique numa linha em aberto para abrir o pedido.</span></p>
+      ${atr.length ? `<h3>🔴 Atrasados em aberto (${atr.length})</h3>${tab(atr)}` : ""}${ab.length ? `<h3>Em aberto no prazo (${ab.length})</h3>${tab(ab)}` : ""}${outros.length ? `<h3>Entregues, cancelados e não encontrados (${outros.length})</h3>${tab(outros)}` : ""}`;
+    $("busca-lista-xl").onclick = () => { const aoa = [["#", "Buscado", "Situação", "Dias de atraso", "Pedido Intelipost", "NF", "Transportadora", "Status / micro", "Prometido", "Nova data E-loggia", "Retorno pelo link"]];
+      R.forEach((x) => aoa.push([x.i, x.t, x.sit, x.atr || "", x.ped || "", x.nf || "", x.transp || "", x.st || "", br(x.prom || ""), br(x.nd || ""), x.lk || ""]));
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), "Busca"); XLSX.writeFile(wb, `busca_${T.length}_pedidos.xlsx`); };
+  }
   $("topo-busca").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const T = $("topo-busca-txt").value.split(/[\s,;]+/).map((x) => x.trim()).filter((x) => x.length >= 3);
+    if (T.length >= 2) return buscaLista([...new Set(T)]);
     const q = nBusca($("topo-busca-txt").value); if (!q) return;
-    let achou = base.filter((p) => casaBusca(q, p.pedido, p.nf, [p.pedido_any, p.pedido_promob]));
+    let achou = base.filter((p) => casaBusca(q, p.pedido, p.nf, extBusca(p)));
     if (achou.length === 1) return abrirDetalhe(achou[0].pedido);
     $("modal-titulo").textContent = "Busca: " + $("topo-busca-txt").value.trim();
     if (achou.length > 1) {
@@ -1069,7 +1107,7 @@ ${extra}
       // não está em aberto: procura na base completa (entregues/cancelados)
       $("modal-corpo").innerHTML = '<p class="s">Procurando na base completa…</p>'; $("modal").hidden = false;
       try { if (!gDados) await carregarGerencial(); } catch (_) {}
-      const g = (gDados || []).filter((r) => casaBusca(q, r.pedido, r.nf ? r.nf + (r.serie && !String(r.nf).includes("-") ? "-" + r.serie : "") : "", [])).slice(0, 10);
+      const g = (gDados || []).filter((r) => casaBusca(q, r.pedido, r.nf ? r.nf + (r.serie && !String(r.nf).includes("-") ? "-" + r.serie : "") : "", [r.pany, r.idany])).slice(0, 10);
       $("modal-corpo").innerHTML = g.length ? g.map((r) => { const tt = trat.get(r.pedido) || {};
         return `<div class="det-resumo"><div><span class="rot">NF · Status</span><b>NF ${esc(r.nf || "—")}${r.serie && !String(r.nf).includes("-") ? "-" + esc(r.serie) : ""}</b> · ${esc(r.status || "—")}<div class="ms">${esc(r.micro || "")}</div><div class="s">${esc(r.pedido)} · ${esc(r.canal || "")}</div></div>
           <div><span class="rot">Transportadora</span>${esc(r.transp || "—")}<div class="s">${esc([r.cidade, r.uf].filter(Boolean).join(" / "))}</div></div>
@@ -1585,7 +1623,7 @@ ${extra}
 
   // lê só as colunas que a Visão Gerencial usa, em páginas paralelas (não depende de função nova no banco)
   const G_COLS = "pedido,nf,canal,uf,cidade,transportadora,status_intelipost,micro_status,origem,data_expedicao,prev_original,prev_atual,ultima_atualizacao";
-  const G_COLS_NOVAS = ",data_criacao,data_entrega,range_atrasos,dias_atraso,status_prazo,sem_expedicao,trocas:extra->>trocas,fat:extra->>faturamento";
+  const G_COLS_NOVAS = ",data_criacao,data_entrega,range_atrasos,dias_atraso,status_prazo,sem_expedicao,trocas:extra->>trocas,fat:extra->>faturamento,pany:extra->>pedido_any,idany:extra->>id_any";
   let gGeracao = 0, gBaseEm = null;   // gBaseEm = data de envio da base que está na tela
   window.__gDados = () => gDados;   // atraso10.js (Brenda 01/12): base completa, com entregues, para o controle de atrasos +10 dias
   window.__carregarGerencial = () => carregarGerencial();
@@ -1607,7 +1645,7 @@ ${extra}
           status: b.status_intelipost, micro: b.micro_status, origem: b.origem, criado: b.data_criacao || null, despacho: b.data_expedicao, entrega: b.data_entrega || null,
           prevOrig: b.prev_original, prev: b.prev_atual, ult: b.ultima_atualizacao ? String(b.ultima_atualizacao).slice(0, 10) : null,
           range: b.range_atrasos || null, diasAtr: b.dias_atraso ?? null, sprazo: b.status_prazo || null, semExp: b.sem_expedicao || null,
-          trocas: Math.max(0, parseInt(b.trocas, 10) || 0), fat: b.fat || null };
+          trocas: Math.max(0, parseInt(b.trocas, 10) || 0), fat: b.fat || null, pany: b.pany || null, idany: b.idany || null };
       });
     } catch (err) {
       if (minha !== gGeracao) return;
