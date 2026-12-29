@@ -69,6 +69,8 @@
     const t = setInterval(() => { n++; const B = window.__basePainel ? window.__basePainel(false) : []; if ((B && B.length) || n > 200 || $("pagina-sugdata").hidden) { clearInterval(t); esperando = false; if (B && B.length && !$("pagina-sugdata").hidden) carregar(true); } }, 1500); }
   async function carregarExtras() {
       const sb = window.__sb;
+      if (window.__sb) { const out = new Set(); let ok = true; try { for (let de = 0; ; de += 1000) { const r = await window.__sb.from("link_respostas").select("pedido").order("id").range(de, de + 999); if (r.error || !r.data) { ok = false; break; } r.data.forEach((x) => out.add(x.pedido)); if (r.data.length < 1000) break; } } catch (_) { ok = false; }
+        if (ok) LR = out; }
       if (window.__scEtapaDe) SCE = await window.__scEtapaDe().catch(() => null);
       if (sb) {
         const [fr, oc, ds] = await Promise.all([
@@ -81,12 +83,13 @@
         ACU = null;   // feriados chegaram: refaz o índice de dias úteis
       }
   }
+  let LR = null;   // Brenda 29/12: só pedidos SEM nenhum retorno da transportadora pelo link (link_respostas)
   let SCE = null;   // etapa do Scallia por pedido (app.js); Brenda 29/12: drop em Transferência no Scallia não é crítico
   function calcular(B) {
       const h = hojeISO(), FIM = /^(ENTREGUE|CANCELAD|DEVOLVID|EXTRAVI|SINISTR)/;
       // Brenda 28/12: Despachado / Falha ao criar / Pré-lista só contam no dropshipping (nas outras origens ficam de fora)
       const SEM_TP = /^(DESPACHADO|FALHA AO CRIAR|PRE.?LISTA)/;
-      L = B.filter((p) => !p.entregue_ip && !FIM.test(norm(p.status_intelipost)) && (norm(p.origem).includes("DROP") || !SEM_TP.test(norm(p.status_intelipost)))).map((p) => {
+      L = B.filter((p) => !(LR && LR.has(p.pedido)) && !p.entregue_ip && !FIM.test(norm(p.status_intelipost)) && (norm(p.origem).includes("DROP") || !SEM_TP.test(norm(p.status_intelipost)))).map((p) => {
         const x = p.extra || {}, et = etapaDe(p), prom = p.prev_original || p.prev_atual || null;
         const fat = x.faturamento ? String(x.faturamento).slice(0, 10) : null, exp = p.data_expedicao ? String(p.data_expedicao).slice(0, 10) : null, cri = p.data_criacao ? String(p.data_criacao).slice(0, 10) : null;
         const prazoInf = Number(x.prazo_transp) > 0 ? Number(x.prazo_transp) : null;
@@ -115,7 +118,7 @@
       const opts = (id, vals, t) => { const v = $(id).value; $(id).innerHTML = `<option value="">${t}</option>` + [...new Set(vals.filter(Boolean))].sort((a, z) => a.localeCompare(z)).map((x) => `<option${x === v ? " selected" : ""}>${esc(x)}</option>`).join(""); };
       opts("sug-transp", L.map((x) => x.transp), "Todas");
       calcEm = Date.now();
-      $("sug-info").textContent = `${fmt(L.length)} pedidos em aberto · calculado às ${new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} em dias úteis (sem sábado, domingo e feriados nacionais).`;
+      $("sug-info").innerHTML = `${fmt(L.length)} pedidos em aberto ${LR ? "<b>sem nenhum retorno da transportadora pelo link</b>" : "(ainda conferindo os retornos do link…)"} · calculado às ${new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} em dias úteis (sem sábado, domingo e feriados nacionais).`;
       desenhar();
   }
 
