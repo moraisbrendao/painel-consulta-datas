@@ -4806,6 +4806,8 @@ ${extra}
   const dScallia = (p) => { if (!scMapa || !scMapa.size) return null;
     for (const k of scChaves(p)) if (scMapa.has(k)) return scMapa.get(k);
     return null; };
+  // sugdata.js (Brenda 29/12): drop crítico ignora o que está em Transferência no Scallia
+  window.__scEtapaDe = async () => { if (!scMapa) await carregarScallia(); return (p) => { const e = dScallia(p); return e ? (SC_ETAPA[e.marco] || [e.marco])[0] : null; }; };
   const scEventos = (p) => { for (const k of scChaves(p)) if (scTodos.has(k)) return scTodos.get(k); return []; };
   // etapa no jeito do Scallia. O aviso só traz faturado/coletado/entregue/cancelado: depois da coleta não dá para separar Transferência, CD e Last Mile
   const SC_ETAPA_BASE = { faturado: ["Aguardando Coleta", "azul"], coletado: ["Transferência", "lilas"], transferencia: ["Transferência", "lilas"], cd: ["CD", "lilas"], lastmile: ["Last Mile", "azul"], entregue: ["Entregue", "verde"], cancelado: ["Devolução/Cancelado", "cinza"] };

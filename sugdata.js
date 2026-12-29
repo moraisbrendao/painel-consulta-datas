@@ -69,6 +69,7 @@
     const t = setInterval(() => { n++; const B = window.__basePainel ? window.__basePainel(false) : []; if ((B && B.length) || n > 200 || $("pagina-sugdata").hidden) { clearInterval(t); esperando = false; if (B && B.length && !$("pagina-sugdata").hidden) carregar(true); } }, 1500); }
   async function carregarExtras() {
       const sb = window.__sb;
+      if (window.__scEtapaDe) SCE = await window.__scEtapaDe().catch(() => null);
       if (sb) {
         const [fr, oc, ds] = await Promise.all([
           sb.from("feriados").select("data,uf").limit(2000).then((r) => r.data || [], () => []),
@@ -80,6 +81,7 @@
         ACU = null;   // feriados chegaram: refaz o índice de dias úteis
       }
   }
+  let SCE = null;   // etapa do Scallia por pedido (app.js); Brenda 29/12: drop em Transferência no Scallia não é crítico
   function calcular(B) {
       const h = hojeISO(), FIM = /^(ENTREGUE|CANCELAD|DEVOLVID|EXTRAVI|SINISTR)/;
       // Brenda 28/12: Despachado / Falha ao criar / Pré-lista só contam no dropshipping (nas outras origens ficam de fora)
@@ -104,9 +106,10 @@
         const sug = soma(base0, Math.max(1, faltam)), dif = prom ? du(prom, sug) : null;
         const drop = norm(p.origem).includes("DROP"), desp = /^DESPACHADO/.test(norm(p.status_intelipost)), desde = exp || fat || cri, duDesp = desp && desde ? du(desde, h) : 0;
         const ds = DS.get(chNF(p.nf)) || null;
+        const scTransf = drop && desp && duDesp > 20 && SCE ? /^TRANSFER/.test(norm(SCE(p) || "")) : false;
         return { p, pedido: p.pedido, nf: p.nf, transp: transpK(p.transportadora), uf: p.uf || "", cidade: p.cidade || "", micro: p.micro_status || p.status_intelipost || "", et,
           cri, fat, exp, prom, prazoT, prazoInf: !!prazoInf, usados, pausa, oc, faltam, como, sug, dif, atrasado: !!(prom && prom < h), nova: (p._t && p._t.nova_data) || null,
-          crit: drop && desp && duDesp > 20, duDesp, desde, forn: x.fornecedor || "", sku: x.sku || "", prod: ds ? ds.prod.join(" + ") : "", vol: ds && ds.vol ? ds.vol : null, promob: x.promob || "" };
+          crit: drop && desp && duDesp > 20 && !scTransf, scTransf, duDesp, desde, forn: x.fornecedor || "", sku: x.sku || "", prod: ds ? ds.prod.join(" + ") : "", vol: ds && ds.vol ? ds.vol : null, promob: x.promob || "" };
       });
       carregado = true;
       const opts = (id, vals, t) => { const v = $(id).value; $(id).innerHTML = `<option value="">${t}</option>` + [...new Set(vals.filter(Boolean))].sort((a, z) => a.localeCompare(z)).map((x) => `<option${x === v ? " selected" : ""}>${esc(x)}</option>`).join(""); };
@@ -144,6 +147,7 @@
     const V = lista(), crit = card === "crit";
     $("sug-tit").textContent = `${(CARDS.find((c) => c[0] === card) || CARDS[0])[1]} (${fmt(V.length)})`;
     $("sug-crit-aviso").hidden = !crit;
+    { const nT = L.filter((x) => x.scTransf).length, el = $("sug-crit-scallia"); if (el) el.textContent = nT ? ` Fora desta lista: ${nT} pedido${nT > 1 ? "s" : ""} em Transferência no Scallia.` : SCE ? "" : " (avisos do Scallia ainda carregando…)"; }
     $("sug-tps").hidden = !crit;
     if (crit) { const G = gruposCrit();
       $("sug-tps").innerHTML = `<h3>📣 Cobrança em massa por transportadora</h3><div class="tabela-wrap"><table class="tabela-pedidos sug-tps-tab"><thead><tr><th>Transportadora</th><th class="num">Pedidos</th><th class="num">Mais antigo (d.u.)</th><th>Cobrar</th></tr></thead><tbody>`
