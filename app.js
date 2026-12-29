@@ -1624,7 +1624,7 @@ ${extra}
 
   // lê só as colunas que a Visão Gerencial usa, em páginas paralelas (não depende de função nova no banco)
   const G_COLS = "pedido,nf,canal,uf,cidade,transportadora,status_intelipost,micro_status,origem,data_expedicao,prev_original,prev_atual,ultima_atualizacao";
-  const G_COLS_NOVAS = ",data_criacao,data_entrega,range_atrasos,dias_atraso,status_prazo,sem_expedicao,trocas:extra->>trocas,fat:extra->>faturamento,pany:extra->>pedido_any,idany:extra->>id_any";
+  const G_COLS_NOVAS = ",data_criacao,data_entrega,range_atrasos,dias_atraso,status_prazo,sem_expedicao,trocas:extra->>trocas,fat:extra->>faturamento,pany:extra->>pedido_any,idany:extra->>id_any,motivo_ticket";
   let gGeracao = 0, gBaseEm = null;   // gBaseEm = data de envio da base que está na tela
   window.__gDados = () => gDados;   // atraso10.js (Brenda 01/12): base completa, com entregues, para o controle de atrasos +10 dias
   window.__carregarGerencial = () => carregarGerencial();
@@ -1646,7 +1646,7 @@ ${extra}
           status: b.status_intelipost, micro: b.micro_status, origem: b.origem, criado: b.data_criacao || null, despacho: b.data_expedicao, entrega: b.data_entrega || null,
           prevOrig: b.prev_original, prev: b.prev_atual, ult: b.ultima_atualizacao ? String(b.ultima_atualizacao).slice(0, 10) : null,
           range: b.range_atrasos || null, diasAtr: b.dias_atraso ?? null, sprazo: b.status_prazo || null, semExp: b.sem_expedicao || null,
-          trocas: Math.max(0, parseInt(b.trocas, 10) || 0), fat: b.fat || null, pany: b.pany || null, idany: b.idany || null };
+          trocas: Math.max(0, parseInt(b.trocas, 10) || 0), fat: b.fat || null, pany: b.pany || null, idany: b.idany || null, mtk: b.motivo_ticket || null };
       });
     } catch (err) {
       if (minha !== gGeracao) return;
@@ -2960,7 +2960,7 @@ ${extra}
     L.forEach((r) => {
       const t = tNome(r);
       const x = m.get(t) || { t, vol: 0, ab: 0, atr: 0, risco: 0, ent: 0, entOk: 0, entAtr: 0, somaAtr: 0, nAtr: 0, can: 0, meses: new Map(), ufs: new Map() };
-      if (r._sit === "cancelado") { x.can++; [[x.ufs, r.uf || "(sem UF)"], [x.meses, (r.criado || "").slice(0, 7)]].forEach(([mp, k]) => { if (!k) return; const u = mp.get(k) || { vol: 0, ab: 0, atr: 0, ent: 0, ok: 0, can: 0 }; u.can++; mp.set(k, u); }); m.set(t, x); return; }
+      if (r._sit === "cancelado") { x.can++; { const mo = String(r.mtk || "").trim() || "(sem ticket na base)"; x.canMot = x.canMot || new Map(); x.canMot.set(mo, (x.canMot.get(mo) || 0) + 1); } [[x.ufs, r.uf || "(sem UF)"], [x.meses, (r.criado || "").slice(0, 7)]].forEach(([mp, k]) => { if (!k) return; const u = mp.get(k) || { vol: 0, ab: 0, atr: 0, ent: 0, ok: 0, can: 0 }; u.can++; mp.set(k, u); }); m.set(t, x); return; }
       x.vol++;
       if (!r._fechado) x.ab++;
       if (r._atraso > 0) x.atr++;
@@ -3020,6 +3020,7 @@ ${extra}
     ["% atrasados do em aberto", (x) => (x.ab ? x.atr / x.ab : null), (v) => (v === null ? "—" : (v * 100).toFixed(1).replace(".", ",") + "%"), "min"],
     ["Em risco (vencem hoje/amanhã)", (x) => x.risco, fmt, null], ["Entregues", (x) => x.ent, fmt, "max"], ["Entregues com atraso", (x) => x.entAtr, fmt, "min"],
     ["Atraso médio", (x) => x.med, diasTxt, "min"], ["SLA entrega", (x) => x.sla, pct0, "max"], ["Cancelados", (x) => x.can, fmt, "min"],
+    ["% cancelados (do total que saiu)", (x) => (x.vol + x.can ? x.can / (x.vol + x.can) : null), pct1, "min"],   // Brenda 29/12
   ];
   function desenharComparacao() {
     const sel = [...tCmp.keys()].map((t) => tStats.find((x) => x.t === t)).filter(Boolean);
@@ -3051,6 +3052,9 @@ ${extra}
     else if (m.sla !== null) L.push(`<b>Histórico de entregas:</b> ${S.map((x) => `${esc(x.t)} SLA ${pct0(x.sla)}`).join(" · ")}${m === melhorSla ? `, a ${esc(m.t)} também é a melhor aqui` : ""}.`);
     const maxAb = Math.max(...S.map((x) => x.ab));
     L.push(`<b>Volumetria:</b> ${S.map((x) => `${esc(x.t)} ${fmt(x.vol)} pedidos (${fmt(x.ab)} em aberto)`).join(" × ")}.${m.ab === maxAb && resto.length ? ` A ${esc(m.t)} já carrega mais pedidos em aberto e mesmo assim está em dia: sinal de que aguenta mais.` : m.ab < maxAb * 0.5 ? ` A ${esc(m.t)} tem bem menos pedidos em aberto: confirme se ela tem capacidade antes de mandar muito volume.` : ""}`);
+    // Brenda 29/12: % de cancelamento sobre o total que saiu para a TP + principais motivos (motivo do 1º ticket da base)
+    const pc = (x) => (x.vol + x.can ? x.can / (x.vol + x.can) : 0), topMot = (x) => [...(x.canMot || new Map())].sort((a, c) => c[1] - a[1]).slice(0, 3).map(([mo, n]) => `${esc(mo)} ${fmt(n)}`).join(", ");
+    L.push(`<b>Cancelamentos</b> (sobre tudo que saiu para a TP): ${S.map((x) => `${esc(x.t)} ${p1(pc(x))} (${fmt(x.can)})${x.can ? ` · principais motivos: ${topMot(x)}` : ""}`).join(" | ")}.${S.some((x) => pc(x) >= 0.05) ? ` ⚠️ Acima de 5% merece olhar: veja se o motivo é da transportadora (extravio, avaria, atraso) ou do cliente/comercial.` : ""}`);
     return `<div class="t-cmp-rec">💡 Entre ${S.length === 2 ? "as duas" : "as " + S.length}, eu viraria os pedidos para a ${b(m.t)}.</div><ul>${L.map((x) => `<li>${x}</li>`).join("")}</ul>
       <p class="s">Antes de virar, confira se ela atende as mesmas cidades/CEPs (tabela Por UF abaixo). Conta usada: 50% performance + 30% em dia agora + 20% SLA de entrega.</p>`;
   }
