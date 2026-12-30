@@ -4730,6 +4730,7 @@ ${extra}
   function irPara(pag) {
     // Brenda 28/12: Links das transportadoras virou aba própria no menu (por dentro continua usando a página do Preventivo em "modo links")
     let menuK = pag;
+    if (pag === "reclame") pag = menuK = "preventivo";   // Brenda 30/12: aba Reclame Aqui tirada do E-loggia (código e tabela mantidos)
     if (pag === "links") { pag = "preventivo"; setTimeout(() => window.__modoLinks && window.__modoLinks(true), 0); }
     else if (pag === "preventivo") setTimeout(() => window.__modoLinks && window.__modoLinks(false), 0);
     else if (pag === "retlink") menuK = "links";
