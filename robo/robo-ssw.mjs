@@ -1400,6 +1400,23 @@ if (MODO === "diag-canc") {   // só contagens: % cancelados (status Intelipost 
       const km = k + " " + String(b.data_criacao).slice(0, 7), y = mes.get(km) || { n: 0, c: 0 }; y.n++; if (c) y.c++; mes.set(km, y); }
     if (B.length < 1000) break; ult = B[B.length - 1].pedido; }
   log("criados desde", desde);
+  // tickets de cancelamento (detalhamento de tickets: tickets_abertos fila/tipo/motivo + filas de todos os tickets; base motivo_ticket)
+  const chv = (v) => String(v || "").trim().split("-").map((x) => x.trim().replace(/\.0+$/, "").replace(/^0+(?=\d)/, "")).join("-");
+  const TK = new Map(); for (let de = 0; ; de += 1000) { const R = await chamar(`tickets_abertos?select=nf,fila,tipo,motivo,filas&order=nf&offset=${de}&limit=1000`).catch(() => []); R.forEach((t) => TK.set(chv(t.nf), t)); if (R.length < 1000) break; }
+  log("tickets no detalhamento (NFs):", TK.size);
+  const CAN = /CANCEL|ESTORN|DEVOLU|ARREPEND|DESIST/;
+  const H = new Map(), rot = new Map();
+  for (let u = ""; ; ) { const B = await chamar(`base_pedidos?select=pedido,nf,origem,status_intelipost,motivo_ticket&data_criacao=gte.${desde}&order=pedido&limit=1000${u ? "&pedido=gt." + encodeURIComponent(u) : ""}`).catch(() => []);
+    for (const b of B) { const k = nrm(b.origem).includes("DROP") ? "DROP" : "OUTROS", t = TK.get(chv(b.nf));
+      const txt = nrm([t && t.fila, t && t.tipo, t && t.motivo, t && t.filas].filter(Boolean).join(" | ")), mt = nrm(b.motivo_ticket);
+      const tkCan = CAN.test(txt), mtCan = CAN.test(mt), c = nrm(b.status_intelipost).startsWith("CANCELAD");
+      const x = H.get(k) || { n: 0, tk: 0, tkCan: 0, cancComTk: 0, cancSemTk: 0, tkCanNaoCanc: 0 }; x.n++; if (t || mt) x.tk++;
+      if (tkCan || mtCan) { x.tkCan++; if (!c) x.tkCanNaoCanc++; } if (c) { if (tkCan || mtCan) x.cancComTk++; else x.cancSemTk++; } H.set(k, x);
+      if (tkCan || mtCan) { const r = k + " · " + (tkCan ? [t.tipo, t.motivo].filter(Boolean).join(" / ").slice(0, 60) : "1º ticket: " + String(b.motivo_ticket).slice(0, 50)); rot.set(r, (rot.get(r) || 0) + 1); } }
+    if (B.length < 1000) break; u = B[B.length - 1].pedido; }
+  for (const [k, x] of H) log(k, "· pedidos", x.n.toLocaleString("pt-BR"), "· com ticket", x.tk.toLocaleString("pt-BR"), "· com ticket de cancelamento/devolução", x.tkCan.toLocaleString("pt-BR"), "=", (x.tkCan / x.n * 100).toFixed(2) + "%",
+    "· desses ainda NÃO cancelados na Intelipost", x.tkCanNaoCanc.toLocaleString("pt-BR"), "· cancelados com esse ticket", x.cancComTk, "· cancelados sem ticket", x.cancSemTk);
+  [...rot].sort((a, b) => b[1] - a[1]).slice(0, 25).forEach(([r, n]) => log("   ", r, ":", n));
   for (const [k, x] of G) log(k, "pedidos:", x.n.toLocaleString("pt-BR"), "cancelados:", x.c, "=", (x.c / x.n * 100).toFixed(2) + "%");
   for (const [k, x] of [...mes].sort()) log("  ", k, x.n.toLocaleString("pt-BR"), "pedidos,", x.c, "cancelados =", (x.c / x.n * 100).toFixed(2) + "%");
   process.exit(0);
