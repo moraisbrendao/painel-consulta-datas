@@ -1400,8 +1400,8 @@ if (MODO === "diag-canc") {   // só contagens: % cancelados (status Intelipost 
       const km = k + " " + String(b.data_criacao).slice(0, 7), y = mes.get(km) || { n: 0, c: 0 }; y.n++; if (c) y.c++; mes.set(km, y); }
     if (B.length < 1000) break; ult = B[B.length - 1].pedido; }
   log("criados desde", desde);
-  for (const [k, x] of G) log(k, "pedidos:", x.n, "cancelados:", x.c, "=", (x.c / x.n * 100).toFixed(2) + "%");
-  for (const [k, x] of [...mes].sort()) log("  ", k, x.n, "pedidos,", x.c, "cancelados =", (x.c / x.n * 100).toFixed(2) + "%");
+  for (const [k, x] of G) log(k, "pedidos:", x.n.toLocaleString("pt-BR"), "cancelados:", x.c, "=", (x.c / x.n * 100).toFixed(2) + "%");
+  for (const [k, x] of [...mes].sort()) log("  ", k, x.n.toLocaleString("pt-BR"), "pedidos,", x.c, "cancelados =", (x.c / x.n * 100).toFixed(2) + "%");
   process.exit(0);
 }
 if (MODO === "diag-trat-hoje") {   // só contagens: novas datas gravadas nas últimas 2 horas (tratativas + retornos_hist por fonte e nova data)
