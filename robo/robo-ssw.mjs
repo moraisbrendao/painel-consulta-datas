@@ -1389,6 +1389,21 @@ async function sswUm(l) {
     const rd = await chamar(`base_pedidos?select=transportadora,rd:extra->>redespacho&pedido=eq.${encodeURIComponent(l.pedido)}`).catch(() => []);
     log("base: transportadora", rd[0] && rd[0].transportadora, "· redespacho", rd[0] && rd[0].rd);
 }
+if (MODO === "diag-canc") {   // só contagens: % cancelados (status Intelipost CANCELADO…) por origem, pedidos criados desde TRANSP (aaaa-mm-dd, padrão 2026-11-01)
+  await entrarSupabase();
+  const desde = /^\d{4}-\d{2}-\d{2}$/.test(process.env.TRANSP || "") ? process.env.TRANSP : "2026-11-01";
+  const nrm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
+  const G = new Map(), mes = new Map(); let ult = "";
+  for (;;) { const B = await chamar(`base_pedidos?select=pedido,origem,status_intelipost,data_criacao&data_criacao=gte.${desde}&order=pedido&limit=1000${ult ? "&pedido=gt." + encodeURIComponent(ult) : ""}`).catch((e) => { log("erro:", String(e.message || e).slice(0, 100)); return []; });
+    for (const b of B) { const k = nrm(b.origem).includes("DROP") ? "DROP" : "OUTROS", c = nrm(b.status_intelipost).startsWith("CANCELAD");
+      const x = G.get(k) || { n: 0, c: 0 }; x.n++; if (c) x.c++; G.set(k, x);
+      const km = k + " " + String(b.data_criacao).slice(0, 7), y = mes.get(km) || { n: 0, c: 0 }; y.n++; if (c) y.c++; mes.set(km, y); }
+    if (B.length < 1000) break; ult = B[B.length - 1].pedido; }
+  log("criados desde", desde);
+  for (const [k, x] of G) log(k, "pedidos:", x.n, "cancelados:", x.c, "=", (x.c / x.n * 100).toFixed(2) + "%");
+  for (const [k, x] of [...mes].sort()) log("  ", k, x.n, "pedidos,", x.c, "cancelados =", (x.c / x.n * 100).toFixed(2) + "%");
+  process.exit(0);
+}
 if (MODO === "diag-trat-hoje") {   // só contagens: novas datas gravadas nas últimas 2 horas (tratativas + retornos_hist por fonte e nova data)
   await entrarSupabase();
   const desde = new Date(Date.now() - 2 * 36e5).toISOString();
