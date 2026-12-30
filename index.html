@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=750">
+  <link rel="stylesheet" href="styles.css?v=751">
 </head>
 <body>
   <!-- ============ LOGIN ============ -->
@@ -35,6 +35,7 @@
   <div id="tela-painel" hidden>
     <nav class="menu-lateral" aria-label="Menu">
       <div class="marca"><b>E-loggia 2.0</b><span>Multimóveis</span><button id="btn-recolher" class="btn-recolher" type="button" title="Recolher menu" aria-label="Recolher menu">«</button></div>
+      <button class="menu-item so-log" data-pagina="cobrancas" id="menu-cobrancas" hidden style="display:none"><span class="menu-icone">📌</span>Minhas cobranças <span id="menu-cob" class="menu-cont" hidden></span></button>
       <button class="menu-item so-log" data-pagina="gerencial"><span class="menu-icone">▦</span>Visão Gerencial</button>
       <button class="menu-item so-log" data-pagina="entregas"><span class="menu-icone">✓</span>Entregas e SLA</button>
       <button class="menu-item so-log" data-pagina="transp"><span class="menu-icone">🚚</span>Transportadoras</button>
@@ -1024,6 +1025,49 @@
       </section>
     </main>
 
+    <main class="conteudo" id="pagina-cobrancas" hidden>
+      <section class="filtros-cartao filtros-ger" aria-label="Filtros">
+        <span class="filtros-rot">⛉ Filtros</span>
+        <label>Busca<input id="cob-busca" type="search" placeholder="Pedido, NF, assunto ou quem"></label>
+        <label>De quem<select id="cob-fquem"><option value="">Todos</option></select></label>
+      </section>
+      <div class="titulo-pagina com-acoes">
+        <div>
+          <h1>📌 Minhas cobranças</h1>
+          <p class="sub">Toda cobrança tem uma data para voltar nela e só sai daqui quando você finaliza escrevendo o que foi resolvido. <b>Só o seu login vê esta aba</b> (nem os administradores do painel enxergam).</p>
+          <p id="cob-info" class="info-base"></p>
+        </div>
+        <div class="acoes-robo"><button id="cob-copiar" class="btn contorno" type="button">⧉ Copiar lista do dia</button></div>
+      </div>
+      <section class="kpis" id="cob-cards"></section>
+      <section class="cartao" id="cob-novo-cartao">
+        <div class="cartao-topo"><div><h2>Registrar cobrança</h2><p class="sub">Também dá para registrar pelo botão <b>📌 Acompanhar</b> dentro do detalhe de qualquer pedido.</p></div></div>
+        <form id="cob-novo" class="cob-form" autocomplete="off">
+          <label class="cob-c2">De quem cobrei<input id="cob-n-quem" list="cob-l-quem" required maxlength="120" placeholder="Ex.: Rajlog, SAC, Fiscal"><datalist id="cob-l-quem"></datalist></label>
+          <label>Tipo<select id="cob-n-tipo"><option>Transportadora</option><option>Setor</option><option>Outro</option></select></label>
+          <label>Canal<select id="cob-n-canal"><option>E-mail</option><option>WhatsApp</option><option>Telefone</option><option>Ticket 360</option><option>Portal</option><option>Reunião</option><option>Outro</option></select></label>
+          <label>Pedido (opcional)<input id="cob-n-ped" maxlength="60" placeholder="Pedido Intelipost"></label>
+          <label>NF (opcional)<input id="cob-n-nf" maxlength="60" placeholder="Ex.: 98765-4"></label>
+          <label class="cob-c6">O que cobrei<input id="cob-n-ass" required maxlength="500" placeholder="Ex.: Nova data dos pedidos em atraso da semana"></label>
+          <label class="cob-c2">Voltar nisso em<input id="cob-n-ret" type="date" required></label>
+          <div class="cob-c3 cob-atal" id="cob-n-atal"></div>
+          <button class="btn primario" type="submit">📌 Registrar</button>
+        </form>
+      </section>
+      <div id="cob-listas"></div>
+    </main>
+    <div id="cob-ov" class="cob-ov" hidden><form class="cob-dlg" id="cob-dlg">
+      <h3 id="cob-d-tit"></h3><p id="cob-d-sub" class="sub"></p>
+      <div id="cob-d-novo" class="cob-form" hidden>
+        <label class="cob-c3">De quem cobrei<input id="cob-d-quem" list="cob-l-quem" maxlength="120"></label>
+        <label class="cob-c3">Tipo<select id="cob-d-tipo"><option>Transportadora</option><option>Setor</option><option>Outro</option></select></label>
+        <label class="cob-c3">Canal<select id="cob-d-canal"><option>E-mail</option><option>WhatsApp</option><option>Telefone</option><option>Ticket 360</option><option>Portal</option><option>Reunião</option><option>Outro</option></select></label>
+      </div>
+      <label class="cob-bloco"><span id="cob-d-rtxt"></span><textarea id="cob-d-txt" rows="3" maxlength="1000"></textarea></label>
+      <label class="cob-bloco" id="cob-d-lret">Voltar nisso em<input id="cob-d-ret" type="date"></label>
+      <div class="cob-atal" id="cob-d-atal"></div>
+      <div class="cob-bt"><button class="btn" type="button" id="cob-d-canc">Cancelar</button><button class="btn primario" type="submit" id="cob-d-ok">Salvar</button></div>
+    </form></div>
     <main class="conteudo" id="pagina-sugdata" hidden>
       <section class="filtros-cartao filtros-ger" aria-label="Filtros">
         <span class="filtros-rot">⛉ Filtros</span>
@@ -2176,45 +2220,46 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js?v=750"></script>
-  <script src="mapa-brasil.js?v=750"></script>
-  <script src="cidades-br.js?v=750"></script>
-  <script src="transp-analises.js?v=750"></script>
-  <script src="scorecard.js?v=750"></script>
-  <script src="saidas.js?v=750"></script>
-  <script src="vence-hoje.js?v=750"></script>
-  <script src="colunas.js?v=750"></script>
-  <script src="reclame.js?v=750"></script>
-  <script src="debitos.js?v=750"></script>
-  <script src="debplan.js?v=750"></script>
-  <script src="ctedup.js?v=750"></script>
-  <script src="sugdata.js?v=750"></script>
-  <script src="atraso10.js?v=750"></script>
-  <script src="troca-notas.js?v=750"></script>
-  <script src="app.js?v=750"></script>
-  <script src="ordenar.js?v=750"></script>
-  <script src="menu.js?v=750"></script>
-  <script src="ajuda.js?v=750"></script>
-  <script src="documentos.js?v=750"></script>
-  <script src="barrar.js?v=750"></script>
-  <script src="naoloc.js?v=750"></script>
-  <script src="faltas.js?v=750"></script>
-  <script src="repopre.js?v=750"></script>
-  <script src="at.js?v=750"></script>
-  <script src="motor.js?v=750"></script>
-  <script src="retornos-semana.js?v=750"></script>
-  <script src="links.js?v=750"></script>
-  <script src="retlink.js?v=750"></script>
-  <script src="linksrast.js?v=750"></script>
-  <script src="integracoes.js?v=750"></script>
-  <script src="cobranca-massa.js?v=750"></script>
-  <script src="gargalos.js?v=750"></script>
-  <script src="filas.js?v=750"></script>
-  <script src="repo360.js?v=750"></script>
-  <script src="filtros.js?v=750"></script>
-  <script src="alerta-link.js?v=750"></script>
-  <script src="chamados.js?v=750"></script>
-  <script src="comprovante.js?v=750"></script>
-  <script src="fechados.js?v=750"></script>
+  <script src="config.js?v=751"></script>
+  <script src="mapa-brasil.js?v=751"></script>
+  <script src="cidades-br.js?v=751"></script>
+  <script src="transp-analises.js?v=751"></script>
+  <script src="scorecard.js?v=751"></script>
+  <script src="saidas.js?v=751"></script>
+  <script src="vence-hoje.js?v=751"></script>
+  <script src="colunas.js?v=751"></script>
+  <script src="reclame.js?v=751"></script>
+  <script src="debitos.js?v=751"></script>
+  <script src="debplan.js?v=751"></script>
+  <script src="ctedup.js?v=751"></script>
+  <script src="sugdata.js?v=751"></script>
+  <script src="cobrancas.js?v=751"></script>
+  <script src="atraso10.js?v=751"></script>
+  <script src="troca-notas.js?v=751"></script>
+  <script src="app.js?v=751"></script>
+  <script src="ordenar.js?v=751"></script>
+  <script src="menu.js?v=751"></script>
+  <script src="ajuda.js?v=751"></script>
+  <script src="documentos.js?v=751"></script>
+  <script src="barrar.js?v=751"></script>
+  <script src="naoloc.js?v=751"></script>
+  <script src="faltas.js?v=751"></script>
+  <script src="repopre.js?v=751"></script>
+  <script src="at.js?v=751"></script>
+  <script src="motor.js?v=751"></script>
+  <script src="retornos-semana.js?v=751"></script>
+  <script src="links.js?v=751"></script>
+  <script src="retlink.js?v=751"></script>
+  <script src="linksrast.js?v=751"></script>
+  <script src="integracoes.js?v=751"></script>
+  <script src="cobranca-massa.js?v=751"></script>
+  <script src="gargalos.js?v=751"></script>
+  <script src="filas.js?v=751"></script>
+  <script src="repo360.js?v=751"></script>
+  <script src="filtros.js?v=751"></script>
+  <script src="alerta-link.js?v=751"></script>
+  <script src="chamados.js?v=751"></script>
+  <script src="comprovante.js?v=751"></script>
+  <script src="fechados.js?v=751"></script>
 </body>
 </html>
